@@ -53,8 +53,9 @@ divides a `Float` or `Double`, giving the same type, *lasting* (`(/ 7 2)` is an 
 Python's `//` do (*lasting*: [[B24]]; a target whose division truncates spells it
 otherwise), and `mod` is its remainder, so that `a` is `(+ (* b (quot a b)) (mod a b))`:
 it takes `b`'s sign, as Haskell's `mod` (*lasting*). There is no unary minus: a negative
-number is a literal (`-5`), and `(- 0 x)` negates (*lasting*: [[B33]]). Overflow isn't
-checked (*for now*: [[B22]]; [[syntax.numbers]] has the sizes).
+number is a literal (`-5`), and `(- 0 x)` negates (*lasting*: [[B33]]). An integer
+result out of its type's range panics ([[expr.overflow]]; [[syntax.numbers]] has the
+sizes).
 
 | Operators | Type |
 |---|---|
@@ -83,6 +84,81 @@ checked (*for now*: [[B22]]; [[syntax.numbers]] has the sizes).
 (put (quot 7.0 2.0)) => argument 1 of quot: expected integer, got Double
 (put (mod 1.0f 2.0f)) => argument 1 of mod: expected integer, got Float
 (put (+ "a" "b")) => argument 1 of +: expected number, got String
+```
+
+<a id="expr.overflow"></a>
+## Overflow
+
+An integer operation whose result is out of its type's range ([[syntax.numbers]])
+panics, naming the operator, the type and the operands, on every target (since
+`numbers`; *lasting* as the default: a translation may one day choose a wrap instead,
+one Candy defines, [[B238]]). `+`, `-`, `*` and `quot` can overflow (`quot` only the least
+`Int` or `Long` divided by -1); a `Byte` is unsigned, so below 0 overflows too; `mod`
+can't. So does `string.to-int` (and `string.to-long`) of a number out of range, in the
+words a conversion uses ([[expr.conversions]]). In a function generic over `number` or
+`integer` (`list.sum`, `math.abs`), the Python target checks the result where a call
+gives it a known type, not each step: a step that overflows and comes back in range
+isn't seen there, and the message names the function (*for now*: [[B216]]); the
+interpreter checks each step.
+
+```candy run
+(put (+ 2147483646 1) (- -2147483647 1) (* 65536 32767) (quot -2147483647 -1))
+(put (+ 9223372036854775806l 1l) (- 255b 255b) (* 15b 17b) (fold + 0 (List 2147483646 1)))
+```
+```expect
+2147483647 -2147483648 2147418112 2147483647
+9223372036854775807l 0b 255b 2147483647
+```
+
+```candy panic
+(put (+ 2147483647 1))
+```
+```expect-panic
+candy: +: Int overflow: 2147483647 + 1
+```
+
+```candy panic
+(put (* 4611686018427387904l 2l))
+```
+```expect-panic
+candy: *: Long overflow: 4611686018427387904 * 2
+```
+
+```candy panic
+(put (- 0b 1b))
+```
+```expect-panic
+candy: -: Byte overflow: 0 - 1
+```
+
+```candy panic
+(put (quot -2147483648 -1))
+```
+```expect-panic
+candy: quot: Int overflow: -2147483648 quot -1
+```
+
+```candy panic
+(put (fold * 1 (List 65536 65536)))
+```
+```expect-panic
+candy: *: Int overflow: 65536 * 65536
+```
+
+```candy panic
+(import list)
+(put (list.sum (List 2147483647 1)))
+```
+```expect-panic
+Int overflow
+```
+
+```candy panic
+(import string ())
+(put (string.to-int "2147483648"))
+```
+```expect-panic
+candy: string.to-int: 2147483648 is out of range: an Int is -2147483648 to 2147483647
 ```
 
 <a id="expr.conversions"></a>

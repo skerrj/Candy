@@ -1,10 +1,10 @@
 # B241: numbers step 2: overflow
 
 kind: task
-state: open
+state: review
 priority: normal
 found: numbers, 2026-11-25
-fixed:
+fixed: numbers, 2026-11-25
 where: `src/cdy/emit.cdy`, `src/cdy_rt/primitives.py`, `src/cdy/interp_builtins.cdy`
 refs: [[B22]]
 
@@ -16,3 +16,4 @@ range; [[expr.arithmetic]] and [[syntax.numbers]]; the cost measured.
 ## Notes
 
 - 2026-11-25, Claude: filed on the HLD's acceptance (the owner, 2026-11-25).
+- 2026-11-25, Claude: built (the HLD's step 2, "Done").

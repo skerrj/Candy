@@ -195,7 +195,7 @@ STRING: Spellings = {
     "string.slice": primitive("substring"),
     "string.contains": primitive("str_contains"),
     "string.to-int": primitive("to_int"),
-    "string.to-long": primitive("to_int"),
+    "string.to-long": primitive("to_long"),
     "string.to-float": primitive("to_float"),
     "string.is-decimal": primitive("is_decimal"),
     "string.hex-char": primitive("hex_char"),

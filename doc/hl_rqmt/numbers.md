@@ -204,6 +204,33 @@ on both implementations.
    type, and the interpreter's folds; generic code's results; `string.to-int`'s range;
    [[expr.arithmetic]]'s and [[syntax.numbers]]' *for now* answered; the cost measured on
    the translator and the test programs.
+   *Done (2026-11-25). As built:* [[expr.overflow]], a new rule, with a panic example
+   of each kind. `primitives.py` has a checked function for each operator that can
+   overflow on each integer type (`int_add` to `byte_mul`; `mod` can't overflow, nor a
+   `Byte`'s `quot`), each with the message `+: Int overflow: 2147483647 + 1`;
+   `emit.cdy` spells `+`, `-`, `*` and `quot` on a known integer type (`int-size` of
+   the first argument's Core type) as them, folded left, and an operator as a value on
+   one (`(fold + 0 xs)`) as its checked function, from the value's own type. A
+   function whose result is a `number` or `integer` variable (`numeric-functions`, in a
+   new `Env` field) has its call's result checked where it is a known integer type
+   (`in_range`, `list.sum: Int overflow: 2147483648`; Question 2). `string.to-int` and
+   `string.to-long` check their range. The interpreter's integer arithmetic is three
+   functions, one a type (`int-op`, `long-op`, `byte-op`), not one generic over
+   `integer`: the host's arithmetic in them is then the checked one, so both
+   implementations panic with the same words, and the interpreter checks each step of
+   generic code too (where Python sees only the result: a spec example of
+   `list.sum` matches `Int overflow` only). Two finds: the test program `loops.cdy`
+   summed past an `Int`'s range (5000050000, and `fib 90`), working only on Python's
+   unbounded `int`, now `Long`s; and the translator ran 957 frames deep already at
+   `boot/106` (the default limit is 1000), in `check.cdy`'s `reach`, a tail call that
+   made closures, so recursion, one level a name reached: its closures moved into
+   helpers, it is a loop, and the deepest stack is 139. Cost, measured (Question 3):
+   translating the translator 1.31 s to 1.49 s, about 13%, more than the 8% bound
+   counted, since a call costs more in real code; inline measured the same, so a call
+   it stays. Against `boot/107`: 68 programs' Python differs, every integer operation
+   of a known type now a checked call; every test program's output and every spec
+   example are the same on both implementations.
+
 3. **`Float`'s 32 bits:** the rounding, in both implementations, and of a literal.
 4. **IEEE 754:** `/` by zero, the names for infinity and not-a-number, `show` and the
    reader, `=` and the comparisons; [[B158]].

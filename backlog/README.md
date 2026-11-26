@@ -71,7 +71,7 @@ By kind, then priority.
 | Item | | Kind | State | Priority |
 |---|---|---|---|---|
 | [B240](B240-numbers-step-1.md) | numbers step 1: the translator's numbers by size, and the conversions | task | review | normal |
-| [B241](B241-numbers-step-2.md) | numbers step 2: overflow | task | open | normal |
+| [B241](B241-numbers-step-2.md) | numbers step 2: overflow | task | review | normal |
 | [B242](B242-numbers-step-3.md) | numbers step 3: a `Float`'s 32 bits | task | open | normal |
 | [B243](B243-numbers-step-4.md) | numbers step 4: IEEE 754 | task | open | normal |
 | [B244](B244-numbers-step-5.md) | numbers step 5: panics in Candy's words | task | open | normal |

@@ -56,18 +56,40 @@
     (fn (a b)
       (match a
         ((VInt x) (VInt (int-op op x (int-of b))))
-        ((VLong x) (VLong (int-op op x (long-of b))))
-        ((VByte x) (VByte (int-op op x (byte-of b))))
+        ((VLong x) (VLong (long-op op x (long-of b))))
+        ((VByte x) (VByte (byte-op op x (byte-of b))))
         ((VFloat x) (VFloat (float-op op x (float-of b))))
         ((VDouble x) (VDouble (float-op op x (double-of b))))
         (else (fail "internal error: interp: arithmetic on a value that isn't a number"))))
     (at args 0)
     (drop 1 args)))
 
-;; The integer operator `op` on `x` and `y`, of one integer type; `/` takes floats only
-;; (the checker's constraints).
-(sig int-op (Fn (String integer integer) integer))
+;; The integer operator `op` on two Ints, two Longs or two Bytes; `/` takes floats only
+;; (the checker's constraints). One function a type, not one generic over `integer`: the
+;; host's arithmetic on a known type is checked for overflow (expr.overflow), with the
+;; words the Python target's are, and generic code's steps aren't.
+(sig int-op (Fn (String Int Int) Int))
 (defn int-op (op x y)
+  (cond
+    ((= op "+") (+ x y))
+    ((= op "-") (- x y))
+    ((= op "*") (* x y))
+    ((= op "quot") (quot x y))
+    ((= op "mod") (mod x y))
+    (else (fail (format "internal error: interp: {op} on integers")))))
+
+(sig long-op (Fn (String Long Long) Long))
+(defn long-op (op x y)
+  (cond
+    ((= op "+") (+ x y))
+    ((= op "-") (- x y))
+    ((= op "*") (* x y))
+    ((= op "quot") (quot x y))
+    ((= op "mod") (mod x y))
+    (else (fail (format "internal error: interp: {op} on integers")))))
+
+(sig byte-op (Fn (String Byte Byte) Byte))
+(defn byte-op (op x y)
   (cond
     ((= op "+") (+ x y))
     ((= op "-") (- x y))

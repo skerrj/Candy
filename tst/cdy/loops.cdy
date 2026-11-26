@@ -2,12 +2,13 @@
 
 (import string ())
 
-(sig sum-to (Fn (Int Int) Int))
+;; A Long: the sum is past an Int's range (expr.overflow).
+(sig sum-to (Fn (Long Long) Long))
 (defn sum-to (n acc)
-  (if (= n 0) acc (sum-to (- n 1) (+ acc n))))
+  (if (= n 0l) acc (sum-to (- n 1l) (+ acc n))))
 
-;; Parameters swap at once: `a, b = b, a + b`.
-(sig fib (Fn (Int Int Int) Int))
+;; Parameters swap at once: `a, b = b, a + b`. Longs too: fib 90 is past an Int's range.
+(sig fib (Fn (Int Long Long) Long))
 (defn fib (n a b)
   (cond
     ((= n 0) a)
@@ -28,7 +29,7 @@
 (defn len-of (s i)
   (if (>= i (string.len s)) 0 (+ 1 (len-of s (+ i 1)))))
 
-(put (sum-to 100000 0))
-(put (fib 90 0 1))
+(put (sum-to 100000l 0l))
+(put (fib 90 0l 1l))
 (count-down 100000)
 (put (len-of "hello" 0))

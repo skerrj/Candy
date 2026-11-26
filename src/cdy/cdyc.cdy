@@ -284,7 +284,7 @@
 (sig python-of (Fn ((List Top) String) String))
 (defn python-of (tops top)
   (let ((stmts (lower-program tops 0))
-        (globals (global-names tops (Env map.empty map.empty map.empty (generic-variants tops) py-spellings map.empty (deft-field-types tops) top)))
+        (globals (global-names tops (Env map.empty map.empty map.empty (generic-variants tops) py-spellings map.empty (deft-field-types tops) top (numeric-functions tops))))
         (env (bind-locals (bound-locals stmts empty-list) globals)))
     (++ HEADER
        (emit-imports PY_IMPORTS)

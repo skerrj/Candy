@@ -67,6 +67,120 @@ def mod(a: int, b: int) -> int:
     return a % b
 
 
+# --- overflow (spec/40-expressions.md, expr.overflow) ---
+#
+# An integer operation whose result is out of its type's range panics. The translator
+# spells `+`, `-`, `*` and `quot` on a known integer type as these (`int_add`: `Int`'s
+# `+`), and checks a generic number function's result where its type is known
+# (`in_range`). `mod` can't overflow, and a `Byte`'s `quot` can't either.
+
+
+def _overflow(op: str, ty: str, a: int, b: int) -> CandyFail:
+    """The panic for ``a op b`` out of ``ty``'s range."""
+    return CandyFail(f"{op}: {ty} overflow: {a} {op} {b}")
+
+
+def int_add(a: int, b: int) -> int:
+    """An ``Int``'s ``+``."""
+    n = a + b
+    if -2147483648 <= n <= 2147483647:
+        return n
+    raise _overflow("+", "Int", a, b)
+
+
+def int_sub(a: int, b: int) -> int:
+    """An ``Int``'s ``-``."""
+    n = a - b
+    if -2147483648 <= n <= 2147483647:
+        return n
+    raise _overflow("-", "Int", a, b)
+
+
+def int_mul(a: int, b: int) -> int:
+    """An ``Int``'s ``*``."""
+    n = a * b
+    if -2147483648 <= n <= 2147483647:
+        return n
+    raise _overflow("*", "Int", a, b)
+
+
+def int_quot(a: int, b: int) -> int:
+    """An ``Int``'s ``quot``: only the least ``Int`` divided by -1 overflows."""
+    n = a // b
+    if n <= 2147483647:
+        return n
+    raise _overflow("quot", "Int", a, b)
+
+
+def long_add(a: int, b: int) -> int:
+    """A ``Long``'s ``+``."""
+    n = a + b
+    if -9223372036854775808 <= n <= 9223372036854775807:
+        return n
+    raise _overflow("+", "Long", a, b)
+
+
+def long_sub(a: int, b: int) -> int:
+    """A ``Long``'s ``-``."""
+    n = a - b
+    if -9223372036854775808 <= n <= 9223372036854775807:
+        return n
+    raise _overflow("-", "Long", a, b)
+
+
+def long_mul(a: int, b: int) -> int:
+    """A ``Long``'s ``*``."""
+    n = a * b
+    if -9223372036854775808 <= n <= 9223372036854775807:
+        return n
+    raise _overflow("*", "Long", a, b)
+
+
+def long_quot(a: int, b: int) -> int:
+    """A ``Long``'s ``quot``: only the least ``Long`` divided by -1 overflows."""
+    n = a // b
+    if n <= 9223372036854775807:
+        return n
+    raise _overflow("quot", "Long", a, b)
+
+
+def byte_add(a: int, b: int) -> int:
+    """A ``Byte``'s ``+``."""
+    n = a + b
+    if n <= 255:
+        return n
+    raise _overflow("+", "Byte", a, b)
+
+
+def byte_sub(a: int, b: int) -> int:
+    """A ``Byte``'s ``-``: below 0 overflows, a ``Byte`` being unsigned."""
+    n = a - b
+    if n >= 0:
+        return n
+    raise _overflow("-", "Byte", a, b)
+
+
+def byte_mul(a: int, b: int) -> int:
+    """A ``Byte``'s ``*``."""
+    n = a * b
+    if n <= 255:
+        return n
+    raise _overflow("*", "Byte", a, b)
+
+
+# Each integer type's range, for a generic function's result.
+_RANGES = {"Int": (-2147483648, 2147483647), "Long": (-(2**63), 2**63 - 1), "Byte": (0, 255)}
+
+
+def in_range(n: int, ty: str, where: str) -> int:
+    """``n``, the result of the generic function ``where`` at the integer type ``ty``, if
+    it is in ``ty``'s range; else a panic (*for now*, its steps unchecked: B216)."""
+    least, most = _RANGES[ty]
+    if least <= n <= most:
+        return n
+    raise CandyFail(f"{where}: {ty} overflow: {n}")
+
+
 def eq[T](a: T, b: T) -> bool:
     """``=``: by structure and class (each record's and variant's ``__eq__``)."""
     return a == b
@@ -443,8 +557,22 @@ def isspace(text: str) -> bool:
 
 
 def to_int(text: str) -> int:
-    """``text`` parsed as an integer."""
-    return int(text)
+    """``text`` parsed as an ``Int``; out of its range a panic."""
+    n = int(text)
+    if -2147483648 <= n <= 2147483647:
+        return n
+    raise CandyFail(f"string.to-int: {text} is out of range: an Int is -2147483648 to 2147483647")
+
+
+def to_long(text: str) -> int:
+    """``text`` parsed as a ``Long``; out of its range a panic."""
+    n = int(text)
+    if -(2**63) <= n <= 2**63 - 1:
+        return n
+    raise CandyFail(
+        f"string.to-long: {text} is out of range: a Long is -9223372036854775808 to "
+        "9223372036854775807"
+    )
 
 
 def to_float(text: str) -> float:

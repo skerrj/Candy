@@ -106,7 +106,8 @@ no digit before its `.` says so:
 The number types have sizes, *lasting*, as Java's and Kotlin's: a `Byte` is 8 bits,
 unsigned (0 to 255), an `Int` 32 bits and a `Long` 64, signed, a `Float` 32 bits and a
 `Double` 64 (IEEE 754). A literal out of its type's range is an error. Arithmetic that
-overflows isn't checked, and a `Float` is 64 bits on Python (*for now*: [[B22]]).
+overflows panics ([[expr.overflow]]), and a `Float` is 64 bits on Python (*for now*:
+[[B22]]).
 
 ```candy run
 (put -2147483648 2147483647 255b 0b)
