@@ -1,7 +1,7 @@
 # B22: Overflow isn't checked, and a `Float` is 64 bits on Python
 
 kind: leak
-state: review
+state: done
 priority: low
 found: py-py-translator, 2026-10-15
 fixed: numbers, 2026-11-25
@@ -43,3 +43,4 @@ are checked, so a number made when the program runs can be out of range (`(to-in
   `Float`'s 32 bits are step 3's ([[B242]]).
 - 2026-11-25, Claude: done in `numbers`: overflow in step 2 ([[B241]]), a `Float`'s 32 bits in
   step 3 ([[B242]]).
+- 2026-11-26, the owner: ticked in review.

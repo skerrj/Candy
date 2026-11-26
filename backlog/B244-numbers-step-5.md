@@ -1,7 +1,7 @@
 # B244: numbers step 5: panics in Candy's words
 
 kind: task
-state: review
+state: done
 priority: normal
 found: numbers, 2026-11-25
 fixed: numbers, 2026-11-26
@@ -16,3 +16,4 @@ checked where it is raised (Question 5); the hook taking `RecursionError`, and
 
 - 2026-11-25, Claude: filed on the HLD's acceptance (the owner, 2026-11-25).
 - 2026-11-26, Claude: built (the HLD's step 5, "Done").
+- 2026-11-26, the owner: ticked in review.

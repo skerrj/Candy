@@ -1,7 +1,7 @@
 # B160: Python's own errors aren't panics: its traceback, and its words
 
 kind: leak
-state: review
+state: done
 priority: low
 found: semantics-2 step 4, 2026-11-06
 fixed: numbers, 2026-11-26
@@ -32,3 +32,4 @@ for debugging the translator.
   (`python_complete.md`, "The branches").
 - 2026-11-26, Claude: done in `numbers` step 5 ([[B244]], [[library.errors]]): every
   panic in Candy's words, the rest a traceback, `CANDY_TRACEBACK=1` for a panic's.
+- 2026-11-26, the owner: ticked in review.

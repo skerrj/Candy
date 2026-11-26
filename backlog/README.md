@@ -34,14 +34,11 @@ By kind, then priority.
 | [B37](B37-self-tail-calls-only.md) | Only self tail calls are loops | leak | open | normal |
 | [B46](B46-templates-not-hygienic.md) | Macro templates aren't hygienic across modules | leak | open | normal |
 | [B49](B49-opaque-host-types.md) | Host objects have no Candy type | leak | open | normal |
-| [B22](B22-numbers-unbounded.md) | Overflow isn't checked, and a `Float` is 64 bits on Python | leak | review | low |
 | [B43](B43-gensym-impure.md) | `gensym` is impure | leak | open | low |
 | [B44](B44-macro-cant-make-import.md) | A macro can't expand into `import`, `import-macros` or `defmacro` | leak | open | low |
 | [B113](B113-field-leading-underscore.md) | A field can't start with `_`, because Python's `NamedTuple` can't | leak | open | low |
 | [B114](B114-field-tuple-method.md) | A field named like a tuple method fails mypy | leak | open | low |
 | [B134](B134-one-type-error-at-a-time.md) | Translation stops at the first type error | leak | open | low |
-| [B158](B158-float-infinity-nan.md) | Infinity and not-a-number have no literal, and `/` by zero fails | leak | review | low |
-| [B160](B160-python-errors-not-panics.md) | Python's own errors aren't panics: its traceback, and its words | leak | review | low |
 | [B169](B169-fn-not-variadic.md) | A `fn` can't be variadic | leak | open | low |
 | [B171](B171-list-not-a-value.md) | `List` isn't a value | leak | open | low |
 | [B216](B216-number-zero.md) | A number type variable has no zero | leak | open | low |
@@ -71,12 +68,6 @@ By kind, then priority.
 
 | Item | | Kind | State | Priority |
 |---|---|---|---|---|
-| [B240](B240-numbers-step-1.md) | numbers step 1: the translator's numbers by size, and the conversions | task | review | normal |
-| [B241](B241-numbers-step-2.md) | numbers step 2: overflow | task | review | normal |
-| [B242](B242-numbers-step-3.md) | numbers step 3: a `Float`'s 32 bits | task | review | normal |
-| [B243](B243-numbers-step-4.md) | numbers step 4: IEEE 754 | task | review | normal |
-| [B244](B244-numbers-step-5.md) | numbers step 5: panics in Candy's words | task | review | normal |
-| [B245](B245-numbers-docs.md) | numbers step 6: docs | task | review | normal |
 | [B1](B1-markdown-injection.md) | Highlight `candy` fences in Markdown, in the VS Code extension | task | open | low |
 
 ### idea
@@ -121,7 +112,7 @@ The open items, by the ids in their refs (spec rules, and sections of other docs
 - [checking.locals](../spec/25-checking.md#checking.locals): [B133](B133-let-polymorphism.md)
 - [checking.records](../spec/25-checking.md#checking.records): [B195](B195-field-syntax-dot.md)
 - [editor.not-yet](../editors/vscode-candy/README.md#editor.not-yet): [B1](B1-markdown-injection.md)
-- [expr.arithmetic](../spec/40-expressions.md#expr.arithmetic): [B22](B22-numbers-unbounded.md), [B158](B158-float-infinity-nan.md), [B238](B238-wrapping-arithmetic.md)
+- [expr.arithmetic](../spec/40-expressions.md#expr.arithmetic): [B238](B238-wrapping-arithmetic.md)
 - [expr.conditionals](../spec/40-expressions.md#expr.conditionals): [B13](B13-long-cond-value.md), [B138](B138-if-without-else.md)
 - [expr.equality](../spec/40-expressions.md#expr.equality): [B246](B246-nan-in-containers.md)
 - [expr.floats](../spec/40-expressions.md#expr.floats): [B246](B246-nan-in-containers.md)
@@ -131,16 +122,14 @@ The open items, by the ids in their refs (spec rules, and sections of other docs
 - [expr.rest](../spec/40-expressions.md#expr.rest): [B171](B171-list-not-a-value.md)
 - [expr.tail-calls](../spec/40-expressions.md#expr.tail-calls): [B37](B37-self-tail-calls-only.md), [B98](B98-trampolines.md)
 - [expr.unit](../spec/40-expressions.md#expr.unit): [B9](B9-nil-redefinable.md)
-- [library.bounds](../spec/60-library.md#library.bounds): [B160](B160-python-errors-not-panics.md)
 - [library.builtins](../spec/60-library.md#library.builtins): [B49](B49-opaque-host-types.md), [B95](B95-io-refactor.md), [B108](B108-flat-builtins.md), [B97](B97-library-per-target.md)
-- [library.errors](../spec/60-library.md#library.errors): [B244](B244-numbers-step-5.md), [B160](B160-python-errors-not-panics.md), [B247](B247-map-at-missing-key.md)
+- [library.errors](../spec/60-library.md#library.errors): [B247](B247-map-at-missing-key.md)
 - [library.format](../spec/60-library.md#library.format): [B16](B16-format-hack.md), [B131](B131-errors-without-position.md)
 - [library.list](../spec/60-library.md#library.list): [B216](B216-number-zero.md)
 - [library.lists](../spec/60-library.md#library.lists): [B34](B34-no-collection.md), [B184](B184-empty-start-fails-mypy.md)
 - [library.map-acc](../spec/60-library.md#library.map-acc): [B184](B184-empty-start-fails-mypy.md)
 - [library.maps](../spec/60-library.md#library.maps): [B247](B247-map-at-missing-key.md)
 - [library.math](../spec/60-library.md#library.math): [B216](B216-number-zero.md)
-- [library.show](../spec/60-library.md#library.show): [B158](B158-float-infinity-nan.md)
 - [library.strings](../spec/60-library.md#library.strings): [B34](B34-no-collection.md)
 - [library.test](../spec/60-library.md#library.test): [B214](B214-check-text-escapes.md), [B215](B215-test-registry.md)
 - [macros.cond](../spec/50-macros.md#macros.cond): [B13](B13-long-cond-value.md), [B156](B156-macro-errors-name-expansion.md)
@@ -159,7 +148,7 @@ The open items, by the ids in their refs (spec rules, and sections of other docs
 - [syntax.comments](../spec/00-syntax.md#syntax.comments): [B94](B94-doc-strings.md)
 - [syntax.literals](../spec/00-syntax.md#syntax.literals): [B9](B9-nil-redefinable.md)
 - [syntax.names](../spec/00-syntax.md#syntax.names): [B195](B195-field-syntax-dot.md)
-- [syntax.numbers](../spec/00-syntax.md#syntax.numbers): [B22](B22-numbers-unbounded.md), [B158](B158-float-infinity-nan.md), [B239](B239-big-integers.md)
+- [syntax.numbers](../spec/00-syntax.md#syntax.numbers): [B239](B239-big-integers.md)
 - [syntax.strings](../spec/00-syntax.md#syntax.strings): [B74](B74-py-str-not-repr.md)
 - [types.constructors](../spec/20-types.md#types.constructors): [B185](B185-list-literal-temp-fails-mypy.md), [B171](B171-list-not-a-value.md)
 - [types.exist](../spec/20-types.md#types.exist): [B176](B176-host-records.md)
@@ -184,6 +173,7 @@ The open items, by the ids in their refs (spec rules, and sections of other docs
 | [B19](B19-nested-fn-any.md) | A nested `fn` gets `Any` annotations | leak | done | normal |
 | [B20](B20-maybe-is-optional.md) | `(Maybe a)` is `a \| None` | leak | done | normal |
 | [B21](B21-missing-is-none.md) | Missing values are `None` | leak | done | normal |
+| [B22](B22-numbers-unbounded.md) | Overflow isn't checked, and a `Float` is 64 bits on Python | leak | done | low |
 | [B23](B23-true-division.md) | `/` on integers is true division | leak | done | normal |
 | [B24](B24-quot-floors.md) | `quot` rounds toward minus infinity | leak | kept | normal |
 | [B25](B25-truthiness.md) | `if` tests use Python truthiness | leak | done | normal |
@@ -279,7 +269,9 @@ The open items, by the ids in their refs (spec rules, and sections of other docs
 | [B154](B154-emit-locals-across-modules.md) | emit bound one module's locals into another's functions | defect | done | high |
 | [B155](B155-cond-missing-else-message.md) | A `cond` with no `else` isn't reported as an `if` with no `else` is | defect | done | normal |
 | [B157](B157-semantics-2-step-5.md) | semantics-2 step 5: docs | task | done | normal |
+| [B158](B158-float-infinity-nan.md) | Infinity and not-a-number have no literal, and `/` by zero fails | leak | done | low |
 | [B159](B159-string-helpers-negative-index.md) | `isspace-at` and `is-neg-int` count a negative index from the end | leak | done | low |
+| [B160](B160-python-errors-not-panics.md) | Python's own errors aren't panics: its traceback, and its words | leak | done | low |
 | [B161](B161-collections-step-1-rest-parameters.md) | collections step 1: rest parameters | task | done | normal |
 | [B162](B162-collections-step-2-constraint-variables.md) | collections step 2: constraint variables and the operators' sigs | task | done | normal |
 | [B163](B163-collections-step-3-operators-as-values.md) | collections step 3: operators as values | task | done | normal |
@@ -343,3 +335,9 @@ The open items, by the ids in their refs (spec rules, and sections of other docs
 | [B235](B235-test-runner-checks-and-flag.md) | test-runner step 3: The checks and the flag | task | done | normal |
 | [B236](B236-test-runner-pytest.md) | test-runner step 4: pytest on the Candy runner | task | done | normal |
 | [B237](B237-test-runner-docs.md) | test-runner step 5: Docs | task | done | normal |
+| [B240](B240-numbers-step-1.md) | numbers step 1: the translator's numbers by size, and the conversions | task | done | normal |
+| [B241](B241-numbers-step-2.md) | numbers step 2: overflow | task | done | normal |
+| [B242](B242-numbers-step-3.md) | numbers step 3: a `Float`'s 32 bits | task | done | normal |
+| [B243](B243-numbers-step-4.md) | numbers step 4: IEEE 754 | task | done | normal |
+| [B244](B244-numbers-step-5.md) | numbers step 5: panics in Candy's words | task | done | normal |
+| [B245](B245-numbers-docs.md) | numbers step 6: docs | task | done | normal |

@@ -1,7 +1,7 @@
 # B240: numbers step 1: the translator's numbers by size, and the conversions
 
 kind: task
-state: review
+state: done
 priority: normal
 found: numbers, 2026-11-25
 fixed: numbers, 2026-11-25
@@ -18,3 +18,4 @@ reader's range check with no `Int` past its range; the conversions `to-int`, `to
 
 - 2026-11-25, Claude: filed on the HLD's acceptance (the owner, 2026-11-25).
 - 2026-11-25, Claude: built (the HLD's step 1, "Done").
+- 2026-11-26, the owner: ticked in review.

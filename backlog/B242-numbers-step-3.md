@@ -1,7 +1,7 @@
 # B242: numbers step 3: a `Float`'s 32 bits
 
 kind: task
-state: review
+state: done
 priority: normal
 found: numbers, 2026-11-25
 fixed: numbers, 2026-11-25
@@ -15,3 +15,4 @@ conversion to `Float` rounded to 32 bits, on both implementations ([[B22]]).
 
 - 2026-11-25, Claude: filed on the HLD's acceptance (the owner, 2026-11-25).
 - 2026-11-25, Claude: built (the HLD's step 3, "Done").
+- 2026-11-26, the owner: ticked in review.
