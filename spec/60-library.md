@@ -29,11 +29,12 @@ the prelude's are marked.
 | Group | Rules | Built-ins |
 |---|---|---|
 | the operators | `40-expressions.md`: [[expr.arithmetic]], [[expr.append]], [[expr.comparisons]], [[expr.equality]], [[expr.logic]] | `+`, `-`, `*`, `/`, `quot`, `mod`, `++`, `=`, `!=`, `<`, `>`, `<=`, `>=`, `and`, `or`, `not` |
+| the conversions | `40-expressions.md`: [[expr.conversions]] | `to-int`, `to-long`, `to-byte`, `to-float`, `to-double` |
 | output | [[library.put]], [[library.show]] | `put` (the prelude's, a macro), `put-line`, `text`, `show`, `put-err` |
 | files | [[library.files]] | `slurp`, `spit`, `file-exists`, `make-dirs`, `path-stem`, `path-dir`, `path-join`, `path-resolve` |
 | lists | [[library.lists]], [[library.map-acc]], [[library.zip]], [[library.rest]], [[library.bounds]], [[library.maybe]] | `len`, `empty-list`, `at`, `slice`, `map`, `filter`, `fold`, `map-acc`, `any`, `all`, `find-index`, `contains`, `reverse`, `range`, `take`, `drop`, `concat`, `zip`; the prelude's `rest`, `find`, `index-of`, `with-default` |
 | maps (the module `map`) | [[library.maps]] | `map.empty`, `map.at`, `map.has`, `map.set`, `map.keys`, `map.from`, `map.size`; in Candy, `map.update`, `map.values`, `map.at-or` |
-| strings (the module `string`) | [[library.strings]], [[library.bounds]] | `string.len`, `string.at`, `string.slice`, `string.contains`, `string.starts-with`, `string.ends-with`, `string.split`, `string.join`, `string.repeat`, `string.replace`, `string.to-int`, `string.to-float`, `string.code`, `string.hex-char`, `string.is-decimal`, `string.is-space`; in Candy, `string.trim`, `string.lines` |
+| strings (the module `string`) | [[library.strings]], [[library.bounds]] | `string.len`, `string.at`, `string.slice`, `string.contains`, `string.starts-with`, `string.ends-with`, `string.split`, `string.join`, `string.repeat`, `string.replace`, `string.to-int`, `string.to-long`, `string.to-float`, `string.code`, `string.hex-char`, `string.is-decimal`, `string.is-space`; in Candy, `string.trim`, `string.lines` |
 | lists' Candy (the module `list`) | [[library.list]] | none: `list.last`, `list.sort`, `list.sum`, `list.flat-map`, `list.partition` are Candy |
 | math (the module `math`) | [[library.math]] | `math.PI`, `math.sin`, `math.cos`, `math.tan` |
 | the program | [[library.errors]], [[expr.unit]] | `fail`, `nil`; the prelude's `Result` |
@@ -319,6 +320,7 @@ with Python's error, not a panic (*for now*: [[B160]]).
 | `(string.repeat s n)` | `(Fn (String Int) String)` | `s` `n` times over; `""` when `n` isn't positive |
 | `(string.replace s old new)` | `(Fn (String String String) String)` | `s` with its first `old` replaced by `new` |
 | `(string.to-int s)` | `(Fn (String) Int)` | the integer `s` writes, a sign allowed |
+| `(string.to-long s)` | `(Fn (String) Long)` | the same, as a `Long` |
 | `(string.to-float s)` | `(Fn (String) Double)` | the number `s` writes |
 | `(string.code s)` | `(Fn (String) Int)` | the code of the one character in `s` |
 | `(string.hex-char s)` | `(Fn (String) String)` | the character whose code `s` writes in hexadecimal |
@@ -336,7 +338,7 @@ with Python's error, not a panic (*for now*: [[B160]]).
 (put (yes (string.ends-with "candy" "dy")) (yes (string.ends-with "candy" "can")))
 (put (string.join (string.split "a,b,,c" ",") "|") (len (string.split "a,b,,c" ",")) (len (string.split "abc" ",")))
 (put (string.repeat "ab" 3) (string.len (string.repeat "ab" 0)))
-(put (string.to-int "42") (string.code "A") (string.slice "candy" 1 3))
+(put (string.to-int "42") (string.to-long "-9000000000") (string.code "A") (string.slice "candy" 1 3))
 (put (string.len "candy") (string.at "candy" 0) (= (string.at "candy" 0) \c) (string.contains "and" "candy"))
 (put (string.replace "a-b-c" "-" "+") (string.to-int "-7") (string.to-float "2.5") (string.hex-char "41"))
 (put (string.is-decimal "123") (string.is-decimal "") (string.is-decimal "1a") (string.is-space " \t") (string.is-space ""))
@@ -346,7 +348,7 @@ yes no yes
 yes no
 a|b||c 4 1
 ababab 0
-42 65 an
+42 -9000000000l 65 an
 5 c true true
 a+b-c -7 2.5 A
 true false false true false

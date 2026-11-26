@@ -113,6 +113,11 @@ MATH: Spellings = {
     "/": operator("/", "binop", "div"),
     "quot": operator("//", "binop", "quot"),  # integer division, rounding down
     "mod": operator("%", "binop", "mod"),  # its remainder, with the divisor's sign
+    "to-int": primitive("num_to_int"),
+    "to-long": primitive("num_to_long"),
+    "to-byte": primitive("num_to_byte"),
+    "to-float": primitive("num_to_float"),
+    "to-double": primitive("num_to_double"),
 }
 
 BOOL: Spellings = {
@@ -190,6 +195,7 @@ STRING: Spellings = {
     "string.slice": primitive("substring"),
     "string.contains": primitive("str_contains"),
     "string.to-int": primitive("to_int"),
+    "string.to-long": primitive("to_int"),
     "string.to-float": primitive("to_float"),
     "string.is-decimal": primitive("is_decimal"),
     "string.hex-char": primitive("hex_char"),

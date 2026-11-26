@@ -85,6 +85,62 @@ checked (*for now*: [[B22]]; [[syntax.numbers]] has the sizes).
 (put (+ "a" "b")) => argument 1 of +: expected number, got String
 ```
 
+<a id="expr.conversions"></a>
+## Conversions
+
+A number changes type only by a conversion (since `numbers`; the number types don't mix,
+[[checking.operators]]): `to-int`, `to-long`, `to-byte`, `to-float` and `to-double`, each
+from any number type, *lasting*. A conversion to a wider type is exact; to a narrower one,
+a value out of the type's range ([[syntax.numbers]]) panics, naming the conversion, the
+value and the range; a float converted to an integer is truncated toward zero, and an
+infinite one or not a number panics. On Python a `Float` is 64 bits, so `to-float` keeps
+a `Double`'s digits (*for now*: [[B22]]).
+
+| Call | Type | Gives |
+|---|---|---|
+| `(to-int x)` | `(Fn (number) Int)` | `x` as an `Int` |
+| `(to-long x)` | `(Fn (number) Long)` | `x` as a `Long` |
+| `(to-byte x)` | `(Fn (number) Byte)` | `x` as a `Byte` |
+| `(to-float x)` | `(Fn (number) Float)` | `x` as a `Float` |
+| `(to-double x)` | `(Fn (number) Double)` | `x` as a `Double` |
+
+```candy run
+(put (to-long 7) (to-int 7l) (to-byte 200) (to-int 200b) (to-double 3) (to-float 2))
+(put (to-int 2.9) (to-int -2.9) (to-long 1.0e18) (to-int 0.5f) (to-double 0.5f))
+(put (+ (to-long 2147483647) 1l) (* (to-double 7) 0.5))
+```
+```expect
+7l 7 200b 200 3.0 2.0f
+2 -2 1000000000000000000l 0 0.5
+2147483648l 3.5
+```
+
+```candy panic
+(put (to-int 3000000000l))
+```
+```expect-panic
+candy: to-int: 3000000000 is out of range: an Int is -2147483648 to 2147483647
+```
+
+```candy panic
+(put (to-byte -1))
+```
+```expect-panic
+candy: to-byte: -1 is out of range: a Byte is 0 to 255
+```
+
+```candy panic
+(put (to-int 1.0e10))
+```
+```expect-panic
+candy: to-int: 10000000000.0 is out of range: an Int is -2147483648 to 2147483647
+```
+
+```candy errors
+(put (to-int "7")) => argument 1 of to-int: expected number, got String
+(put (+ (to-long 1) 1)) => Long
+```
+
 <a id="expr.append"></a>
 `++` (since `collections`) joins two strings or more, or two lists or more, of one type,
 folding left: an `appendable` ([[checking.constraints]]). `+` is only for numbers,

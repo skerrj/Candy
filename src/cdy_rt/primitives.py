@@ -18,6 +18,7 @@ import contextlib
 import functools
 import io
 import itertools
+import math
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
@@ -449,6 +450,54 @@ def to_int(text: str) -> int:
 def to_float(text: str) -> float:
     """``text`` parsed as a floating-point number."""
     return float(text)
+
+
+# --- the conversions (spec/40-expressions.md, expr.conversions) ---
+
+# Each integer type's name and range (spec/00-syntax.md, syntax.numbers).
+_INT_RANGES = {
+    "to-int": ("an Int", -(2**31), 2**31 - 1),
+    "to-long": ("a Long", -(2**63), 2**63 - 1),
+    "to-byte": ("a Byte", 0, 255),
+}
+
+
+def _to_integer(name: str, x: float) -> int:
+    """The number ``x`` as the integer type ``name`` converts to, a float truncated toward
+    zero; a panic if it is out of that type's range, or not a finite number."""
+    what, least, most = _INT_RANGES[name]
+    shown = show_float(x) if isinstance(x, float) else str(x)
+    if isinstance(x, float) and not math.isfinite(x):
+        raise CandyFail(f"{name}: {shown} is out of range: {what} is {least} to {most}")
+    n = int(x)
+    if not least <= n <= most:
+        raise CandyFail(f"{name}: {shown} is out of range: {what} is {least} to {most}")
+    return n
+
+
+def num_to_int(x: float) -> int:
+    """``(to-int x)``: ``x`` as an ``Int``."""
+    return _to_integer("to-int", x)
+
+
+def num_to_long(x: float) -> int:
+    """``(to-long x)``: ``x`` as a ``Long``."""
+    return _to_integer("to-long", x)
+
+
+def num_to_byte(x: float) -> int:
+    """``(to-byte x)``: ``x`` as a ``Byte``."""
+    return _to_integer("to-byte", x)
+
+
+def num_to_float(x: float) -> float:
+    """``(to-float x)``: ``x`` as a ``Float`` (a 64-bit float on Python, *for now*: B22)."""
+    return float(x)
+
+
+def num_to_double(x: float) -> float:
+    """``(to-double x)``: ``x`` as a ``Double``."""
+    return float(x)
 
 
 def is_decimal(text: str) -> bool:

@@ -181,6 +181,25 @@ on both implementations.
    the interpreter's literals by size; `string.to-long`; the reader's range check;
    `to-int`, `to-long`, `to-byte`, `to-float`, `to-double`; [[B159]] closed as done by
    `library-layers`.
+   *Done (2026-11-25). As built:* `form.cdy`'s `LongLit`, `ByteLit` and `FloatLit` hold
+   a `Long`, a `Byte` and a `Float`, Core's quoting writes them as they are (its
+   `field-literal` gone), and the interpreter's `VLong`, `VByte` and `VFloat` hold their
+   own types; its `fold-num` takes the operator's name and folds in the value's own type
+   (`int-op`, `float-op`, generic over `integer` and `float`, since a lambda can't be).
+   A number's `text` has its suffix (`5l`), so the places that added one by hand don't
+   (`emit-lit`, which takes it off for Python, `test_macros.cdy`, the interpreter's
+   `show-value`, the test program `quoting.cdy`). The reader checks a literal's range on
+   its text before making it (`fits`, digits compared, leading zeros allowed: `007`,
+   `-0b`), a float's as a `Double` written as a literal, then makes it in its type
+   (`string.to-long`, `to-byte`, `to-float`). The conversions are `system`'s (5 more
+   built-ins, the interpreter's table 77): [[expr.conversions]], a new rule, with a
+   panic out of range in the reader's words (`to-int: 3000000000 is out of range: an
+   Int is -2147483648 to 2147483647`; a float as `show` writes it, `10000000000.0`);
+   the interpreter converts through a `Long` or a `Double`, both exact, by the host's
+   conversion. No staging: the library copied next to `bin` first. Checked against
+   `boot/106`: the same output for all 110 programs (one seemed to differ, but only
+   because the comparison puts today's library next to the old `bin`; with its own
+   library and runtime it agrees); translating the translator as before, 1.27 s.
 2. **Overflow:** the checks in `emit.cdy` and `primitives.py`, by the operator's Core
    type, and the interpreter's folds; generic code's results; `string.to-int`'s range;
    [[expr.arithmetic]]'s and [[syntax.numbers]]' *for now* answered; the cost measured on

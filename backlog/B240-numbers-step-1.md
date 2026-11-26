@@ -1,10 +1,10 @@
 # B240: numbers step 1: the translator's numbers by size, and the conversions
 
 kind: task
-state: open
+state: review
 priority: normal
 found: numbers, 2026-11-25
-fixed:
+fixed: numbers, 2026-11-25
 where: `src/cdy/form.cdy`, `src/cdy/core.cdy`, `src/cdy/read.cdy`, `src/cdy/interp.cdy`, `src/cdy/system.cdy`
 refs: [[B159]]
 
@@ -17,3 +17,4 @@ reader's range check with no `Int` past its range; the conversions `to-int`, `to
 ## Notes
 
 - 2026-11-25, Claude: filed on the HLD's acceptance (the owner, 2026-11-25).
+- 2026-11-25, Claude: built (the HLD's step 1, "Done").

@@ -492,16 +492,20 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 (sig emit-exprs (Fn ((List Expr) Env) (List String)))
 (defn emit-exprs (exprs env) (map (fn (e) (emit-expr e env)) exprs))
 
+;; A number's text (`5l`, `2b`, `0.5f`) without its type's suffix, as Python writes it.
+(sig no-suffix (Fn (String) String))
+(defn no-suffix (s) (string.slice s 0 (- (string.len s) 1)))
+
 (sig emit-lit (Fn (Form) String))
 (defn emit-lit (form)
   (match form
     ((Txt v _) (py-str v))
     ((CharLit v _) (py-str (format "{v}")))
-    ((IntLit v _) (format "{v}"))
-    ((LongLit v _) (format "{v}"))
-    ((ByteLit v _) (format "{v}"))
-    ((FloatLit v _) (format "{v}"))
-    ((DoubleLit v _) (format "{v}"))
+    ((IntLit v _) (text v))
+    ((LongLit v _) (no-suffix (text v)))
+    ((ByteLit v _) (no-suffix (text v)))
+    ((FloatLit v _) (no-suffix (text v)))
+    ((DoubleLit v _) (text v))
     ((BoolLit v _) (if v "True" "False"))
     (else (fail "internal error: emit: not a literal"))))
 

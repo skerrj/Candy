@@ -41,7 +41,6 @@ By kind, then priority.
 | [B114](B114-field-tuple-method.md) | A field named like a tuple method fails mypy | leak | open | low |
 | [B134](B134-one-type-error-at-a-time.md) | Translation stops at the first type error | leak | open | low |
 | [B158](B158-float-infinity-nan.md) | Infinity and not-a-number have no literal, and `/` by zero fails | leak | open | low |
-| [B159](B159-string-helpers-negative-index.md) | `isspace-at` and `is-neg-int` count a negative index from the end | leak | open | low |
 | [B160](B160-python-errors-not-panics.md) | Python's own errors aren't panics: its traceback, and its words | leak | open | low |
 | [B169](B169-fn-not-variadic.md) | A `fn` can't be variadic | leak | open | low |
 | [B171](B171-list-not-a-value.md) | `List` isn't a value | leak | open | low |
@@ -71,7 +70,7 @@ By kind, then priority.
 
 | Item | | Kind | State | Priority |
 |---|---|---|---|---|
-| [B240](B240-numbers-step-1.md) | numbers step 1: the translator's numbers by size, and the conversions | task | open | normal |
+| [B240](B240-numbers-step-1.md) | numbers step 1: the translator's numbers by size, and the conversions | task | review | normal |
 | [B241](B241-numbers-step-2.md) | numbers step 2: overflow | task | open | normal |
 | [B242](B242-numbers-step-3.md) | numbers step 3: a `Float`'s 32 bits | task | open | normal |
 | [B243](B243-numbers-step-4.md) | numbers step 4: IEEE 754 | task | open | normal |
@@ -128,7 +127,7 @@ The open items, by the ids in their refs (spec rules, and sections of other docs
 - [expr.rest](../spec/40-expressions.md#expr.rest): [B171](B171-list-not-a-value.md)
 - [expr.tail-calls](../spec/40-expressions.md#expr.tail-calls): [B37](B37-self-tail-calls-only.md), [B98](B98-trampolines.md)
 - [expr.unit](../spec/40-expressions.md#expr.unit): [B9](B9-nil-redefinable.md)
-- [library.bounds](../spec/60-library.md#library.bounds): [B159](B159-string-helpers-negative-index.md), [B160](B160-python-errors-not-panics.md)
+- [library.bounds](../spec/60-library.md#library.bounds): [B160](B160-python-errors-not-panics.md)
 - [library.builtins](../spec/60-library.md#library.builtins): [B49](B49-opaque-host-types.md), [B95](B95-io-refactor.md), [B108](B108-flat-builtins.md), [B97](B97-library-per-target.md)
 - [library.errors](../spec/60-library.md#library.errors): [B244](B244-numbers-step-5.md), [B160](B160-python-errors-not-panics.md)
 - [library.format](../spec/60-library.md#library.format): [B16](B16-format-hack.md), [B131](B131-errors-without-position.md)
@@ -275,6 +274,7 @@ The open items, by the ids in their refs (spec rules, and sections of other docs
 | [B154](B154-emit-locals-across-modules.md) | emit bound one module's locals into another's functions | defect | done | high |
 | [B155](B155-cond-missing-else-message.md) | A `cond` with no `else` isn't reported as an `if` with no `else` is | defect | done | normal |
 | [B157](B157-semantics-2-step-5.md) | semantics-2 step 5: docs | task | done | normal |
+| [B159](B159-string-helpers-negative-index.md) | `isspace-at` and `is-neg-int` count a negative index from the end | leak | done | low |
 | [B161](B161-collections-step-1-rest-parameters.md) | collections step 1: rest parameters | task | done | normal |
 | [B162](B162-collections-step-2-constraint-variables.md) | collections step 2: constraint variables and the operators' sigs | task | done | normal |
 | [B163](B163-collections-step-3-operators-as-values.md) | collections step 3: operators as values | task | done | normal |

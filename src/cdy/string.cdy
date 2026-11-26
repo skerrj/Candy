@@ -22,6 +22,7 @@
 (sig repeat (Fn (String Int) String))
 (sig replace (Fn (String String String) String))
 (sig to-int (Fn (String) Int))
+(sig to-long (Fn (String) Long))
 (sig to-float (Fn (String) Double))
 (sig is-decimal (Fn (String) Bool))
 ;; A one-character string's code point.

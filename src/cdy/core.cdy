@@ -883,18 +883,8 @@
   (match form
     ((Sym name _) (Call (Global FORM "Sym" NOWHERE ANY) (List (Lit (Txt name NOWHERE) ANY) (Global FORM "NOWHERE" NOWHERE ANY)) NOWHERE ANY))
     ((Lst items _) (Call (Global FORM "Lst" NOWHERE ANY) (List (form-list (map quoted items)) (Global FORM "NOWHERE" NOWHERE ANY)) NOWHERE ANY))
-    (else (Call (Global FORM (literal-variant form) NOWHERE ANY) (List (Lit (field-literal form) ANY) (Global FORM "NOWHERE" NOWHERE ANY)) NOWHERE ANY))))
+    (else (Call (Global FORM (literal-variant form) NOWHERE ANY) (List (Lit form ANY) (Global FORM "NOWHERE" NOWHERE ANY)) NOWHERE ANY))))
 
-
-;; The literal `form` as its variant's field holds it (form.cdy): a Long's or a Byte's as an
-;; Int, a Float's as a Double, as the reader keeps them; any other as it is.
-(sig field-literal (Fn (Form) Form))
-(defn field-literal (form)
-  (match form
-    ((LongLit n pos) (IntLit n pos))
-    ((ByteLit n pos) (IntLit n pos))
-    ((FloatLit x pos) (DoubleLit x pos))
-    (else form)))
 
 ;; A (List Form) of `items` (Exprs that make Forms).
 (sig form-list (Fn ((List Expr)) Expr))

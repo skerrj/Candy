@@ -79,7 +79,7 @@ def test_interpret_usage(t1_path: Path) -> None:
 def test_every_declared_builtin_is_interpreted(t1: ModuleType) -> None:
     builtins = dict(t1.expand__library_builtins(None))
     t1.interp_builtins__check_interp_builtins(builtins)
-    assert len(t1.interp_builtins__BUILTINS) == 71  # and 4 values: nil, empty-list, ...
+    assert len(t1.interp_builtins__BUILTINS) == 77  # and 4 values: nil, empty-list, ...
     declared: dict[str, Any] = {
         **builtins,
         "zz": t1.core__Typed(t1.core__TFn((), t1.core__ANY), "system"),

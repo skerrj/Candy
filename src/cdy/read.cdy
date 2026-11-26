@@ -188,30 +188,51 @@
       (if (= end start) 0 end))
     pos))
 
-;; The literal `word` of `kind` at `pos`, or an error if its value is out of its type's range.
+;; The literal `word` of `kind` at `pos`, or an error if its value is out of its type's
+;; range. The range is checked first, on the literal's text, so that no number is made
+;; past its type's size (syntax.numbers).
 (sig number-form (Fn (Source String Int String String) Form))
 (defn number-form (src text pos word kind)
-  (let ((body (string.slice word 0 (- (string.len word) 1)))
+  (let ((body (if (or (= kind "int") (= kind "double")) word (string.slice word 0 (- (string.len word) 1))))
         (where (pos-at src pos))
-        (form (cond
-                ((= kind "int") (IntLit (string.to-int word) where))
-                ((= kind "long") (LongLit (string.to-int body) where))
-                ((= kind "byte") (ByteLit (string.to-int body) where))
-                ((= kind "double") (DoubleLit (string.to-float word) where))
-                (else (FloatLit (string.to-float body) where))))
-        (range (number-range form)))
-    (if (= range "") form (fail (parse-error src text pos (format "{word} is out of range: {range}"))))))
+        (range (number-range kind body)))
+    (cond
+      ((!= range "") (fail (parse-error src text pos (format "{word} is out of range: {range}"))))
+      ((= kind "int") (IntLit (string.to-int body) where))
+      ((= kind "long") (LongLit (string.to-long body) where))
+      ((= kind "byte") (ByteLit (to-byte (string.to-int body)) where))
+      ((= kind "double") (DoubleLit (string.to-float body) where))
+      (else (FloatLit (to-float (string.to-float body)) where)))))
 
-;; "" if the literal `form` is in its type's range (the sizes: syntax.numbers), else the range.
-(sig number-range (Fn (Form) String))
-(defn number-range (form)
-  (match form
-    ((IntLit v _) (if (and (>= v (- 0 (string.to-int "2147483648"))) (<= v (string.to-int "2147483647"))) "" "an Int is -2147483648 to 2147483647"))
-    ((LongLit v _) (if (and (>= v (- 0 (string.to-int "9223372036854775808"))) (<= v (string.to-int "9223372036854775807"))) "" "a Long is -9223372036854775808 to 9223372036854775807"))
-    ((ByteLit v _) (if (and (>= v 0) (<= v 255)) "" "a Byte is 0 to 255"))
-    ((FloatLit v _) (if (<= (- 0.0 (string.to-float "3.4028234663852886e38")) v (string.to-float "3.4028234663852886e38")) "" "a Float is -3.4028234663852886e38 to 3.4028234663852886e38"))
-    ((DoubleLit v _) (if (<= (- 0.0 (string.to-float "1.7976931348623157e308")) v (string.to-float "1.7976931348623157e308")) "" "a Double is -1.7976931348623157e308 to 1.7976931348623157e308"))
-    (else "")))
+;; "" if the literal `body` (its suffix gone) of `kind` is in its type's range (the sizes:
+;; syntax.numbers), else the range. An integer is compared as digits, a float as a Double.
+(sig number-range (Fn (String String) String))
+(defn number-range (kind body)
+  (cond
+    ((= kind "int") (if (fits body "2147483648" "2147483647") "" "an Int is -2147483648 to 2147483647"))
+    ((= kind "long") (if (fits body "9223372036854775808" "9223372036854775807") "" "a Long is -9223372036854775808 to 9223372036854775807"))
+    ((= kind "byte") (if (fits body "0" "255") "" "a Byte is 0 to 255"))
+    ((= kind "float") (if (<= -3.4028234663852886e38 (string.to-float body) 3.4028234663852886e38) "" "a Float is -3.4028234663852886e38 to 3.4028234663852886e38"))
+    (else (if (<= -1.7976931348623157e308 (string.to-float body) 1.7976931348623157e308) "" "a Double is -1.7976931348623157e308 to 1.7976931348623157e308"))))
+
+;; Whether the integer `digits` (maybe after a `-`) is at least minus `least` and at most
+;; `most`, both written as digits.
+(sig fits (Fn (String String String) Bool))
+(defn fits (digits least most)
+  (if (= (string.at digits 0) \-)
+    (not-above (no-zeros (string.slice digits 1 (string.len digits))) least)
+    (not-above (no-zeros digits) most)))
+
+;; Whether the digits `a` are a number no greater than the digits `b`, neither with a
+;; leading zero.
+(sig not-above (Fn (String String) Bool))
+(defn not-above (a b)
+  (or (< (string.len a) (string.len b)) (and (= (string.len a) (string.len b)) (<= a b))))
+
+;; The digits `s` without their leading zeros (one zero left for zero).
+(sig no-zeros (Fn (String) String))
+(defn no-zeros (s)
+  (if (and (> (string.len s) 1) (= (string.at s 0) \0)) (no-zeros (string.slice s 1 (string.len s))) s))
 
 ;; --- strings ---
 
