@@ -5011,7 +5011,7 @@ def emit__emit_lit(form: form__Form) -> str:
         return emit__no_suffix(cdy_rt.primitives.show(_cdy_v_266, 'Byte'))
     elif isinstance(_cdy_t185, form__FloatLit):
         _cdy_v_267 = _cdy_t185.val
-        return emit__no_suffix(cdy_rt.primitives.show(_cdy_v_267, 'Float'))
+        return cdy_rt.primitives.show(cdy_rt.primitives.num_to_double(_cdy_v_267), 'Double')
     elif isinstance(_cdy_t185, form__DoubleLit):
         _cdy_v_268 = _cdy_t185.val
         return cdy_rt.primitives.show(_cdy_v_268, 'Double')
@@ -5061,13 +5061,15 @@ def emit__int_size(t: core__CType) -> str:
             return 'long'
         elif (name == 'Byte'):
             return 'byte'
+        elif (name == 'Float'):
+            return 'float'
         else:
             return ''
     else:
         return ''
 
 def emit__checked_op(name: str, size: str) -> str:
-    op = ('add' if (name == '+') else ('sub' if (name == '-') else ('mul' if (name == '*') else ('quot' if (name == 'quot') else ''))))
+    op = ('add' if (name == '+') else ('sub' if (name == '-') else ('mul' if (name == '*') else ('quot' if (name == 'quot') else ('div' if (name == '/') else '')))))
     if ((op == '') or (size == '') or ((op == 'quot') and (size == 'byte'))):
         return ''
     else:
@@ -5095,7 +5097,7 @@ def emit__numeric_result(t: core__CType) -> bool:
         _cdy_t192: object = ret
         if isinstance(_cdy_t192, core__TVar):
             v = _cdy_t192.name
-            return cdy_rt.primitives.list_contains(core__constraint_of(v), ('number', 'integer'))
+            return cdy_rt.primitives.list_contains(core__constraint_of(v), ('number', 'integer', 'float'))
         else:
             return False
     else:
@@ -5111,7 +5113,10 @@ def emit__checked_result(callee: core__Expr, t: core__CType, py: str, env: emit_
         ty = emit__py_str(emit__type_name(size))
         where = emit__py_str(key)
         if ((size != '') and cdy_rt.primitives.map_has(env.numeric, key)):
-            return ('cdy_rt.primitives.in_range(' + py + ', ' + ty + ', ' + where + ')')
+            if (size == 'float'):
+                return ('cdy_rt.primitives.to_f32(' + py + ')')
+            else:
+                return ('cdy_rt.primitives.in_range(' + py + ', ' + ty + ', ' + where + ')')
         else:
             return py
     else:
@@ -8513,7 +8518,7 @@ def interp_builtins__fold_num(op: str, args: tuple[interp__Value, ...]) -> inter
             return interp__VFloat(interp_builtins__float_op(op, _cdy_x_20, interp__float_of(b)))
         elif isinstance(_cdy_t370, interp__VDouble):
             _cdy_x_21 = _cdy_t370.x
-            return interp__VDouble(interp_builtins__float_op(op, _cdy_x_21, interp__double_of(b)))
+            return interp__VDouble(interp_builtins__double_op(op, _cdy_x_21, interp__double_of(b)))
         else:
             return cdy_rt.primitives.fail("internal error: interp: arithmetic on a value that isn't a number")
     return cdy_rt.primitives.list_fold(_cdy_t371, args[0], cdy_rt.primitives.list_drop(1, args))
@@ -8562,6 +8567,18 @@ def interp_builtins__byte_op(op: str, x: int, y: int) -> int:
 
 def interp_builtins__float_op(op: str, x: float, y: float) -> float:
     if (op == '+'):
+        return cdy_rt.primitives.float_add(x, y)
+    elif (op == '-'):
+        return cdy_rt.primitives.float_sub(x, y)
+    elif (op == '*'):
+        return cdy_rt.primitives.float_mul(x, y)
+    elif (op == '/'):
+        return cdy_rt.primitives.float_div(x, y)
+    else:
+        return cdy_rt.primitives.fail(('internal error: interp: ' + op + ' on floats'))
+
+def interp_builtins__double_op(op: str, x: float, y: float) -> float:
+    if (op == '+'):
         return (x + y)
     elif (op == '-'):
         return (x - y)
@@ -8578,17 +8595,17 @@ def interp_builtins__convert(v: interp__Value, to_integer: _cdy_Callable[[int], 
         n = _cdy_t372.n
         return to_integer(cdy_rt.primitives.num_to_long(n))
     elif isinstance(_cdy_t372, interp__VLong):
-        _cdy_n_38 = _cdy_t372.n
-        return to_integer(_cdy_n_38)
+        _cdy_n_41 = _cdy_t372.n
+        return to_integer(_cdy_n_41)
     elif isinstance(_cdy_t372, interp__VByte):
-        _cdy_n_39 = _cdy_t372.n
-        return to_integer(cdy_rt.primitives.num_to_long(_cdy_n_39))
+        _cdy_n_42 = _cdy_t372.n
+        return to_integer(cdy_rt.primitives.num_to_long(_cdy_n_42))
     elif isinstance(_cdy_t372, interp__VFloat):
         x = _cdy_t372.x
         return to_float(cdy_rt.primitives.num_to_double(x))
     elif isinstance(_cdy_t372, interp__VDouble):
-        _cdy_x_41 = _cdy_t372.x
-        return to_float(_cdy_x_41)
+        _cdy_x_44 = _cdy_t372.x
+        return to_float(_cdy_x_44)
     else:
         return cdy_rt.primitives.fail("internal error: interp: a conversion of a value that isn't a number")
 
@@ -8601,23 +8618,23 @@ def interp_builtins__compare(a: interp__Value, b: interp__Value) -> int:
         x = _cdy_t373.n
         return interp_builtins__order(x, interp__int_of(b))
     elif isinstance(_cdy_t373, interp__VLong):
-        _cdy_x_48 = _cdy_t373.n
-        return interp_builtins__order(_cdy_x_48, interp__long_of(b))
+        _cdy_x_51 = _cdy_t373.n
+        return interp_builtins__order(_cdy_x_51, interp__long_of(b))
     elif isinstance(_cdy_t373, interp__VByte):
-        _cdy_x_49 = _cdy_t373.n
-        return interp_builtins__order(_cdy_x_49, interp__byte_of(b))
+        _cdy_x_52 = _cdy_t373.n
+        return interp_builtins__order(_cdy_x_52, interp__byte_of(b))
     elif isinstance(_cdy_t373, interp__VFloat):
-        _cdy_x_50 = _cdy_t373.x
-        return interp_builtins__order(_cdy_x_50, interp__float_of(b))
+        _cdy_x_53 = _cdy_t373.x
+        return interp_builtins__order(_cdy_x_53, interp__float_of(b))
     elif isinstance(_cdy_t373, interp__VDouble):
-        _cdy_x_51 = _cdy_t373.x
-        return interp_builtins__order(_cdy_x_51, interp__double_of(b))
+        _cdy_x_54 = _cdy_t373.x
+        return interp_builtins__order(_cdy_x_54, interp__double_of(b))
     elif isinstance(_cdy_t373, interp__VStr):
-        _cdy_x_52 = _cdy_t373.s
-        return interp_builtins__order(_cdy_x_52, interp__str_of(b))
+        _cdy_x_55 = _cdy_t373.s
+        return interp_builtins__order(_cdy_x_55, interp__str_of(b))
     elif isinstance(_cdy_t373, interp__VChar):
-        _cdy_x_53 = _cdy_t373.c
-        return interp_builtins__order(_cdy_x_53, interp__char_of(b))
+        _cdy_x_56 = _cdy_t373.c
+        return interp_builtins__order(_cdy_x_56, interp__char_of(b))
     else:
         return cdy_rt.primitives.fail("internal error: interp: a comparison of values that aren't comparable")
 
@@ -8635,8 +8652,8 @@ def interp_builtins__append(a: interp__Value, b: interp__Value) -> interp__Value
         x = _cdy_t374.s
         return interp__VStr((x + interp__str_of(b)))
     elif isinstance(_cdy_t374, interp__VList):
-        _cdy_x_59 = _cdy_t374.items
-        return interp__VList((_cdy_x_59 + interp__list_of(b)))
+        _cdy_x_62 = _cdy_t374.items
+        return interp__VList((_cdy_x_62 + interp__list_of(b)))
     else:
         return cdy_rt.primitives.fail("internal error: interp: ++ on a value that isn't a string or a list")
 
@@ -8646,17 +8663,17 @@ def interp_builtins__show_value(v: interp__Value) -> str:
         n = _cdy_t375.n
         return str(n)
     elif isinstance(_cdy_t375, interp__VLong):
-        _cdy_n_62 = _cdy_t375.n
-        return cdy_rt.primitives.show(_cdy_n_62, 'Long')
+        _cdy_n_65 = _cdy_t375.n
+        return cdy_rt.primitives.show(_cdy_n_65, 'Long')
     elif isinstance(_cdy_t375, interp__VByte):
-        _cdy_n_63 = _cdy_t375.n
-        return cdy_rt.primitives.show(_cdy_n_63, 'Byte')
+        _cdy_n_66 = _cdy_t375.n
+        return cdy_rt.primitives.show(_cdy_n_66, 'Byte')
     elif isinstance(_cdy_t375, interp__VFloat):
         x = _cdy_t375.x
         return cdy_rt.primitives.show(x, 'Float')
     elif isinstance(_cdy_t375, interp__VDouble):
-        _cdy_x_65 = _cdy_t375.x
-        return cdy_rt.primitives.show(_cdy_x_65, 'Double')
+        _cdy_x_68 = _cdy_t375.x
+        return cdy_rt.primitives.show(_cdy_x_68, 'Double')
     elif isinstance(_cdy_t375, interp__VBool):
         b = _cdy_t375.b
         if b:
@@ -8675,8 +8692,8 @@ def interp_builtins__show_value(v: interp__Value) -> str:
         xs = _cdy_t375.items
         return interp_builtins__show_items('List', cdy_rt.primitives.list_map(interp_builtins__show_value, xs))
     elif isinstance(_cdy_t375, interp__VTup):
-        _cdy_xs_70 = _cdy_t375.items
-        return interp_builtins__show_items('Tup', cdy_rt.primitives.list_map(interp_builtins__show_value, _cdy_xs_70))
+        _cdy_xs_73 = _cdy_t375.items
+        return interp_builtins__show_items('Tup', cdy_rt.primitives.list_map(interp_builtins__show_value, _cdy_xs_73))
     elif isinstance(_cdy_t375, interp__VMap):
         m = _cdy_t375.m
         return interp_builtins__show_items('Map', cdy_rt.primitives.list_map((lambda k: ('(Tup ' + interp_builtins__show_value(k) + ' ' + interp_builtins__show_value(cdy_rt.primitives.map_get(m, k)) + ')')), cdy_rt.primitives.map_keys(m)))
@@ -8689,8 +8706,8 @@ def interp_builtins__show_value(v: interp__Value) -> str:
             def _cdy_t376(f: tuple[str, interp__Value]) -> str:
                 _tup = f
                 _n = _tup[0]
-                _cdy_x_78 = _tup[1]
-                return interp_builtins__show_value(_cdy_x_78)
+                _cdy_x_81 = _tup[1]
+                return interp_builtins__show_value(_cdy_x_81)
             return interp_builtins__show_items(name, cdy_rt.primitives.list_map(_cdy_t376, fields))
     else:
         return cdy_rt.primitives.fail("show: a function can't be shown")
@@ -8834,7 +8851,7 @@ _cdy_t421 = ('map', (lambda c, a: interp__VList(cdy_rt.primitives.list_map((lamb
 _cdy_t422 = ('filter', (lambda c, a: interp__VList(cdy_rt.primitives.list_filter((lambda x: interp_builtins__test(c, a[0], x)), interp__list_of(a[1])))))
 _cdy_t423 = ('fold', (lambda c, a: cdy_rt.primitives.list_fold((lambda acc, x: c(a[0], (acc, x))), a[1], interp__list_of(a[2]))))
 def _cdy_t382(c: _cdy_Callable[[interp__Value, tuple[interp__Value, ...]], interp__Value], a: tuple[interp__Value, ...]) -> interp__Value:
-    _tup = cdy_rt.primitives.list_map_acc((lambda _cdy_s_230, x: interp_builtins__pair_of(c(a[0], (_cdy_s_230, x)))), a[1], interp__list_of(a[2]))
+    _tup = cdy_rt.primitives.list_map_acc((lambda _cdy_s_233, x: interp_builtins__pair_of(c(a[0], (_cdy_s_233, x)))), a[1], interp__list_of(a[2]))
     s = _tup[0]
     ys = _tup[1]
     return interp__VTup((s, interp__VList(ys)))

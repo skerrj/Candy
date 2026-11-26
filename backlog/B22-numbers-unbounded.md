@@ -1,10 +1,10 @@
 # B22: Overflow isn't checked, and a `Float` is 64 bits on Python
 
 kind: leak
-state: open
+state: review
 priority: low
 found: py-py-translator, 2026-10-15
-fixed:
+fixed: numbers, 2026-11-25
 where: `src/cdy/emit.cdy`, `doc/hl_rqmt/multi_target.md`
 refs: [[syntax.numbers]], [[expr.arithmetic]]
 
@@ -41,3 +41,5 @@ are checked, so a number made when the program runs can be out of range (`(to-in
   (`python_complete.md`, "The branches").
 - 2026-11-25, Claude: overflow done in `numbers` step 2 ([[B241]], [[expr.overflow]]); a
   `Float`'s 32 bits are step 3's ([[B242]]).
+- 2026-11-25, Claude: done in `numbers`: overflow in step 2 ([[B241]]), a `Float`'s 32 bits in
+  step 3 ([[B242]]).

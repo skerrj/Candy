@@ -169,8 +169,7 @@ A number changes type only by a conversion (since `numbers`; the number types do
 from any number type, *lasting*. A conversion to a wider type is exact; to a narrower one,
 a value out of the type's range ([[syntax.numbers]]) panics, naming the conversion, the
 value and the range; a float converted to an integer is truncated toward zero, and an
-infinite one or not a number panics. On Python a `Float` is 64 bits, so `to-float` keeps
-a `Double`'s digits (*for now*: [[B22]]).
+infinite one or not a number panics. `to-float` rounds to 32 bits ([[syntax.numbers]]).
 
 | Call | Type | Gives |
 |---|---|---|

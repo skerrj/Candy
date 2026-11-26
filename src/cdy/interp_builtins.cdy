@@ -59,7 +59,7 @@
         ((VLong x) (VLong (long-op op x (long-of b))))
         ((VByte x) (VByte (byte-op op x (byte-of b))))
         ((VFloat x) (VFloat (float-op op x (float-of b))))
-        ((VDouble x) (VDouble (float-op op x (double-of b))))
+        ((VDouble x) (VDouble (double-op op x (double-of b))))
         (else (fail "internal error: interp: arithmetic on a value that isn't a number"))))
     (at args 0)
     (drop 1 args)))
@@ -98,10 +98,21 @@
     ((= op "mod") (mod x y))
     (else (fail (format "internal error: interp: {op} on integers")))))
 
-;; The float operator `op` on `x` and `y`, of one float type; `quot` and `mod` take
-;; integers.
-(sig float-op (Fn (String float float) float))
+;; The float operator `op` on two Floats (`quot` and `mod` take integers); a Double's is
+;; double-op.
+(sig float-op (Fn (String Float Float) Float))
 (defn float-op (op x y)
+  (cond
+    ((= op "+") (+ x y))
+    ((= op "-") (- x y))
+    ((= op "*") (* x y))
+    ((= op "/") (/ x y))
+    (else (fail (format "internal error: interp: {op} on floats")))))
+
+;; One function a float type, as for the integers: a Float's arithmetic is rounded to 32
+;; bits by the host's, on a known type.
+(sig double-op (Fn (String Double Double) Double))
+(defn double-op (op x y)
   (cond
     ((= op "+") (+ x y))
     ((= op "-") (- x y))

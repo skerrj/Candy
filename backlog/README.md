@@ -34,7 +34,7 @@ By kind, then priority.
 | [B37](B37-self-tail-calls-only.md) | Only self tail calls are loops | leak | open | normal |
 | [B46](B46-templates-not-hygienic.md) | Macro templates aren't hygienic across modules | leak | open | normal |
 | [B49](B49-opaque-host-types.md) | Host objects have no Candy type | leak | open | normal |
-| [B22](B22-numbers-unbounded.md) | Overflow isn't checked, and a `Float` is 64 bits on Python | leak | open | low |
+| [B22](B22-numbers-unbounded.md) | Overflow isn't checked, and a `Float` is 64 bits on Python | leak | review | low |
 | [B43](B43-gensym-impure.md) | `gensym` is impure | leak | open | low |
 | [B44](B44-macro-cant-make-import.md) | A macro can't expand into `import`, `import-macros` or `defmacro` | leak | open | low |
 | [B113](B113-field-leading-underscore.md) | A field can't start with `_`, because Python's `NamedTuple` can't | leak | open | low |
@@ -72,7 +72,7 @@ By kind, then priority.
 |---|---|---|---|---|
 | [B240](B240-numbers-step-1.md) | numbers step 1: the translator's numbers by size, and the conversions | task | review | normal |
 | [B241](B241-numbers-step-2.md) | numbers step 2: overflow | task | review | normal |
-| [B242](B242-numbers-step-3.md) | numbers step 3: a `Float`'s 32 bits | task | open | normal |
+| [B242](B242-numbers-step-3.md) | numbers step 3: a `Float`'s 32 bits | task | review | normal |
 | [B243](B243-numbers-step-4.md) | numbers step 4: IEEE 754 | task | open | normal |
 | [B244](B244-numbers-step-5.md) | numbers step 5: panics in Candy's words | task | open | normal |
 | [B245](B245-numbers-docs.md) | numbers step 6: docs | task | open | normal |

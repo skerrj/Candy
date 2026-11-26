@@ -19,6 +19,7 @@ import functools
 import io
 import itertools
 import math
+import struct
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
@@ -166,6 +167,55 @@ def byte_mul(a: int, b: int) -> int:
     if n <= 255:
         return n
     raise _overflow("*", "Byte", a, b)
+
+
+# --- a Float's 32 bits (spec/00-syntax.md, syntax.numbers) ---
+#
+# A ``Float`` is a Python ``float`` rounded to the nearest 32-bit float after each
+# operation. A ``+``, ``-``, ``*`` or ``/`` of two 32-bit floats done in 64 bits and then
+# rounded is the 32-bit operation's own result, as 64 bits hold more than twice 24.
+
+_F32 = struct.Struct("f")
+
+
+def to_f32(x: float) -> float:
+    """``x`` rounded to the nearest 32-bit float; past the largest, infinity (IEEE 754)."""
+    try:
+        return cast(float, _F32.unpack(_F32.pack(x))[0])
+    except OverflowError:
+        return math.copysign(math.inf, x)
+
+
+def float_add(a: float, b: float) -> float:
+    """A ``Float``'s ``+``."""
+    return to_f32(a + b)
+
+
+def float_sub(a: float, b: float) -> float:
+    """A ``Float``'s ``-``."""
+    return to_f32(a - b)
+
+
+def float_mul(a: float, b: float) -> float:
+    """A ``Float``'s ``*``."""
+    return to_f32(a * b)
+
+
+def float_div(a: float, b: float) -> float:
+    """A ``Float``'s ``/``."""
+    return to_f32(a / b)
+
+
+def show_float32(x: float) -> str:
+    """A ``Float`` as Candy writes it: the fewest digits that round back to it, so that
+    ``0.1f`` is ``0.1``, not the ``0.10000000149011612`` it is held as."""
+    if not math.isfinite(x):
+        return show_float(x)
+    for digits in range(1, 10):
+        text = f"{x:.{digits}g}"
+        if to_f32(float(text)) == x:
+            return show_float(float(text))
+    return show_float(x)
 
 
 # Each integer type's range, for a generic function's result.
@@ -354,7 +404,7 @@ _SHOW_LITERAL: dict[str, Callable[[Any], str]] = {
     "Int": str,
     "Long": lambda x: f"{x}l",
     "Byte": lambda x: f"{x}b",
-    "Float": lambda x: show_float(x) + "f",
+    "Float": lambda x: show_float32(x) + "f",
     "Double": show_float,
     "Bool": lambda x: "true" if x else "false",
     "Unit": lambda _: "nil",
@@ -619,8 +669,8 @@ def num_to_byte(x: float) -> int:
 
 
 def num_to_float(x: float) -> float:
-    """``(to-float x)``: ``x`` as a ``Float`` (a 64-bit float on Python, *for now*: B22)."""
-    return float(x)
+    """``(to-float x)``: ``x`` as a ``Float``, rounded to 32 bits."""
+    return to_f32(float(x))
 
 
 def num_to_double(x: float) -> float:

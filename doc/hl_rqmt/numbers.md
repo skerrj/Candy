@@ -232,6 +232,20 @@ on both implementations.
    example are the same on both implementations.
 
 3. **`Float`'s 32 bits:** the rounding, in both implementations, and of a literal.
+   *Done (2026-11-25). As built:* `primitives.py`'s `to_f32` (a `struct` of one `f`,
+   past the largest infinity) and `float_add` to `float_div`, which `emit.cdy` spells
+   for an operator on a `Float` as for the integers (`int-size` names `"float"` too;
+   a 64-bit operation then rounded is the 32-bit one's result, 64 bits holding more
+   than twice 24); a generic float function's result rounded where its type is known
+   (`numeric-functions` counts `float` too). A `Float` literal is rounded by the reader
+   (`to-float`) and emitted as its value's exact digits (`0.10000000149011612`), and
+   `show` writes a `Float`'s fewest digits that round back to it (`show_float32`:
+   `0.1f`, `0.33333334f`, `3.4028235e38f`). The interpreter's float arithmetic is two
+   functions, `float-op` and `double-op`, as the integers' are. [[syntax.numbers]] says
+   so, with an example on both implementations, and [[expr.conversions]]' *for now*
+   is gone; [[B22]] done, to review. An overflow to infinity shows as `inff` until step
+   4. Translating the translator as at step 2, 1.45 s.
+
 4. **IEEE 754:** `/` by zero, the names for infinity and not-a-number, `show` and the
    reader, `=` and the comparisons; [[B158]].
 5. **Panics in Candy's words:** the table above in [[library.errors]], each checked where

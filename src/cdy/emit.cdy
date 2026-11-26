@@ -505,7 +505,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
     ((IntLit v _) (text v))
     ((LongLit v _) (no-suffix (text v)))
     ((ByteLit v _) (no-suffix (text v)))
-    ((FloatLit v _) (no-suffix (text v)))
+    ((FloatLit v _) (text (to-double v)))
     ((DoubleLit v _) (text v))
     ((BoolLit v _) (if v "True" "False"))
     (else (fail "internal error: emit: not a literal"))))
@@ -530,8 +530,9 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 
 ;; --- overflow (spec/40-expressions.md, expr.overflow) ---
 
-;; The integer type `t` is, as the runtime's checks name it ("int", "long", "byte"), or ""
-;; if `t` isn't one (a float, or a type variable: generic code, unchecked).
+;; The number type `t` is, as the runtime's checked operations name it ("int", "long",
+;; "byte", and "float", whose result is rounded to 32 bits), or "" if `t` is a Double,
+;; which needs neither, or no number type (a type variable: generic code, unchecked).
 (sig int-size (Fn (CType) String))
 (defn int-size (t)
   (match t
@@ -541,15 +542,16 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
         ((= name "Int") "int")
         ((= name "Long") "long")
         ((= name "Byte") "byte")
+        ((= name "Float") "float")
         (else "")))
     (else "")))
 
-;; The runtime's checked function for the operator `name` on the integer type `size`
-;; (`cdy_rt.primitives.int_add`), or "" if it has none: `mod` can't overflow, nor can a
-;; Byte's `quot`.
+;; The runtime's checked function for the operator `name` on the number type `size`
+;; (`cdy_rt.primitives.int_add`; a Float's rounds, `float_add`), or "" if it has none:
+;; `mod` can't overflow, nor can a Byte's `quot`.
 (sig checked-op (Fn (String String) String))
 (defn checked-op (name size)
-  (let ((op (cond ((= name "+") "add") ((= name "-") "sub") ((= name "*") "mul") ((= name "quot") "quot") (else ""))))
+  (let ((op (cond ((= name "+") "add") ((= name "-") "sub") ((= name "*") "mul") ((= name "quot") "quot") ((= name "/") "div") (else ""))))
     (if (or (= op "") (= size "") (and (= op "quot") (= size "byte")))
       ""
       (format "cdy_rt.primitives.{size}_{op}"))))
@@ -572,7 +574,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
   (match t
     ((TFn _ ret)
       (match ret
-        ((TVar v) (contains (constraint-of v) (List "number" "integer")))
+        ((TVar v) (contains (constraint-of v) (List "number" "integer" "float")))
         (else false)))
     (else false)))
 
@@ -587,7 +589,9 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
             (ty (py-str (type-name size)))
             (where (py-str key)))
         (if (and (!= size "") (map.has (get env numeric) key))
-          (format "cdy_rt.primitives.in_range({py}, {ty}, {where})")
+          (if (= size "float")
+            (format "cdy_rt.primitives.to_f32({py})")
+            (format "cdy_rt.primitives.in_range({py}, {ty}, {where})"))
           py)))
     (else py)))
 
