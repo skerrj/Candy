@@ -17,3 +17,4 @@ a supply in the expansion's context. From `doc/archive/leaks_macros.md`.
 - 2026-10-26, the owner: `low` in triage ([[B103]]): an easy workaround, or rare.
 - 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `macros-2`
   (`python_complete.md`, "The branches").
+- 2026-11-26, Claude: planned in `macros-2` (`doc/hl_rqmt/macros_2.md`, accepted).

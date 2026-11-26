@@ -1,7 +1,8 @@
 # Macros, the second pass (HLD)
 
-**Status: draft (2026-11-26), for branch `macros-2`. Epic: `python_complete.md` (its
-tenth branch, re-planned 2026-11-25). After tag `numbers`.** What `host-macros` left of
+**Status: accepted (2026-11-26), with the answers to its questions, as proposed (tasks
+[[B248]] to [[B252]]); for branch `macros-2`. Epic: `python_complete.md` (its tenth
+branch, re-planned 2026-11-25). After tag `numbers`.** What `host-macros` left of
 the macro system: a macro that can expand into `import`, `import-macros` or `defmacro`,
 by expanding and including a module's forms as one loop, in order ([[B224]], [[B44]]);
 a template that can call the functions its macro file imports, wherever it is used
@@ -212,22 +213,29 @@ before its first form, so the one loop changes nothing for it.
 1. **Scope:** the six items, with the one loop (proposed); or the one loop left for
    later and [[B44]] a better error only (smaller, but [[B46]]'s implicit import needs
    the loop).
+   *Answer (2026-11-26, the owner): as proposed.*
 2. **A macro above its `defmacro`:** an error, as in Racket and Clojure (proposed); or
    still allowed, by collecting a file's `defmacro`s first (keeps today's rule, but a
    returned `defmacro` would then be the only one that is positional).
+   *Answer (2026-11-26, the owner): as proposed.*
 3. **An import's names:** visible to the whole module, as now (proposed); or only to the
    forms below the import (Racket's rule for macros, not for names in Candy, whose
    analysis is after expansion).
+   *Answer (2026-11-26, the owner): as proposed.*
 4. **`gensym`:** a counter restarted once per translation, decided *lasting* (proposed);
    or a supply passed through the interpreter to each macro call (pure, but every call
    of macro code would carry and return it).
+   *Answer (2026-11-26, the owner): as proposed.*
 5. **Hygiene for module names:** a template's imported names qualified, their module
    imported where the expansion lands, a macro-time helper in a template an error
    (proposed); or macro files' helpers emitted into the program too, so a template can
    call them (they would then have to be ordinary code, checked twice).
+   *Answer (2026-11-26, the owner): as proposed.*
 6. **The library:** beside the translator, *lasting* (proposed); or embedded in the
    translated translator as text, so one file is a whole translator (a 13-file string
    table in `cdy_translator.py`, rebuilt with it).
+   *Answer (2026-11-26, the owner): as proposed.*
 7. **Shapes:** the categories in the table, declared for every special form, read by
    the expander only (proposed); or read by `analyse` too, its errors written from them
    (as `import`'s are), a larger change to `core.cdy`.
+   *Answer (2026-11-26, the owner): as proposed.*

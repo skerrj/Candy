@@ -433,7 +433,11 @@ brackets:
     into `import`, `import-macros` or `defmacro` ([[B44]]); a template's own helpers
     qualified ([[B46]]); `gensym` pure ([[B43]]); the expander reading `special.cdy`'s
     shapes ([[B61]]); `form.cdy` next to every translator, fixed or decided *lasting*
-    ([[B64]]). (M, M to L size)
+    ([[B64]]). (M, M to L size) *Planned (`macros_2.md`, accepted 2026-11-26):* include
+    and expand one loop, a macro above its `defmacro` an error; a template's imported
+    names qualified, their module imported where it lands; `gensym`'s count once per
+    translation and the library beside the translator, both *lasting*; every special
+    form's shape in `special.cdy`, read by the expander.
 11. **`patterns`:** a pattern node in Core, patterns everywhere, parameters too
     ([[B17]]); `format`'s holes real syntax ([[B16]]); a variadic `fn` ([[B169]]);
     `List` a value ([[B171]]); the defects near names and arguments ([[B4]], [[B7]],
