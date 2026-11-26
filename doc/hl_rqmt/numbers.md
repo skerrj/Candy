@@ -1,0 +1,235 @@
+# Numbers past their size (HLD)
+
+**Status: draft (2026-11-25), for branch `numbers`. Epic: `python_complete.md` (its
+ninth branch, re-planned 2026-11-25). After tag `test-runner`.** What a number does
+past its type's size, as a rule every target keeps: arithmetic that overflows panics, a
+`Float` is 32 bits, a float divided by zero is IEEE 754's infinity, and Python's own
+errors are Candy panics with Candy's words. With them, the conversions between the number
+types, which a program needs once overflow is a panic, and the translator's own numbers
+typed by their size. It closes the epic's S group: [[B22]], [[B158]], [[B160]], and
+[[B159]], already moot.
+
+## Where things stand
+
+- **Sizes are only the literals'** ([[syntax.numbers]], *lasting*: `Byte` 8 bits
+  unsigned, `Int` 32 and `Long` 64 signed, `Float` 32 and `Double` 64, IEEE 754). The
+  reader rejects a literal out of range (`300b`, `2147483648`); nothing checks a number
+  made when the program runs ([[B22]]):
+  - **on Python** every integer type is an `int`, so `(* 2147483647 2)` is `4294967294`,
+    an `Int`, and `(string.to-int "99999999999")` too; a `Float` is a 64-bit `float`
+    like a `Double`, and a `Float` literal isn't rounded to 32 bits;
+  - **on the interpreter** (`interp.cdy`) each number has its size's variant (`VInt`,
+    `VLong`, `VByte`, `VFloat`, `VDouble`, since `interpreter`), but a `VLong` and
+    a `VByte` hold an `Int` and a `VFloat` a `Double`, and the arithmetic is the host's
+    (`fold-num`, `interp_builtins.cdy:52`), so it overflows as Python does.
+- **The translator leans on it.** A `LongLit` form holds an `Int` (`form.cdy`), as Core's
+  literal does, and the reader checks a literal's range by parsing
+  `"9223372036854775808"` with `string.to-int`, an `Int` (`read.cdy:207`). An `Int` that
+  traps at 32 bits would stop the translator on its own range check.
+- **No conversions:** nothing turns an `Int` into a `Long` or a `Double`, or back; a
+  number's type is its literal's for good. Today it doesn't matter, as an `Int` never
+  overflows on either implementation.
+- **Floats** ([[B158]]): `(* 1.0e300 1.0e300)` is infinity, as IEEE 754 says, but Candy
+  has no name for it, `show` writes Python's `inf` and `nan`, which don't read back, and
+  `(/ 1.0 0.0)` stops with Python's `ZeroDivisionError`.
+- **Python's errors** ([[B160]], [[library.errors]]): the runtime's `panic_hook` turns a
+  `fail` (`CandyFail`) and Python's `IndexError` into `candy: msg`; anything else keeps
+  Python's traceback: an integer divided by zero (`quot`, `mod`: `ZeroDivisionError`), a
+  missing map key (`map.at`: `KeyError`), a recursion too deep (`RecursionError`), text
+  `string.to-int` can't read (`ValueError`). And `(at xs 0)`, an index written as a
+  number, is spelled `xs[0]`, so out of range it says Python's `tuple index out of
+  range`, not `at: index out of range: 0, for length 0` ([[library.bounds]]).
+- **[[B159]] is moot:** `isspace-at` and `is-neg-int`, the two string helpers that counted
+  a negative index from the end, were dropped in `library-layers` (`db3c05a`); the string
+  module's `space-at` checks its index.
+- **What a check costs on Python:** an addition is 12 ns; with a range check, inline or a
+  call, 37 to 39 ns. Translating the translator runs at most 3.8 million `+`, `-`, `*`,
+  `//` and `%` (counted with `sys.monitoring`; strings' `++` is Python's `+` too, so
+  fewer are integer ones), so a check on each costs at most about 0.1 s of its 1.27 s,
+  under 8%.
+
+## Goals
+
+- **Overflow is a rule:** an integer operation whose result is out of its type's range
+  panics, on every target, with the operation's name and the type
+  (`*: Int overflow: 2147483647 * 2`), *lasting* (Question 1).
+- **A `Float` is 32 bits:** each `Float` operation's result, and a `Float` literal,
+  rounded to the nearest 32-bit float, on every target.
+- **IEEE 754 for floats,** *lasting*: `(/ 1.0 0.0)` is infinity, `(/ 0.0 0.0)` not a
+  number, with names for them that `show` writes and Candy reads back (Question 4).
+- **Panics in Candy's words:** an integer divided by zero, a missing map key, text that
+  isn't a number, and a recursion too deep each panic with a message the spec gives; an
+  index as a literal says what `at` says. A Python traceback means a translator bug
+  (Question 5).
+- **Conversions:** `to-int`, `to-long`, `to-byte`, `to-float` and `to-double`, from any
+  number type, out of range a panic (Question 6).
+- **The translator's numbers typed by size:** a `Long` literal held as a `Long` in its
+  form, in Core and on the interpreter, a `Float` as a `Float`; the reader's range check
+  without an `Int` past its range.
+- **Both implementations agree,** each rule with examples in the spec that run on both.
+
+## Not goals
+
+- **Wrapping or saturating arithmetic** (Rust's `wrapping_add`, `saturating_add`): an
+  `idea` for later, if a program needs one (to file on acceptance).
+- **Arbitrary-size integers** (a `BigInt`): an `idea` too; Python's `int` makes it cheap
+  on this target, but not on the next.
+- **Unsigned `Int` and `Long`, or more sizes:** the five types stay.
+- **Faster checks** (a range proved, so its check left out): an optimization
+  (`mutation_optimization.md`), once there is a reason.
+- **Number syntax** (hex, `_` separators): the reader's, another branch.
+
+## Proposal
+
+### Overflow
+
+`+`, `-`, `*`, `quot` and `mod` on an integer type, and `math.abs`, check their result
+against the type's range ([[syntax.numbers]]) and panic outside it, naming the
+operation, the type and the operands. `quot`'s only overflow is the least number divided
+by -1; `mod` can't overflow, but by zero is a panic (below).
+
+- **Python** (`emit.cdy`): the operator's Core type, which typed Core gives every node,
+  picks the check: an `Int` `(+ a b)` is spelled `_cdy_i32(a + b, "+", a, b)` or its
+  inline form, whichever measures faster, a `Long` `_cdy_i64`, a `Byte` `_cdy_u8`; a
+  `(+ a b c)` checks after each step, as the fold is left. `primitives.py` holds the
+  checks; `spelling.py` keeps the plain spelling for a float.
+- **Generic code** (`(sig sum (Fn ((List number)) number))`): its body doesn't know the
+  size on Python, where every integer is an `int`. Its *result* is checked where a call
+  gives it a known type, so `(list.sum xs)` of `Int`s panics if the sum is out of range,
+  but a step inside it that overflows and comes back in range isn't seen (*for now*: the
+  interfaces branch passes a number type's operations to generic code, as it must for a
+  zero, [[B216]]; Question 2). The interpreter, whose values carry their size, checks
+  every step, generic or not.
+- **The interpreter** (`interp_builtins.cdy`): `fold-num` gets one fold per size; a
+  `VLong` holds a `Long` and a `VByte` a `Byte`, so the host's arithmetic on them is
+  checked by the rule itself, once the translator that runs it is.
+- **An operator as a value** (`(fold + 0 xs)`): `spelling.py`'s function for it is
+  generic; its uses are checked as generic code's are.
+
+### Floats
+
+- **32 bits:** a `Float` operation's result, a `Float` literal and a conversion to
+  `Float` are rounded to the nearest 32-bit float (Python: `struct`'s `f`, a value past
+  the largest becoming infinity, as IEEE 754 rounds), on both implementations.
+- **IEEE 754,** *lasting*: `/` by zero gives infinity or not a number, by the signs
+  (Python: a helper for `/`, one call per division); `=` on not-a-number is false, even
+  with itself, and `<` and the rest are false with it, as IEEE 754 and every target's
+  hardware say; `show` writes them as Candy that reads back (Question 4).
+
+### Panics in Candy's words
+
+[[library.errors]] lists every panic a built-in can raise, with its message, and each has
+an example on both implementations:
+
+| Cause | Message |
+|---|---|
+| `quot` or `mod` by zero | `quot: division by zero` |
+| `map.at` with no such key | `map.at: no key "k"` (the key as `show` writes it) |
+| `string.to-int` or `string.to-float` on text that isn't one | `string.to-int: not an Int: "x"` |
+| a conversion out of range | `to-int: out of range: 3.0e10` |
+| a recursion too deep | `stack overflow` (the depth an implementation's, [[expr.tail-calls]]) |
+| overflow | `+: Int overflow: 2147483647 + 1` |
+
+The runtime checks each where it is raised (as `at` does), and the hook takes
+`RecursionError` too; any other Python error keeps its traceback, a translator bug, and
+`CANDY_TRACEBACK=1` keeps a panic's too, for debugging (Question 5). An `at` whose index
+is a literal is spelled as the checked call, so its words are `at`'s.
+
+### Conversions
+
+`(to-long x)` and the rest (Question 6): from any number type, `(Fn (number) Long)`.
+Widening is exact; narrowing panics out of range; a float to an integer truncates toward
+zero, not-a-number a panic. Python: one primitive each, checked.
+
+### The translator's own numbers
+
+`form.cdy`'s `LongLit` holds a `Long` and `FloatLit` a `Float`, as do Core's literal
+nodes and the interpreter's `VLong` and `VFloat`; the reader parses a `Long` literal with
+`string.to-long` and checks an `Int`'s range as a `Long`. Done first, while nothing is
+checked, so each step after it changes one thing.
+
+## Pros and cons
+
+- **For:** a program means the same on every target, which is the epic's point: a Rust
+  or JVM target gets Candy's rule, not its own. A trap finds a bug where a wrap hides it.
+- **For:** the check is cheap on Python (under 8% on the translator, counted), and free
+  on a target whose hardware traps or that checks in its compiler (Rust's
+  `checked_add`, Swift's default).
+- **Against:** a program that wraps on purpose (a hash) has no way to, until the
+  wrapping operations are wanted (an idea, to file).
+- **Against:** generic code on Python checks only its result (*for now*, Question 2),
+  so the two implementations can differ on a program whose generic step overflows and
+  comes back.
+- **Against:** the translator's own types change (`form.cdy`'s literals), which macros see
+  through the bridge (`interp_macros.cdy`).
+
+## Bootstrap
+
+No staging is expected: `bin` translates the new sources without checks, and T1 then
+builds T2 with them, as `semantics-2` did for the bounds. Step 1 changes `form.cdy`, a
+library file: the library is copied next to `bin` first (`copy_library`). If the old
+`bin`'s unchecked `Int` and the new `string.to-long` meet in the reader, step 1 adds
+`string.to-long` first and uses it in a second commit.
+
+## Steps
+
+Each a task (six, filed when this is accepted), each with its spec rules and examples,
+on both implementations.
+
+1. **The translator's numbers by size, and the conversions:** `form.cdy`'s, Core's and
+   the interpreter's literals by size; `string.to-long`; the reader's range check;
+   `to-int`, `to-long`, `to-byte`, `to-float`, `to-double`; [[B159]] closed as done by
+   `library-layers`.
+2. **Overflow:** the checks in `emit.cdy` and `primitives.py`, by the operator's Core
+   type, and the interpreter's folds; generic code's results; `string.to-int`'s range;
+   [[expr.arithmetic]]'s and [[syntax.numbers]]' *for now* answered; the cost measured on
+   the translator and the test programs.
+3. **`Float`'s 32 bits:** the rounding, in both implementations, and of a literal.
+4. **IEEE 754:** `/` by zero, the names for infinity and not-a-number, `show` and the
+   reader, `=` and the comparisons; [[B158]].
+5. **Panics in Candy's words:** the table above in [[library.errors]], each checked where
+   it is raised; the hook and `CANDY_TRACEBACK`; a literal index as `at`; [[B160]].
+6. **Docs:** CLAUDE.md, the epic's ninth branch *done*; "Looking back".
+
+## Questions
+
+1. **Overflow: trap or wrap.** A panic (Swift; Rust in a debug build; Ada), proposed; or
+   two's-complement wrapping (Java, Kotlin, Go; Rust in a release build), with no check
+   on targets whose hardware wraps; or each target's own (C), which the epic rules out.
+   **Proposed: a panic,** *lasting*: a wrong number that goes on is worse than a stop,
+   as an index out of range is a panic, not a wrap ([[library.bounds]]); wrapping can
+   come later as operations of its own.
+2. **Generic number code on Python:** its result checked at a call of known type, *for
+   now* until the interfaces branch passes the number's operations (proposed); or every
+   generic number function made once per type it is called with (monomorphized) in this
+   branch; or each integer a Python object that carries its size (slow, and every
+   value). **Proposed: the result, for now:** two functions in the library are generic
+   over `number` (`list.sum`, `math.abs`), and interfaces must pass the operations to
+   them anyway ([[B216]]'s zero). The epic's interfaces branch says so too (its item
+   12), and [[B216]]'s notes.
+3. **The check's spelling on Python:** a call (`_cdy_i32(a + b)`), proposed, or inline
+   (`n if lo <= (n := a + b) <= hi else ...`), the same speed measured (37 and 39 ns).
+   **Proposed: a call:** shorter Python, one place for the message; inline if step 2's
+   measure says otherwise.
+4. **Infinity and not-a-number:** values in `math` (`math.INF`, `math.NAN`, Doubles),
+   proposed, which `show` writes as `math.INF`, `(- 0.0 math.INF)` and `math.NAN`, a
+   `Float`'s inside `(to-float ...)`: Candy that reads back, and evaluates to the value;
+   or literals the reader knows (`inf`, `nan`), taking two names from every program; or
+   `show` writing `inf` and `nan`, which don't read back. **Proposed: values in `math`,**
+   as `math.PI` is: no new syntax, and rare enough that a long form costs nothing.
+5. **Which errors are panics:** those in the table, each with its message (proposed), and
+   a traceback only for a translator bug, or behind `CANDY_TRACEBACK=1`; or every Python
+   exception a panic with Python's words, hiding translator bugs. **Proposed: the
+   table,** each a rule of the spec that a second target implements with the same words.
+6. **The conversions:** five, `to-int`, `to-long`, `to-byte`, `to-float`, `to-double`,
+   each from any number type, in `system` (proposed), where the operators are, every file
+   seeing them; or in `math`, imported by name; or Rust's one form, `(as Long x)`, a
+   special form. **Proposed: five built-ins in `system`:** a number program needs them as
+   it needs `+`, and five names are fewer than a new form. Looking forward: their
+   type, `(Fn (number) Long)`, is already generic over `number`, so when `number`
+   becomes an interface the names and types stay and no program changes; a generic
+   `convert` (Rust's `From`) can come on top, in the library. A conversion is something
+   each target supplies (the hardware's), which is what `system` holds, the porting
+   surface. Changing one later is a few files the checks keep in step (`system.cdy`,
+   `spelling.py`, `primitives.py`, `interp_builtins.cdy`, `library.builtins`); dropping
+   one is two commits, as `host-macros` dropped `load-macros`.

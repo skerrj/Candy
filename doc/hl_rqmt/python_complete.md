@@ -429,8 +429,11 @@ brackets:
     [[B8]]). (T, D, M to L size)
 12. **`interfaces`:** a `Collection` interface, one name for each collection's
     operations ([[B34]]); a constraint's syntax in a `sig` (`where`); a number type's
-    zero ([[B216]]); opaque host types ([[B49]]). Perhaps an HLD with branches of its
-    own. (T, L size)
+    zero ([[B216]]); opaque host types ([[B49]]). Generic number code is passed its
+    type's operations (or made once per type), so on Python it checks overflow at each
+    step, not only at its result (`numbers.md`, Question 2); then perhaps wrapping
+    arithmetic as a type of its own, conversions as an interface, and number types a
+    program defines. Perhaps an HLD with branches of its own. (T, L size)
 13. **`porting-surface`:** what is left of `Any` ([[B18]]), fixed or decided *lasting*,
     most of it gone with 11 and 12; the per-target files (`system`, spelling, runtime,
     spec extensions) in a layout a second target fills in; the porting surface's own

@@ -21,3 +21,6 @@ an `Int` whatever the list holds.
   constraint (`checking.constraints`).
 - 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `interfaces`
   (`python_complete.md`, "The branches").
+- 2026-11-25, the owner: linked to `numbers` (`numbers.md`, Question 2): the operations
+  that give generic code its zero give it its type's checked `+` too, so overflow in
+  generic code is checked at each step on Python, not only at its result.
