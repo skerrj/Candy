@@ -26,3 +26,5 @@ and, for a field the value lacks, fails when run (`AttributeError`). Every use i
   `slice`, `in` and `put`: a `Char` read from a string is a `Char` (`char-at`). The
   built-ins left `Any` are `is-coll` and `is-str` ([[B79]]), the regular expressions'
   results ([[B49]]), and the translator's host built-ins ([[checking.any]]).
+- 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `porting-surface`
+  (`python_complete.md`, "The branches").

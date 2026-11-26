@@ -14,3 +14,5 @@ For macros to compile with; a translator copied elsewhere on its own can't expan
 ## Notes
 
 - 2026-10-26, the owner: `low` in triage ([[B103]]): cosmetic or harmless.
+- 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `macros-2`
+  (`python_complete.md`, "The branches").

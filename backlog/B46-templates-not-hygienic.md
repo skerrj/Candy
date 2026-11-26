@@ -25,3 +25,5 @@ does, once qualified names exist. From `doc/archive/leaks_modules.md`.
   ([[macros.hygiene]]). Open for the rest: a template's call of a macro file's own
   helper still needs the helper where the macro is used (Clojure's whole rule, (b) in
   `host_macros.md`'s Question 2).
+- 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `macros-2`
+  (`python_complete.md`, "The branches").

@@ -16,3 +16,8 @@ are `{{` and `}}`, as in Python. `format` is a special form only because its hol
 forms in a string (`doc/archive/leaks_symbol_table.md`). How a value is shown is
 [[B36]]. Fix: holes as part of the grammar, or a reader macro, or a macro.
 From `doc/archive/leaks_imvp_py_translator.md` ("`format` (from smz)").
+
+## Notes
+
+- 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `patterns`
+  (`python_complete.md`, "The branches").

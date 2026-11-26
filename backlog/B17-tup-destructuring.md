@@ -27,3 +27,5 @@ checker, and patterns everywhere. From `doc/archive/leaks_imvp_py_translator.md`
   (a record, a function) is an error, "a Tup pattern takes a tuple, not a P" (a row of
   [[checking.match]]). What stays: the pattern is still a temporary read with `at` in
   Core, a value typed `Any` is taken apart unchecked, and parameters can't be patterns.
+- 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `patterns`
+  (`python_complete.md`, "The branches").

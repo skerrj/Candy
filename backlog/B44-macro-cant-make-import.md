@@ -21,3 +21,5 @@ Racket and Clojure do; [[B224]]); until then, a better error. From
 - 2026-11-22, the owner: left out of `host-macros`, though the epic gave it that branch
   (`doc/hl_rqmt/host_macros.md`, Question 1); the fix, include and expand as one loop,
   filed as [[B224]].
+- 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `macros-2`
+  (`python_complete.md`, "The branches").

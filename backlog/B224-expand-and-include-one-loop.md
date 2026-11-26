@@ -33,3 +33,5 @@ whose module reading it would reuse. Then a macro can set up its user's imports:
 
 - 2026-11-22, the owner: left out of `host-macros` (its HLD's Question 1), filed for
   later.
+- 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `macros-2`
+  (`python_complete.md`, "The branches").

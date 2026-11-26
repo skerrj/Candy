@@ -21,3 +21,5 @@ gives a `Char` the reader can test ([[B18]]).
 
 - 2026-11-06, Claude: found while listing, for the owner, the built-ins that stop at a
   list's end instead of panicking (in [[library.bounds]]).
+- 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `numbers`
+  (`python_complete.md`, "The branches").

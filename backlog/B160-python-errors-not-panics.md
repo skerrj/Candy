@@ -28,3 +28,5 @@ for debugging the translator.
 
 - 2026-11-06, Claude: found building step 4 of `semantics-2`: the hook handles only the
   panics Candy defines, so that a bug in the translator keeps its traceback.
+- 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `numbers`
+  (`python_complete.md`, "The branches").

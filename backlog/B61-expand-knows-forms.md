@@ -12,3 +12,8 @@ refs: [[B11]]
 positions unexpanded. It duplicates a little of `analyse`'s syntax, and gets malformed
 forms past to `analyse` only roughly. (Its variant check is [[B11]].)
 From `doc/tech_debt.md`.
+
+## Notes
+
+- 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `macros-2`
+  (`python_complete.md`, "The branches").

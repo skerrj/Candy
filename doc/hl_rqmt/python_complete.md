@@ -408,10 +408,34 @@ brackets:
    by a `--spec` flag (the whole spec in 11 s) and by `test_spec.py` per file;
    `catch-panic` and `capture-output` for tools ([[B139]]); pytest keeping the Python
    target's checks, over the Candy reader's examples.
-9. **`porting-surface`:** the per-target files (`system`, spelling, runtime, spec
-   extensions) in a layout a second target fills in; the porting surface's own doc;
-   whether mypy stays (Question 3; [[B15]]'s part, now [[B125]]'s), and each target's own checker as an
-   option ([[B125]]); the exit test checked. (L, P)
+   *Re-planned (2026-11-25, the owner):* the exit test's second part needs every open
+   S, T and M item fixed or decided *lasting*; 18 were open after `test-runner` (12 in
+   the triage, 6 filed since), and the owner chose to fix them, in four branches before
+   the last, ranked by what waits on what, then size: `numbers` small and on its own,
+   `macros-2` in the code `host-macros` left, `patterns` the front end's, `interfaces`
+   the largest, before the porting doc describes the library it reshapes.
+9. **`numbers`:** what a number does past its size, as a rule every target keeps:
+   overflow (trap or wrap) and a `Float`'s 32 bits ([[B22]]), infinity, not-a-number
+   and `/` by zero ([[B158]]), a negative index counted from the end ([[B159]]), and
+   Python's own errors as panics, in Candy's words ([[B160]]). (S, M size)
+10. **`macros-2`:** expand and include as one loop ([[B224]]), so a macro can expand
+    into `import`, `import-macros` or `defmacro` ([[B44]]); a template's own helpers
+    qualified ([[B46]]); `gensym` pure ([[B43]]); the expander reading `special.cdy`'s
+    shapes ([[B61]]); `form.cdy` next to every translator, fixed or decided *lasting*
+    ([[B64]]). (M, M to L size)
+11. **`patterns`:** a pattern node in Core, patterns everywhere, parameters too
+    ([[B17]]); `format`'s holes real syntax ([[B16]]); a variadic `fn` ([[B169]]);
+    `List` a value ([[B171]]); the defects near names and arguments ([[B4]], [[B7]],
+    [[B8]]). (T, D, M to L size)
+12. **`interfaces`:** a `Collection` interface, one name for each collection's
+    operations ([[B34]]); a constraint's syntax in a `sig` (`where`); a number type's
+    zero ([[B216]]); opaque host types ([[B49]]). Perhaps an HLD with branches of its
+    own. (T, L size)
+13. **`porting-surface`:** what is left of `Any` ([[B18]]), fixed or decided *lasting*,
+    most of it gone with 11 and 12; the per-target files (`system`, spelling, runtime,
+    spec extensions) in a layout a second target fills in; the porting surface's own
+    doc; whether mypy stays (Question 3; [[B15]]'s part, now [[B125]]'s), and each
+    target's own checker as an option ([[B125]]); the exit test checked. (T, L, P)
 
 Defects (D) and the translator's own items (X) go into whichever branch is near them.
 
@@ -570,7 +594,10 @@ Every open item on 2026-10-29, in branch order; the branch is where it is expect
 close. ([[B67]], the built-ins' types unused, was closed by `type-checker`; [[B124]] and
 [[B125]] were added on 2026-10-30, and [[B93]] dropped by Question 9. `typed-core` closed
 its six, [[B15]] split into [[B133]] and [[B134]], and found [[B131]], [[B132]] and
-[[B135]] and [[B136]]; the six are in the table, marked *(typed-core)*.)
+[[B135]] and [[B136]]; the six are in the table, marked *(typed-core)*. On 2026-11-25,
+after `test-runner`, the open S, T and M items were re-planned into four branches before
+`porting-surface` ("The branches"), and the seven open ones filed since the triage
+added, marked *(2026-11-25)*.)
 
 | Item | Group | Branch |
 |---|---|---|
@@ -592,20 +619,20 @@ its six, [[B15]] split into [[B133]] and [[B134]], and found [[B131]], [[B132]] 
 | [[B132]] the unsolved types gone over *(typed-core)* | T | `semantics` (with [[B18]]) |
 | [[B21]] missing values are `None` | S | `semantics` |
 | [[B35]] `at` and `slice` are subscripts | S | `semantics` |
-| [[B22]] unbounded integers | S | `semantics` (sizes, literal ranges); overflow and `Float`'s 32 bits `porting-surface` *(2026-11-01)* |
+| [[B22]] unbounded integers | S | `semantics` (sizes, literal ranges); overflow and `Float`'s 32 bits `porting-surface` *(2026-11-01)*; *now* `numbers` (2026-11-25) |
 | [[B28]] a `Char` is a `str` | S | `semantics` |
 | [[B31]] a value used before its `def` | S | `semantics` |
 | [[B80]] `def`: constant or variable | S | `semantics` |
 | [[B39]] `fail` stands in for errors | S | `semantics` |
 | [[B71]] `at` and `slice_` helpers | P | `semantics` (with B35) |
 | [[B38]] operators aren't values | S | `collections` |
-| [[B16]] `format` is an f-string hack | T | `collections` |
-| [[B17]] taking a `tup` apart | T | `collections` |
+| [[B16]] `format` is an f-string hack | T | `collections`; *now* `patterns` (2026-11-25) |
+| [[B17]] taking a `tup` apart | T | `collections`; *now* `patterns` (2026-11-25) |
 | [[B48]] operators, `tup`, `put` untyped | T | `collections` |
 | [[B123]] the translator's loops by hand | X | `collections` (done in `collections-2`) |
 | [[B99]] variadic types | I → taken up | `collections` |
-| [[B18]] `Any` turns checking off | T | `collections` (cut down; *lasting* for what stays) |
-| [[B34]] no `Collection` | T | `collections` (Question 4) |
+| [[B18]] `Any` turns checking off | T | `collections` (cut down; *lasting* for what stays); *now* `porting-surface` (2026-11-25) |
+| [[B34]] no `Collection` | T | `collections` (Question 4); *now* `interfaces` (2026-11-25) |
 | [[B124]] the operators polymorphic, programs not | T | `collections` (Question 4) |
 | [[B135]] an operator's error at the call *(typed-core)* | D | `collections` (with [[B124]]) |
 | [[B69]] building a list is quadratic | X | `collections` (with B123; the loops' copies gone in `collections-2`, the rest open) |
@@ -615,7 +642,7 @@ its six, [[B15]] split into [[B133]] and [[B134]], and found [[B131]], [[B132]] 
 | [[B108]] one flat namespace | L | `namespaces` (qualified names), `library-layers` (`system` a module), `stdlib` (done: the modules) |
 | [[B65]] tests reach internals by Python names | X | `namespaces` (done) |
 | [[B11]] a variant named like a macro | D | `namespaces` (done) |
-| [[B49]] host objects untyped | T | `library-layers` (narrowed to the macros), `host-macros` (narrowed to `module-dir`), or the `py` extension |
+| [[B49]] host objects untyped | T | `library-layers` (narrowed to the macros), `host-macros` (narrowed to `module-dir`), or the `py` extension; *now* `interfaces` (2026-11-25) |
 | [[B51]] `with-default` is a built-in | L | `library` |
 | [[B50]] the translator's host built-ins | L | `library-layers` (done) |
 | [[B95]] the I/O refactor | L | `library` |
@@ -630,13 +657,20 @@ its six, [[B15]] split into [[B133]] and [[B134]], and found [[B131]], [[B132]] 
 | [[B52]] macro code has no prelude | L | `host-macros` (done) |
 | [[B41]] macros run with `exec` | M | `host-macros` (done: the interpreter) |
 | [[B70]] `load-macros` finds names by Python name | M | `host-macros` (done) |
-| [[B64]] `form.cdy` copied next to every translator | M | `host-macros` (left: the library is read from there) |
+| [[B64]] `form.cdy` copied next to every translator | M | `host-macros` (left: the library is read from there); *now* `macros-2` (2026-11-25) |
+| [[B224]] expand and include as one loop *(2026-11-25)* | M | `macros-2` |
+| [[B158]] infinity, not-a-number, `/` by zero *(2026-11-25)* | S | `numbers` |
+| [[B159]] a negative index from the end *(2026-11-25)* | S | `numbers` |
+| [[B160]] Python's errors aren't panics *(2026-11-25)* | S | `numbers` |
+| [[B169]] a `fn` can't be variadic *(2026-11-25)* | T | `patterns` |
+| [[B171]] `List` isn't a value *(2026-11-25)* | T | `patterns` |
+| [[B216]] a number type variable has no zero *(2026-11-25)* | T | `interfaces` |
 | [[B42]] a macro's result unchecked | M | `host-macros` (done) |
 | [[B45]] macro files use inclusion | M | `host-macros` (done) |
-| [[B46]] templates not hygienic across modules | M | `host-macros` (narrowed: built-ins done, helpers later) |
-| [[B43]] `gensym` is impure | M | `host-macros` (left out, low) |
-| [[B44]] a macro can't expand into `import` | M | `host-macros` (left out: [[B224]], later) |
-| [[B61]] `expand.cdy` knows special forms' shapes | M | `host-macros` (left: later) |
+| [[B46]] templates not hygienic across modules | M | `host-macros` (narrowed: built-ins done, helpers later); *now* `macros-2` (2026-11-25) |
+| [[B43]] `gensym` is impure | M | `host-macros` (left out, low); *now* `macros-2` (2026-11-25) |
+| [[B44]] a macro can't expand into `import` | M | `host-macros` (left out: [[B224]], later); *now* `macros-2` (2026-11-25) |
+| [[B61]] `expand.cdy` knows special forms' shapes | M | `host-macros` (left: later); *now* `macros-2` (2026-11-25) |
 | [[B63]] a macro file compiled per importer | M | `host-macros` (done) |
 | [[B29]] records are `NamedTuple`s | P | stays (the `tup` part: `collections`) |
 | [[B113]] a field can't start with `_` | P | stays, or `porting-surface` |

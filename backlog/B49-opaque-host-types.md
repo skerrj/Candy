@@ -33,3 +33,5 @@ gives, so it is typed `(Fn (Any) String)`. Fix: opaque types. From
   `load-macros`, `call-macro` and `module-dir`) are typed `Any`. Fix: opaque types. From
   `doc/archive/leaks_system_prelude.md` ("Built-ins typed `Any`").
   ```
+- 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `interfaces`
+  (`python_complete.md`, "The branches").

@@ -19,3 +19,5 @@ an `Int` whatever the list holds.
 - 2026-11-20, Claude: filed by step 7 of `doc/hl_rqmt/stdlib.md`.
 - 2026-11-20, the owner: `list.sum`'s panic stays; the zero noted on the `number`
   constraint (`checking.constraints`).
+- 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `interfaces`
+  (`python_complete.md`, "The branches").

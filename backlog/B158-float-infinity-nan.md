@@ -21,3 +21,5 @@ per division.
 
 - 2026-11-06, Claude: split from [[B151]], whose exponent is done; Candy's float
   literals now read Python's other shown forms back.
+- 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `numbers`
+  (`python_complete.md`, "The branches").

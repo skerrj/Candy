@@ -37,3 +37,5 @@ are checked, so a number made when the program runs can be out of range (`(to-in
   with no range checks (`300b` is accepted). A second target will have sizes. From `doc/archive/leaks_imvp_py_translator.md`
   ("Numbers").
   ```
+- 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `numbers`
+  (`python_complete.md`, "The branches").

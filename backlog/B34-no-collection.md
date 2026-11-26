@@ -26,3 +26,8 @@ and `doc/archive/leaks_system_prelude.md` ("Built-ins typed `Any`").
   the end-of-definition check makes up the rest), and any type variable named for a
   constraint gets it, a `deft`'s too (`(deft (Box number) ...)`, unspecified, which fails
   mypy).
+
+## Notes
+
+- 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `interfaces`
+  (`python_complete.md`, "The branches").
