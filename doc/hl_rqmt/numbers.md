@@ -290,6 +290,35 @@ on both implementations.
    digits now, so the reader takes `٣٢` as a name, as it does `²`. [[B160]] done.
 
 6. **Docs:** CLAUDE.md, the epic's ninth branch *done*; "Looking back".
+   *Done (2026-11-26). As built:* CLAUDE.md's history and literals; the epic's ninth
+   branch *done*; "Looking back", below.
+
+## Looking back
+
+What the branch taught, and what a later one will meet again:
+
+- **A rule about values needs the translator's own values to keep it.** Before overflow
+  could be a panic, the translator had to hold its own numbers by size (step 1): a
+  `LongLit` holding an `Int`, or the interpreter's `VLong` one, would have overflowed in
+  the translator, not in the program. A rule every target keeps is first a rule the
+  translator keeps.
+- **A check costs where it is spelled.** Overflow checks put a call round each
+  operation: translating the translator went from about 1.31 s to 1.41 to 1.47 s at the
+  branch's end, about a tenth. The check sits in `emit`, by the operation's type, so a
+  target with sized numbers spells it as nothing.
+- **Generic code is where the static type runs out.** `emit` picks the checked operation,
+  `show` and a panic's message by the type, and a type variable has none: generic code
+  is checked at its result, a key in a generic `map.at`'s message named from its value
+  ([[B247]]), `math.abs` written round a missing zero ([[B216]]). Each is *for now*,
+  until interfaces pass generic code its type's operations.
+- **The host's shortcuts show at the edges of a rule.** Python's tuple equality takes an
+  item as equal to itself, so not a number in a list equals itself ([[B246]]); its
+  `isdecimal` and `int` read other scripts' digits; and `xs[i]` keeps a tuple's parts'
+  types, which `mypy --strict` needs, where the checked helper loses them. Each was
+  found by an example on both implementations, not by reading.
+- **A three-way compare isn't IEEE 754.** The interpreter derived `<=` from `compare`,
+  which answers 0 for not a number; each comparison is now the host's own. Any
+  comparison derived from another will meet this again.
 
 ## Questions
 

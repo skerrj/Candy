@@ -76,7 +76,7 @@ By kind, then priority.
 | [B242](B242-numbers-step-3.md) | numbers step 3: a `Float`'s 32 bits | task | review | normal |
 | [B243](B243-numbers-step-4.md) | numbers step 4: IEEE 754 | task | review | normal |
 | [B244](B244-numbers-step-5.md) | numbers step 5: panics in Candy's words | task | review | normal |
-| [B245](B245-numbers-docs.md) | numbers step 6: docs | task | open | normal |
+| [B245](B245-numbers-docs.md) | numbers step 6: docs | task | review | normal |
 | [B1](B1-markdown-injection.md) | Highlight `candy` fences in Markdown, in the VS Code extension | task | open | low |
 
 ### idea

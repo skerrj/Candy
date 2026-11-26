@@ -421,6 +421,14 @@ brackets:
    (`numbers.md`, accepted 2026-11-25):* overflow a panic, *lasting*; a `Float` 32 bits;
    IEEE 754, with `math.INF` and `math.NAN`; the panics in Candy's words; five
    conversions in `system`; generic code checked at its result *for now*.
+   *Done (tag `numbers`, 2026-11-26; `numbers.md`):* as planned, in six steps: the
+   translator's numbers by size and the conversions; overflow a panic on both
+   implementations (`emit` spelling each operation as the runtime's checked one); a
+   `Float` rounded to 32 bits; IEEE 754, [[expr.floats]]; every built-in's panic in
+   Candy's words, [[library.errors]]' table. [[B22]], [[B158]] and [[B160]] fixed
+   ([[B159]] was already, in `library-layers`); filed: [[B238]] and [[B239]] (wrapping
+   arithmetic, big integers: ideas), [[B246]] (`=` on a structure holding not a number,
+   a leak) and [[B247]] (`map.at` on a missing key, an idea).
 10. **`macros-2`:** expand and include as one loop ([[B224]]), so a macro can expand
     into `import`, `import-macros` or `defmacro` ([[B44]]); a template's own helpers
     qualified ([[B46]]); `gensym` pure ([[B43]]); the expander reading `special.cdy`'s
