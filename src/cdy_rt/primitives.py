@@ -54,8 +54,19 @@ def mul[T: (int, float)](a: T, b: T) -> T:
 
 
 def div(a: float, b: float) -> float:
-    """``/``, on a ``Float`` or ``Double``."""
-    return a / b
+    """``/``, on a ``Float`` or ``Double``, as a value (double_div)."""
+    return double_div(a, b)
+
+
+def double_div(a: float, b: float) -> float:
+    """``/`` as IEEE 754 says: by zero, infinity with the two signs' sign, or not a number
+    for zero, or not a number, divided by zero (Python raises ``ZeroDivisionError``)."""
+    try:
+        return a / b
+    except ZeroDivisionError:
+        if a == 0.0 or math.isnan(a):
+            return math.nan
+        return math.copysign(math.inf, a) * math.copysign(1.0, b)
 
 
 def quot(a: int, b: int) -> int:
@@ -203,14 +214,12 @@ def float_mul(a: float, b: float) -> float:
 
 def float_div(a: float, b: float) -> float:
     """A ``Float``'s ``/``."""
-    return to_f32(a / b)
+    return to_f32(double_div(a, b))
 
 
 def show_float32(x: float) -> str:
     """A ``Float`` as Candy writes it: the fewest digits that round back to it, so that
     ``0.1f`` is ``0.1``, not the ``0.10000000149011612`` it is held as."""
-    if not math.isfinite(x):
-        return show_float(x)
     for digits in range(1, 10):
         text = f"{x:.{digits}g}"
         if to_f32(float(text)) == x:
@@ -362,8 +371,12 @@ def show_items(head: str, items: Sequence[str]) -> str:
 
 def show_float(x: float) -> str:
     """A float as Candy writes it, digits on both sides of its ``.`` and an exponent with
-    no ``+`` or leading zeros (``1.0e20``, ``1.5e-5``); Python's ``repr`` for ``inf`` and
-    ``nan``, which have no literal."""
+    no ``+`` or leading zeros (``1.0e20``, ``1.5e-5``); infinity and not a number, which
+    have no literal, as Candy that evaluates to them (spec/60-library.md, library.math)."""
+    if math.isnan(x):
+        return "math.NAN"
+    if math.isinf(x):
+        return "math.INF" if x > 0 else "(- 0.0 math.INF)"
     text = repr(x)
     if "e" not in text:
         return text
@@ -404,7 +417,7 @@ _SHOW_LITERAL: dict[str, Callable[[Any], str]] = {
     "Int": str,
     "Long": lambda x: f"{x}l",
     "Byte": lambda x: f"{x}b",
-    "Float": lambda x: show_float32(x) + "f",
+    "Float": lambda x: show_float32(x) + "f" if math.isfinite(x) else f"(to-float {show_float(x)})",
     "Double": show_float,
     "Bool": lambda x: "true" if x else "false",
     "Unit": lambda _: "nil",

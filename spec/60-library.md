@@ -36,7 +36,7 @@ the prelude's are marked.
 | maps (the module `map`) | [[library.maps]] | `map.empty`, `map.at`, `map.has`, `map.set`, `map.keys`, `map.from`, `map.size`; in Candy, `map.update`, `map.values`, `map.at-or` |
 | strings (the module `string`) | [[library.strings]], [[library.bounds]] | `string.len`, `string.at`, `string.slice`, `string.contains`, `string.starts-with`, `string.ends-with`, `string.split`, `string.join`, `string.repeat`, `string.replace`, `string.to-int`, `string.to-long`, `string.to-float`, `string.code`, `string.hex-char`, `string.is-decimal`, `string.is-space`; in Candy, `string.trim`, `string.lines` |
 | lists' Candy (the module `list`) | [[library.list]] | none: `list.last`, `list.sort`, `list.sum`, `list.flat-map`, `list.partition` are Candy |
-| math (the module `math`) | [[library.math]] | `math.PI`, `math.sin`, `math.cos`, `math.tan` |
+| math (the module `math`) | [[library.math]] | `math.PI`, `math.INF`, `math.NAN`, `math.sin`, `math.cos`, `math.tan` |
 | the program | [[library.errors]], [[expr.unit]] | `fail`, `nil`; the prelude's `Result` |
 
 ```candy run
@@ -468,13 +468,15 @@ output/spec/note.txt true
 
 `math` (since `stdlib`; before, `PI` and the trigonometric functions were `system`'s) is a
 library module, a declaration module ([[programs.import]]): `PI` and the trigonometric
-functions are built-ins, on `Double`s, an angle in radians; `abs`, `min` and `max` are
+functions are built-ins, on `Double`s, an angle in radians, and so are `INF` and `NAN`
+(since `numbers`; [[expr.floats]]); `abs`, `min` and `max` are
 Candy, on any number or any comparable type. A program imports it by name, by convention
 with no names unqualified, `(import math ())`, and writes `math.sin`.
 
 | Call | Type | Gives |
 |---|---|---|
 | `math.PI` | `Double` | π, as near as a `Double` is |
+| `math.INF`, `math.NAN` | `Double` | infinity, and not a number (IEEE 754) |
 | `(math.sin x)`, `(math.cos x)`, `(math.tan x)` | `(Fn (Double) Double)` | the sine, cosine and tangent of `x` |
 | `(math.abs x)` | `(Fn (number) number)` | `x` without its sign |
 | `(math.min a b)`, `(math.max a b)` | `(Fn (comparable comparable) comparable)` | the smaller, the larger (`a` if they are equal) |
@@ -484,11 +486,13 @@ with no names unqualified, `(import math ())`, and writes `math.sin`.
 (put math.PI (math.sin 0.0) (math.cos 0.0) (math.tan 0.0))
 (put (< (- 1.0 (math.sin (/ math.PI 2.0))) 1.0e-9))
 (put (math.abs -3) (math.abs 2.5) (math.min 3 1) (math.max "a" "b"))
+(put math.INF math.NAN (math.abs (- 0.0 math.INF)) (math.abs -0.0) (to-float math.NAN))
 ```
 ```expect
 3.141592653589793 0.0 1.0 0.0
 true
 3 2.5 1 b
+math.INF math.NAN math.INF 0.0 (to-float math.NAN)
 ```
 
 ```candy errors
@@ -533,8 +537,10 @@ and anything else as its constructor applied to its parts ([[types.constructors]
 `(List 1 2)`, `(Tup 1 "a")`, `(Map (Tup "k" 1))` (*for now*, until a map literal), a
 record or variant `(Vec 1 2)`, one with no fields by its name, `Dot`; a `(Maybe t)` is
 `(Some x)` or `None`. It goes by `x`'s type, so `1` as a `Long` is `1l`. A float is
-shown with an exponent when Python's `repr` gives one (`1.0e20`, `1.5e-5`); infinity and
-not-a-number have no literal, and are shown as `inf` and `nan` (*for now*: [[B158]]). `put` and a
+shown with an exponent when Python's `repr` gives one (`1.0e20`, `1.5e-5`), a `Float` with
+the fewest digits that round back to it (`0.1f`); infinity and not a number, which have no
+literal, as Candy that evaluates to them: `math.INF`, `(- 0.0 math.INF)` and `math.NAN`, a
+`Float`'s inside `(to-float ...)` ([[expr.floats]]). `put` and a
 `format` hole show what they are given, but write a `String` or a `Char` as its text.
 
 A function can't be shown, nor a value holding one (a list of them, or a record or variant
@@ -561,7 +567,7 @@ can't tell a `Char` from a `String`, the integer and float sizes apart, or a `Tu
 ```
 ```expect
 42 1500l 1b 3.14f 10.0 true nil
-1.0e20 -1.5e-5 1.0e20f inf
+1.0e20 -1.5e-5 1.0e20f math.INF
 a text \a "say \"hi\""
 (List 1 2) (Tup 1 "a") (List) (Map (Tup "k" 1))
 (Vec 1 2) (Circle 1.0) Dot (Node Leaf 2 (Node Leaf 3 Leaf))

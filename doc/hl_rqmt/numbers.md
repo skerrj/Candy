@@ -248,6 +248,25 @@ on both implementations.
 
 4. **IEEE 754:** `/` by zero, the names for infinity and not-a-number, `show` and the
    reader, `=` and the comparisons; [[B158]].
+   *Done (2026-11-26). As built:* [[expr.floats]], a new rule. `primitives.py`'s
+   `double_div` gives IEEE 754's infinity or not a number on a zero divisor (`a / b`,
+   or on `ZeroDivisionError` the signs' infinity, not a number for zero or not a number
+   by zero), and `float_div` rounds it; `emit.cdy` spells every `/` with one of them,
+   generic code's too (an unknown type's is `double_div`), and `/` as a value. `math`
+   declares `INF` and `NAN`, `Double`s (Python's `math.inf` and `math.nan`); `show`
+   writes them `math.INF`, `(- 0.0 math.INF)`, `math.NAN`, a `Float`'s inside
+   `(to-float ...)` (Question 4), and a panic's message too (`to-int: math.NAN is out of
+   range`). The interpreter compares by each comparison itself (`ordered`, through a
+   generic `cmp`), not by a three-way `compare`, which made `(<= math.NAN 1.0)` true; and
+   its `=` compares two floats as floats, since the host's `=` on two `VDouble`s goes
+   through a tuple, which takes one `nan` object as equal to itself. That is a leak of
+   both implementations for a structure holding not a number (`(= (List math.NAN) (List
+   math.NAN))` is `true`), filed as [[B246]], *for now*. Found: `math.abs` of minus
+   infinity was minus infinity (its zero, `(- x x)`, is not a number there), and of
+   `-0.0` was `-0.0`; now it tests the sign as a `Double`, gives `(* x x)` for minus
+   infinity and zero for minus zero, *for now* until a number type has a zero
+   ([[B216]]). [[library.math]] and [[library.show]] say so; [[B158]] done.
+
 5. **Panics in Candy's words:** the table above in [[library.errors]], each checked where
    it is raised; the hook and `CANDY_TRACEBACK`; a literal index as `at`; [[B160]].
 6. **Docs:** CLAUDE.md, the epic's ninth branch *done*; "Looking back".

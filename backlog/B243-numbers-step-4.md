@@ -1,10 +1,10 @@
 # B243: numbers step 4: IEEE 754
 
 kind: task
-state: open
+state: review
 priority: normal
 found: numbers, 2026-11-25
-fixed:
+fixed: numbers, 2026-11-26
 where: `src/cdy_rt/primitives.py`, `src/cdy/math.cdy`, `src/cdy/interp_builtins.cdy`
 refs: [[B158]]
 
@@ -15,3 +15,4 @@ IEEE 754 says ([[B158]]).
 ## Notes
 
 - 2026-11-25, Claude: filed on the HLD's acceptance (the owner, 2026-11-25).
+- 2026-11-26, Claude: built (the HLD's step 4, "Done").

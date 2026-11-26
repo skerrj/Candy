@@ -24,3 +24,6 @@ an `Int` whatever the list holds.
 - 2026-11-25, the owner: linked to `numbers` (`numbers.md`, Question 2): the operations
   that give generic code its zero give it its type's checked `+` too, so overflow in
   generic code is checked at each step on Python, not only at its result.
+- 2026-11-26, Claude: `math.abs` works round the missing zero (`numbers` step 4): its zero,
+  `(- x x)`, is not a number for an infinite `x`, so it tests the sign as a `Double` and
+  makes infinity as `(* x x)`. A zero of the type would make it one line again.

@@ -161,6 +161,29 @@ Int overflow
 candy: string.to-int: 2147483648 is out of range: an Int is -2147483648 to 2147483647
 ```
 
+<a id="expr.floats"></a>
+## Floats
+
+A `Float` or `Double` is an IEEE 754 number, *lasting* ([[syntax.numbers]]), on every
+target (since `numbers`): `/` by zero is infinity, with the sign of the two operands'
+signs, and zero by zero is not a number; arithmetic past the largest number is infinity;
+a comparison with not a number is false, `=` too, so it isn't equal to itself, and `!=`
+true. Neither has a literal: `math.INF` and `math.NAN` are their `Double`s
+([[library.math]]), negative infinity `(- 0.0 math.INF)`, and `show` writes them so
+([[library.show]]).
+
+```candy run
+(import math ())
+(put (/ 1.0 0.0) (/ -1.0 0.0) (/ 1.0 -0.0) (/ 0.0 0.0) (* 1.0e300 1.0e300) (/ 1.0f 0.0f))
+(put (= math.NAN math.NAN) (!= math.NAN math.NAN) (< math.NAN 1.0) (<= math.NAN 1.0) (>= math.NAN 1.0))
+(put (= math.INF (/ 1.0 0.0)) (< 1.0e308 math.INF) (fold / 1.0 (List 0.0)))
+```
+```expect
+math.INF (- 0.0 math.INF) (- 0.0 math.INF) math.NAN math.INF (to-float math.INF)
+false true false false false
+true true math.INF
+```
+
 <a id="expr.conversions"></a>
 ## Conversions
 
@@ -258,7 +281,9 @@ yes no
 `=` and `!=` compare two values of one type ([[checking.operators]]) by their structure,
 *lasting*: two lists with equal items, two tuples, two records of one type with equal
 fields, two maps with equal pairs; two variants only if they are the same variant, with
-equal fields. `Float`s and `Double`s compare as IEEE 754 does (`0.0` is `-0.0`).
+equal fields. `Float`s and `Double`s compare as IEEE 754 does (`0.0` is `-0.0`, and not a
+number isn't equal to anything, itself too: [[expr.floats]]; in a list, tuple, map or
+record, not a number can equal itself on Python, *for now*: [[B246]]).
 Functions can't be compared, nor values holding one (a list of functions, or a record or
 variant with one among its fields): an error when translated, a generic function's
 comparison too, its arguments `equatable` ([[checking.constraints]]). Ordering (`<` and the

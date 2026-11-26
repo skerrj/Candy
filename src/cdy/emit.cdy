@@ -543,6 +543,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
         ((= name "Long") "long")
         ((= name "Byte") "byte")
         ((= name "Float") "float")
+        ((= name "Double") "double")
         (else "")))
     (else "")))
 
@@ -552,9 +553,11 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 (sig checked-op (Fn (String String) String))
 (defn checked-op (name size)
   (let ((op (cond ((= name "+") "add") ((= name "-") "sub") ((= name "*") "mul") ((= name "quot") "quot") ((= name "/") "div") (else ""))))
-    (if (or (= op "") (= size "") (and (= op "quot") (= size "byte")))
-      ""
-      (format "cdy_rt.primitives.{size}_{op}"))))
+    (cond
+      ;; `/` by zero is IEEE 754's on any float, generic code's too (expr.floats).
+      ((= op "div") (if (= size "float") "cdy_rt.primitives.float_div" "cdy_rt.primitives.double_div"))
+      ((or (= op "") (= size "") (= size "double") (and (= op "quot") (= size "byte"))) "")
+      (else (format "cdy_rt.primitives.{size}_{op}")))))
 
 ;; The keys of `tops`' functions whose result is a number type variable (`number` or
 ;; `integer`): on Python their steps aren't checked, so a call's result is, where its
@@ -588,7 +591,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
             (key (global-key module name))
             (ty (py-str (type-name size)))
             (where (py-str key)))
-        (if (and (!= size "") (map.has (get env numeric) key))
+        (if (and (!= size "") (!= size "double") (map.has (get env numeric) key))
           (if (= size "float")
             (format "cdy_rt.primitives.to_f32({py})")
             (format "cdy_rt.primitives.in_range({py}, {ty}, {where})"))

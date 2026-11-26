@@ -33,7 +33,8 @@
 
 ;; Whether the interpreter must have the built-in `b`: a function or value a declaration
 ;; module declares, but not `translator`'s, which only the translator needs; nor `nil`,
-;; `empty-list`, `map.empty` and `math.PI`, values interp.cdy's prim-value gives.
+;; `empty-list`, `map.empty`, `math.PI`, `math.INF` and `math.NAN`, values interp.cdy's
+;; prim-value gives.
 (sig is-interpreted (Fn (Builtin) Bool))
 (defn is-interpreted (b)
   (match b
@@ -137,22 +138,33 @@
 (sig chain (Fn ((Fn (Value Value) Bool) (List Value)) Bool))
 (defn chain (ok args) (all (fn (i) (ok (at args i) (at args (+ i 1)))) (range 0 (- (len args) 1))))
 
-;; -1, 0 or 1, as `a` is less than, equal to or greater than `b`, both comparable and of
-;; one type (checking.constraints: the numbers, String and Char).
-(sig compare (Fn (Value Value) Int))
-(defn compare (a b)
+;; Whether `a` and `b`, comparable and of one type (checking.constraints: the numbers,
+;; String and Char), are ordered as the comparison `op` says. Each comparison is the
+;; host's own, not one derived from another: with not a number, each is false
+;; (expr.comparisons).
+(sig ordered (Fn (String Value Value) Bool))
+(defn ordered (op a b)
   (match a
-    ((VInt x) (order x (int-of b)))
-    ((VLong x) (order x (long-of b)))
-    ((VByte x) (order x (byte-of b)))
-    ((VFloat x) (order x (float-of b)))
-    ((VDouble x) (order x (double-of b)))
-    ((VStr x) (order x (str-of b)))
-    ((VChar x) (order x (char-of b)))
+    ((VInt x) (cmp op x (int-of b)))
+    ((VLong x) (cmp op x (long-of b)))
+    ((VByte x) (cmp op x (byte-of b)))
+    ((VFloat x) (cmp op x (float-of b)))
+    ((VDouble x) (cmp op x (double-of b)))
+    ((VStr x) (cmp op x (str-of b)))
+    ((VChar x) (cmp op x (char-of b)))
     (else (fail "internal error: interp: a comparison of values that aren't comparable"))))
 
-(sig order (Fn (comparable comparable) Int))
-(defn order (x y) (cond ((< x y) -1) ((> x y) 1) (else 0)))
+(sig cmp (Fn (String comparable comparable) Bool))
+(defn cmp (op x y) (cond ((= op "<") (< x y)) ((= op ">") (> x y)) ((= op "<=") (<= x y)) (else (>= x y))))
+
+;; Whether the values `a` and `b` are equal (expr.equality): two floats as floats, so that
+;; not a number isn't equal to itself, as IEEE 754 says; anything else by the host's `=`.
+(sig equal (Fn (Value Value) Bool))
+(defn equal (a b)
+  (match a
+    ((VDouble x) (match b ((VDouble y) (= x y)) (else false)))
+    ((VFloat x) (match b ((VFloat y) (= x y)) (else false)))
+    (else (= a b))))
 
 ;; Two strings or two lists, appended.
 (sig append (Fn (Value Value) Value))
@@ -290,12 +302,12 @@
       (Tup "to-float" (fn (_c a) (convert (at a 0) (fn (n) (VFloat (to-float n))) (fn (x) (VFloat (to-float x))))))
       (Tup "to-double" (fn (_c a) (convert (at a 0) (fn (n) (VDouble (to-double n))) (fn (x) (VDouble x)))))
       (Tup "++" (fn (_c a) (fold append (at a 0) (drop 1 a))))
-      (Tup "=" (fn (_c a) (VBool (chain (fn (x y) (= x y)) a))))
-      (Tup "!=" (fn (_c a) (VBool (chain (fn (x y) (!= x y)) a))))
-      (Tup "<" (fn (_c a) (VBool (chain (fn (x y) (< (compare x y) 0)) a))))
-      (Tup ">" (fn (_c a) (VBool (chain (fn (x y) (> (compare x y) 0)) a))))
-      (Tup "<=" (fn (_c a) (VBool (chain (fn (x y) (<= (compare x y) 0)) a))))
-      (Tup ">=" (fn (_c a) (VBool (chain (fn (x y) (>= (compare x y) 0)) a))))
+      (Tup "=" (fn (_c a) (VBool (chain equal a))))
+      (Tup "!=" (fn (_c a) (VBool (chain (fn (x y) (not (equal x y))) a))))
+      (Tup "<" (fn (_c a) (VBool (chain (fn (x y) (ordered "<" x y)) a))))
+      (Tup ">" (fn (_c a) (VBool (chain (fn (x y) (ordered ">" x y)) a))))
+      (Tup "<=" (fn (_c a) (VBool (chain (fn (x y) (ordered "<=" x y)) a))))
+      (Tup ">=" (fn (_c a) (VBool (chain (fn (x y) (ordered ">=" x y)) a))))
       (Tup "and" (fn (_c a) (VBool (all truth a))))
       (Tup "or" (fn (_c a) (VBool (any truth a))))
       (Tup "not" (fn (_c a) (VBool (not (truth (at a 0))))))

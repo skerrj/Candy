@@ -208,7 +208,8 @@
     (fail (format "internal error: interp: no built-in {key}"))))
 
 ;; A built-in that is a value, not a function: `nil`, `empty-list`, `map.empty`,
-;; `math.PI` (interp_builtins.cdy's table holds the functions); any other is a VPrim.
+;; `math.PI`, `math.INF`, `math.NAN` (interp_builtins.cdy's table holds the functions);
+;; any other is a VPrim.
 (sig prim-value (Fn (String) Value))
 (defn prim-value (name)
   (cond
@@ -216,6 +217,8 @@
     ((= name "empty-list") (VList empty-list))
     ((= name "map.empty") (VMap map.empty))
     ((= name "math.PI") (VDouble math.PI))
+    ((= name "math.INF") (VDouble math.INF))
+    ((= name "math.NAN") (VDouble math.NAN))
     (else (VPrim name))))
 
 (sig truth (Fn (Value) Bool))

@@ -103,6 +103,8 @@ TYPES: Spellings = {
 # The math module's built-ins (src/cdy/math.cdy), keyed ``math.``; and the operators.
 MATH: Spellings = {
     "math.PI": value("math.pi"),
+    "math.INF": value("math.inf"),
+    "math.NAN": value("math.nan"),
     "math.sin": call("math.sin"),
     "math.cos": call("math.cos"),
     "math.tan": call("math.tan"),
