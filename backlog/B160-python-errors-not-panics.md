@@ -1,10 +1,10 @@
 # B160: Python's own errors aren't panics: its traceback, and its words
 
 kind: leak
-state: open
+state: review
 priority: low
 found: semantics-2 step 4, 2026-11-06
-fixed:
+fixed: numbers, 2026-11-26
 where: `src/cdy_rt/primitives.py`, `src/cdy/emit.cdy`
 refs: [[library.errors]], [[library.bounds]], [[B39]]
 
@@ -30,3 +30,5 @@ for debugging the translator.
   panics Candy defines, so that a bug in the translator keeps its traceback.
 - 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `numbers`
   (`python_complete.md`, "The branches").
+- 2026-11-26, Claude: done in `numbers` step 5 ([[B244]], [[library.errors]]): every
+  panic in Candy's words, the rest a traceback, `CANDY_TRACEBACK=1` for a panic's.

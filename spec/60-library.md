@@ -218,9 +218,8 @@ as `drop`'s is:
 the items from index `i` up to, not including, `j`, and needs `0 <= i <= j <= (len xs)`;
 `(string.slice s i j)` is a string's, a string. Out of
 range is a panic, *lasting* ([[library.errors]]): the program stops, with `index out of
-range` in its message (for an index written as a number, the rest of the message is the
-target's, *for now*: [[B160]]). A negative index doesn't
-count from the end, and a slice isn't cut short.
+range` in its message, and the index and the length. A negative index doesn't count from
+the end, and a slice isn't cut short.
 
 The functions that take a count, or a list that may be empty, stop at the ends instead,
 *lasting*: `(take n xs)` is all of `xs` when `n` is past its end, and empty when `n` is
@@ -304,8 +303,8 @@ do, as a list's are (`string.len`, `string.at`, a `Char` ([[syntax.chars]]),
 A program imports it by convention with no names unqualified, `(import string ())`, so
 `len` is still the list's ([[programs.import]]). The predicates on a whole string
 (`is-decimal`, `is-space`) are `false` for `""`. Text that isn't a number, to `to-int` or
-`to-float`, a `code` of a string that isn't one character, and a `split` on `""` stop
-with Python's error, not a panic (*for now*: [[B160]]).
+`to-float`, a `code` of a string that isn't one character, and a `split` on `""` are
+panics ([[library.errors]]).
 
 | Call | Type | Gives |
 |---|---|---|
@@ -324,7 +323,7 @@ with Python's error, not a panic (*for now*: [[B160]]).
 | `(string.to-float s)` | `(Fn (String) Double)` | the number `s` writes |
 | `(string.code s)` | `(Fn (String) Int)` | the code of the one character in `s` |
 | `(string.hex-char s)` | `(Fn (String) String)` | the character whose code `s` writes in hexadecimal |
-| `(string.is-decimal s)` | `(Fn (String) Bool)` | whether `s` is all decimal digits |
+| `(string.is-decimal s)` | `(Fn (String) Bool)` | whether `s` is all decimal digits, `0` to `9` (since `numbers`: the digits `to-int` reads, not other scripts') |
 | `(string.is-space s)` | `(Fn (String) Bool)` | whether `s` is all whitespace |
 | `(string.trim s)` | `(Fn (String) String)` | `s` without the whitespace at its start and end |
 | `(string.lines s)` | `(Fn (String) (List String))` | `s`'s lines, without their newlines; a last newline ends a line, and `""` has none |
@@ -342,6 +341,7 @@ with Python's error, not a panic (*for now*: [[B160]]).
 (put (string.len "candy") (string.at "candy" 0) (= (string.at "candy" 0) \c) (string.contains "and" "candy"))
 (put (string.replace "a-b-c" "-" "+") (string.to-int "-7") (string.to-float "2.5") (string.hex-char "41"))
 (put (string.is-decimal "123") (string.is-decimal "") (string.is-decimal "1a") (string.is-space " \t") (string.is-space ""))
+(put (string.is-decimal "\u0663\u0662"))
 ```
 ```expect
 yes no yes
@@ -352,6 +352,7 @@ ababab 0
 5 c true true
 a+b-c -7 2.5 A
 true false false true false
+false
 ```
 
 ```candy run
@@ -378,8 +379,8 @@ that reads a record's field). `map.from` makes one from a list of key-value tupl
 later of two equal keys winning; `map.keys` lists the keys in the order they were first
 added. `update`, `values` and `at-or` are Candy. A program imports it by convention with
 no names unqualified, `(import map ())`; the list function `map` is still the list's. A
-`map.at` of a key that isn't in the map stops with Python's error, not a panic (*for
-now*: [[B160]]); ask `map.has` first, or use `map.at-or`.
+`map.at` of a key that isn't in the map is a panic ([[library.errors]]); ask `map.has`
+first, or use `map.at-or`.
 
 | Call | Type | Gives |
 |---|---|---|
@@ -433,8 +434,8 @@ ann bo 31
 
 A path is a `String`, relative to the directory the program runs in, with `/` between its
 parts. `slurp` reads the path it is given, with no search; a file it can't read is a
-panic ([[library.errors]]). A file `spit` can't write (its directory missing, say) stops
-with Python's error, not a panic (*for now*: [[B160]]).
+panic ([[library.errors]]), and so is a file `spit` can't write (its directory missing,
+say).
 
 | Call | Type | Gives |
 |---|---|---|
@@ -658,14 +659,33 @@ prelude Candy, over the built-in `find-index`, which gives `-1` for none.
 <a id="library.errors"></a>
 ## Errors
 
-**A panic is a bug,** *lasting*: `(fail msg)`, an index out of range
-([[library.bounds]]), or a file `slurp` can't read (it reads the path it is given, with no
-search). The program stops: it writes `candy: ` and the message to standard
+**A panic is a bug,** *lasting*: `(fail msg)`, or a built-in given what it can't take
+(the table below). The program stops: it writes `candy: ` and the message to standard
 error, and exits with 1, with or without `main` ([[programs.main]]). Candy can't catch a
 panic, and has no exceptions (a narrow catch for tools is [[B139]]). `fail`'s result is
-typed as anything, since it never returns, so it fits where any value does. The other
-errors Python can raise (an integer divided by zero, a missing map key) aren't panics yet,
-and stop with Python's traceback (*for now*: [[B160]]).
+typed as anything, since it never returns, so it fits where any value does.
+
+Every panic a built-in raises says so in Candy's words (since `numbers`), the same on
+every implementation:
+
+| Cause | Message |
+|---|---|
+| an index out of range ([[library.bounds]]) | `at: index out of range: 5, for length 2` |
+| `quot` or `mod` by zero, on any integer | `quot: division by zero` |
+| `map.at` with no such key | `map.at: no key "b"`, the key as `show` writes it |
+| `string.to-int`, `string.to-long` or `string.to-float` on text that isn't one: a sign, digits, and a float's `.` or exponent, nothing else | `string.to-int: not an Int: "1_000"` |
+| arithmetic past its type's range ([[expr.overflow]]) | `+: Int overflow: 2147483647 + 1` |
+| a conversion, or a string's number, out of range ([[expr.conversions]]) | `to-int: 3000000000 is out of range: an Int is -2147483648 to 2147483647` |
+| a recursion too deep (how deep is the implementation's, [[expr.tail-calls]]) | `stack overflow` |
+| `string.code` of a string that isn't one character | `string.code: not one character: "ab"` |
+| `string.split` on `""` | `string.split: an empty separator` |
+| a file `slurp` can't read (it reads the path it is given, with no search), or `spit` can't write | `slurp: can't read no/such/file.cdy`, `spit: can't write no/such/dir/f.txt` |
+
+In a generic function, where the key's type is a type variable, the message of `map.at`'s
+panic names the key as a value typed `Any` is shown, from what it is when the program runs
+(`no key 2` for `2l` on Python; *for now*: [[B18]]). Any other error on Python is a bug
+of the translator or the runtime, and stops with Python's traceback; `CANDY_TRACEBACK=1`
+keeps a panic's traceback too, for debugging (*lasting*).
 
 | Call | Type | Gives |
 |---|---|---|
@@ -688,6 +708,95 @@ candy: half: 3 is odd
 ```
 ```expect-panic
 candy: slurp: can't read no/such/file.cdy
+```
+
+```candy panic
+(put (at (List 1 2) 5))
+```
+```expect-panic
+candy: at: index out of range: 5, for length 2
+```
+
+```candy panic
+(put (mod 7 2) (quot 7b 2b))
+(put (mod 1l 0l))
+```
+```expect-panic
+candy: mod: division by zero
+```
+
+```candy panic
+(put (fold quot 1 (List 0)))
+```
+```expect-panic
+candy: quot: division by zero
+```
+
+```candy panic
+(import map ())
+(put (map.at (map.from (List (Tup "a" 1))) "b"))
+```
+```expect-panic
+candy: map.at: no key "b"
+```
+
+```candy panic
+(import map ())
+(put (map.at (map.from (List (Tup 1l "a"))) 2l))
+```
+```expect-panic
+candy: map.at: no key 2l
+```
+
+```candy panic
+(import string ())
+(put (string.to-int "12") (string.to-int "-3") (string.to-float "1.5e3"))
+(put (string.to-int "1_000"))
+```
+```expect-panic
+candy: string.to-int: not an Int: "1_000"
+```
+
+```candy panic
+(import string ())
+(put (string.to-float "inf"))
+```
+```expect-panic
+candy: string.to-float: not a number: "inf"
+```
+
+```candy panic
+(import string ())
+(put (string.code "a"))
+(put (string.code "ab"))
+```
+```expect-panic
+candy: string.code: not one character: "ab"
+```
+
+```candy panic
+(import string ())
+(put (string.split "a,b" ","))
+(put (string.split "a,b" ""))
+```
+```expect-panic
+candy: string.split: an empty separator
+```
+
+```candy panic
+(spit "no/such/dir/f.txt" "x")
+```
+```expect-panic
+candy: spit: can't write no/such/dir/f.txt
+```
+
+```candy panic
+(sig depth (Fn (Int) Int))
+(defn depth (n) (if (= n 0) 0 (+ 1 (depth (- n 1)))))
+(put (depth 100000))
+```
+```expect-panic
+candy: stack overflow
 ```
 
 **An expected failure is a value,** *lasting*: the prelude's `(deft (Result a e) (Ok ((v

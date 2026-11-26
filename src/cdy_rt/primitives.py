@@ -19,6 +19,8 @@ import functools
 import io
 import itertools
 import math
+import os
+import re
 import struct
 import sys
 from collections.abc import Callable, Mapping, Sequence
@@ -70,13 +72,20 @@ def double_div(a: float, b: float) -> float:
 
 
 def quot(a: int, b: int) -> int:
-    """``quot``: rounding down."""
-    return a // b
+    """``quot``: rounding down; by zero a panic (spec/60-library.md, library.errors). A
+    ``Byte``'s, generic code's, and ``quot`` as a value."""
+    try:
+        return a // b
+    except ZeroDivisionError:
+        raise CandyFail("quot: division by zero") from None
 
 
 def mod(a: int, b: int) -> int:
-    """``mod``: with the divisor's sign."""
-    return a % b
+    """``mod``: with the divisor's sign; by zero a panic."""
+    try:
+        return a % b
+    except ZeroDivisionError:
+        raise CandyFail("mod: division by zero") from None
 
 
 # --- overflow (spec/40-expressions.md, expr.overflow) ---
@@ -117,8 +126,9 @@ def int_mul(a: int, b: int) -> int:
 
 
 def int_quot(a: int, b: int) -> int:
-    """An ``Int``'s ``quot``: only the least ``Int`` divided by -1 overflows."""
-    n = a // b
+    """An ``Int``'s ``quot``: only the least ``Int`` divided by -1 overflows; by zero
+    a panic."""
+    n = quot(a, b)
     if n <= 2147483647:
         return n
     raise _overflow("quot", "Int", a, b)
@@ -149,8 +159,9 @@ def long_mul(a: int, b: int) -> int:
 
 
 def long_quot(a: int, b: int) -> int:
-    """A ``Long``'s ``quot``: only the least ``Long`` divided by -1 overflows."""
-    n = a // b
+    """A ``Long``'s ``quot``: only the least ``Long`` divided by -1 overflows; by zero
+    a panic."""
+    n = quot(a, b)
     if n <= 9223372036854775807:
         return n
     raise _overflow("quot", "Long", a, b)
@@ -507,9 +518,14 @@ def list_map_acc[S, A, B](
     return state, tuple(results)
 
 
-def map_get[K, V](m: Mapping[K, V], key: K) -> V:
-    """The value for ``key``, which must be in ``m``."""
-    return m[key]
+def map_get[K, V](m: Mapping[K, V], key: K, ty: ShowType | None = None) -> V:
+    """The value for ``key``, which must be in ``m``: else a panic, writing the key as
+    ``show`` does, by its type ``ty`` (from the value, if its type isn't known)."""
+    try:
+        return m[key]
+    except KeyError:
+        shown = show_any(key) if ty is None else show(key, ty)
+        raise CandyFail(f"map.at: no key {shown}") from None
 
 
 def map_has[K, V](m: Mapping[K, V], key: K) -> bool:
@@ -605,8 +621,17 @@ def ends_with(text: str, suffix: str) -> bool:
 
 
 def split(text: str, sep: str) -> tuple[str, ...]:
-    """The parts of ``text`` between occurrences of ``sep``, which must not be empty."""
+    """The parts of ``text`` between occurrences of ``sep``; an empty ``sep`` a panic."""
+    if sep == "":
+        raise CandyFail("string.split: an empty separator")
     return tuple(text.split(sep))
+
+
+def code(text: str) -> int:
+    """The code point of ``text``, one character; else a panic."""
+    if len(text) != 1:
+        raise CandyFail(f"string.code: not one character: {show_string(text)}")
+    return ord(text)
 
 
 def repeat(text: str, n: int) -> str:
@@ -619,17 +644,31 @@ def isspace(text: str) -> bool:
     return text.isspace()
 
 
+# The text `string.to-int` and `string.to-float` read: a sign, then ASCII digits; a float's
+# with a `.` or an exponent (Python's `int` and `float` take more: spaces, `_`, `inf`, and
+# other scripts' digits).
+_INT_TEXT = re.compile(r"[+-]?[0-9]+")
+_FLOAT_TEXT = re.compile(r"[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?")
+
+
+def _read_int(name: str, what: str, text: str) -> int:
+    """``text`` as an integer, for ``name``; if it isn't one, a panic."""
+    if _INT_TEXT.fullmatch(text) is None:
+        raise CandyFail(f"{name}: not {what}: {show_string(text)}")
+    return int(text)
+
+
 def to_int(text: str) -> int:
-    """``text`` parsed as an ``Int``; out of its range a panic."""
-    n = int(text)
+    """``text`` parsed as an ``Int``; not one, or out of its range, a panic."""
+    n = _read_int("string.to-int", "an Int", text)
     if -2147483648 <= n <= 2147483647:
         return n
     raise CandyFail(f"string.to-int: {text} is out of range: an Int is -2147483648 to 2147483647")
 
 
 def to_long(text: str) -> int:
-    """``text`` parsed as a ``Long``; out of its range a panic."""
-    n = int(text)
+    """``text`` parsed as a ``Long``; not one, or out of its range, a panic."""
+    n = _read_int("string.to-long", "a Long", text)
     if -(2**63) <= n <= 2**63 - 1:
         return n
     raise CandyFail(
@@ -639,7 +678,9 @@ def to_long(text: str) -> int:
 
 
 def to_float(text: str) -> float:
-    """``text`` parsed as a floating-point number."""
+    """``text`` parsed as a ``Double``; not a number, a panic."""
+    if _FLOAT_TEXT.fullmatch(text) is None:
+        raise CandyFail(f"string.to-float: not a number: {show_string(text)}")
     return float(text)
 
 
@@ -692,8 +733,9 @@ def num_to_double(x: float) -> float:
 
 
 def is_decimal(text: str) -> bool:
-    """Whether ``text`` is all decimal digits (and not empty), as a regex's ``\\d`` matches."""
-    return text.isdecimal()
+    """Whether ``text`` is all ASCII decimal digits (and not empty), the digits ``to_int``
+    reads (Python's ``isdecimal`` takes other scripts' digits too)."""
+    return text.isascii() and text.isdecimal()
 
 
 def hex_char(text: str) -> str:
@@ -724,8 +766,11 @@ def put_err(text: str) -> None:
 
 
 def spit(path: str, text: str) -> None:
-    """Write ``text`` to ``path``, replacing its contents."""
-    Path(path).write_text(text, encoding="utf-8")
+    """Write ``text`` to ``path``, replacing its contents; one it can't write is a panic."""
+    try:
+        Path(path).write_text(text, encoding="utf-8")
+    except OSError as err:
+        raise CandyFail(f"spit: can't write {path}") from err
 
 
 def file_exists(path: str) -> bool:
@@ -771,15 +816,26 @@ def fail(msg: str) -> NoReturn:
     raise CandyFail(msg)
 
 
+def panic_message(err: BaseException) -> str | None:
+    """The panic ``err`` is, as its message (spec/60-library.md, library.errors): a
+    ``CandyFail``, or a recursion too deep; ``None`` for any other error, a bug in the
+    translator or the runtime."""
+    if isinstance(err, CandyFail):
+        return str(err)
+    if isinstance(err, RecursionError):
+        return "stack overflow"
+    return None
+
+
 def panic_hook(kind: type[BaseException], err: BaseException, trace: TracebackType | None) -> None:
-    """``sys.excepthook`` for a Candy program: a panic nothing caught (a ``fail``, or an
-    index out of range, which is Python's ``IndexError`` for ``xs[0]``) prints ``candy:
-    <message>``, and Python then exits with 1; any other error keeps Python's traceback
-    (*for now*: B160)."""
-    if issubclass(kind, (CandyFail, IndexError)):
-        print(f"candy: {err}", file=sys.stderr)
-    else:
+    """``sys.excepthook`` for a Candy program: a panic nothing caught prints ``candy:
+    <message>``, and Python then exits with 1; any other error, a bug, keeps Python's
+    traceback, and so does a panic if ``CANDY_TRACEBACK=1``, for debugging."""
+    message = panic_message(err)
+    if message is None or os.environ.get("CANDY_TRACEBACK") == "1":
         sys.__excepthook__(kind, err, trace)
+    else:
+        print(f"candy: {message}", file=sys.stderr)
 
 
 def stop_on_panic() -> None:
@@ -819,13 +875,13 @@ def fresh_name(prefix: str) -> str:
 
 
 def run_caught[A](f: Callable[[None], A]) -> tuple[tuple[A, ...], str]:
-    """``f(None)``, as ``((value,), "")``; or, if it panicked (``CandyFail``, or an
-    ``IndexError``, which ``stop_on_panic`` takes for one), ``((), message)``. For tools that
-    run the translator or a program in-process (``translator.catch-panic``)."""
+    """``f(None)``, as ``((value,), "")``; or, if it panicked (``panic_message``), ``((),
+    message)``. For tools that run the translator or a program in-process
+    (``translator.catch-panic``)."""
     try:
         return (f(None),), ""
-    except (CandyFail, IndexError) as err:
-        return (), str(err)
+    except (CandyFail, RecursionError) as err:
+        return (), cast(str, panic_message(err))
 
 
 def capture_output[A](f: Callable[[None], A]) -> tuple[A, str]:

@@ -7,7 +7,7 @@
 ;;; the comparisons, `show` and `text`, the bounds of `at` and `slice`, the loops of the
 ;;; ones that take a function. The rest is leaf work on host data, unwrapped and handed to
 ;;; the host's built-in of the same name (Question 7), so it inherits the host where the
-;;; spec defers to it ([[B160]]).
+;;; spec defers to it, a panic's words too (library.errors).
 
 (import core (Builtin Typed CType TFn))
 (import interp)
@@ -156,6 +156,11 @@
 
 (sig cmp (Fn (String comparable comparable) Bool))
 (defn cmp (op x y) (cond ((= op "<") (< x y)) ((= op ">") (> x y)) ((= op "<=") (<= x y)) (else (>= x y))))
+
+;; The value for `key` in `m`, or a panic naming the key (library.errors).
+(sig map-at (Fn ((Map Value Value) Value) Value))
+(defn map-at (m key)
+  (if (map.has m key) (map.at m key) (fail (format "map.at: no key {(show-value key)}"))))
 
 ;; Whether the values `a` and `b` are equal (expr.equality): two floats as floats, so that
 ;; not a number isn't equal to itself, as IEEE 754 says; anything else by the host's `=`.
@@ -373,7 +378,7 @@
       (Tup "string.hex-char" (fn (_c a) (VStr (string.hex-char (str-of (at a 0))))))
       (Tup "string.is-space" (fn (_c a) (VBool (string.is-space (str-of (at a 0))))))
       ;; maps
-      (Tup "map.at" (fn (_c a) (map.at (map-of (at a 0)) (at a 1))))
+      (Tup "map.at" (fn (_c a) (map-at (map-of (at a 0)) (at a 1))))
       (Tup "map.has" (fn (_c a) (VBool (map.has (map-of (at a 0)) (at a 1)))))
       (Tup "map.set" (fn (_c a) (VMap (map.set (map-of (at a 0)) (at a 1) (at a 2)))))
       (Tup "map.keys" (fn (_c a) (VList (map.keys (map-of (at a 0))))))

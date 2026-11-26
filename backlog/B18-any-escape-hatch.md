@@ -28,3 +28,6 @@ and, for a field the value lacks, fails when run (`AttributeError`). Every use i
   results ([[B49]]), and the translator's host built-ins ([[checking.any]]).
 - 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `porting-surface`
   (`python_complete.md`, "The branches").
+- 2026-11-26, Claude: on Python, the message of `map.at`'s panic (`numbers` step 5) names
+  a key whose type is a type variable as `Any` is shown, from its value: `map.at: no key
+  2` for `2l`.

@@ -552,11 +552,14 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 ;; `mod` can't overflow, nor can a Byte's `quot`.
 (sig checked-op (Fn (String String) String))
 (defn checked-op (name size)
-  (let ((op (cond ((= name "+") "add") ((= name "-") "sub") ((= name "*") "mul") ((= name "quot") "quot") ((= name "/") "div") (else ""))))
+  (let ((op (cond ((= name "+") "add") ((= name "-") "sub") ((= name "*") "mul") ((= name "quot") "quot") ((= name "mod") "mod") ((= name "/") "div") (else ""))))
     (cond
-      ;; `/` by zero is IEEE 754's on any float, generic code's too (expr.floats).
+      ;; `/` by zero is IEEE 754's on any float, generic code's too (expr.floats); `quot`
+      ;; and `mod` by zero a panic (library.errors), checked by their functions.
       ((= op "div") (if (= size "float") "cdy_rt.primitives.float_div" "cdy_rt.primitives.double_div"))
-      ((or (= op "") (= size "") (= size "double") (and (= op "quot") (= size "byte"))) "")
+      ((= op "mod") "cdy_rt.primitives.mod")
+      ((and (= op "quot") (not (contains size (List "int" "long")))) "cdy_rt.primitives.quot")
+      ((or (= op "") (= size "") (= size "double")) "")
       (else (format "cdy_rt.primitives.{size}_{op}")))))
 
 ;; The keys of `tops`' functions whose result is a number type variable (`number` or
@@ -620,12 +623,19 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
           (else (emit-prim-call name args strs env))))
       (else (format "{(emit-expr callee env)}({(comma-join strs)})")))))
 
-;; Whether `e` is an index literal that can't be negative, so `at` needs no check of it:
-;; Python's subscript fails on the high side by itself (library.bounds).
-(sig is-index-literal (Fn (Expr) Bool))
-(defn is-index-literal (e)
-  (match e
-    ((Lit form _) (match form ((IntLit v _) (>= v 0)) (else false)))
+(sig is-tup (Fn (CType) Bool))
+(defn is-tup (t) (match t ((TCon m name _) (and (= m "system") (= name "Tup"))) (else false)))
+
+;; For `map.at`'s panic on a missing key (library.errors): the key's type as `show` reads
+;; it, after a comma, or "" if it isn't known (a type variable, or a type holding a
+;; function), and the key is then shown from its value.
+(sig key-type (Fn (CType Env) String))
+(defn key-type (t env) (if (showable t env) (++ ", " (show-type t NOWHERE env)) ""))
+
+(sig showable (Fn (CType Env) Bool))
+(defn showable (t env)
+  (match t
+    ((TCon m name args) (and (not (holds-fn (global-key m name) env (List (global-key m name)))) (all (fn (a) (showable a env)) args)))
     (else false)))
 
 (sig emit-prim-call (Fn (String (List Expr) (List String) Env) String))
@@ -639,7 +649,10 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
           (fold (fn (acc s) (format "{f}({acc}, {s})")) (at strs 0) (drop 1 strs))))
       ((contains kind (List "binop" "compare" "boolop")) (format "({(string.join strs op)})"))
       ((= kind "unary") (format "({py} {(at strs 0)})"))
-      ((and (= kind "index") (is-index-literal (at args 1))) (format "{(at strs 0)}[{(at strs 1)}]"))
+      ((= name "map.at") (format "{py}({(comma-join strs)}{(key-type (get (at args 1) t) env)})"))
+      ;; A tuple's part (a `Tup` pattern's read, its arity checked) is a subscript, which
+      ;; keeps each part's own type; a list's item is the helper, which checks the bounds.
+      ((and (= kind "index") (is-tup (get (at args 0) t))) (format "{(at strs 0)}[{(at strs 1)}]"))
       (else (format "{py}({(comma-join strs)})")))))
 
 ;; --- types ---

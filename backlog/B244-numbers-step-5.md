@@ -1,10 +1,10 @@
 # B244: numbers step 5: panics in Candy's words
 
 kind: task
-state: open
+state: review
 priority: normal
 found: numbers, 2026-11-25
-fixed:
+fixed: numbers, 2026-11-26
 where: `src/cdy_rt/primitives.py`, `src/cdy/emit.cdy`, `src/cdy/interp_builtins.cdy`
 refs: [[B160]], [[library.errors]]
 
@@ -15,3 +15,4 @@ checked where it is raised (Question 5); the hook taking `RecursionError`, and
 ## Notes
 
 - 2026-11-25, Claude: filed on the HLD's acceptance (the owner, 2026-11-25).
+- 2026-11-26, Claude: built (the HLD's step 5, "Done").

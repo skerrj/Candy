@@ -37,9 +37,8 @@ SPELLING_MODULE = "cdy_rt.spelling"
 #   unary    - prefix operator, ``not a``
 #   call     - a function call, ``py(args...)``
 #   value    - a Python expression, used as is (``math.pi``, ``None``)
-#   index    - indexing: ``coll[i]`` for a literal index that can't be negative (Python's
-#              IndexError covers the high side), else ``py``, the runtime helper, which
-#              checks the bounds (spec/60-library.md, library.bounds)
+#   index    - indexing: ``py``, the runtime helper, which checks the bounds and says so
+#              in Candy's words (spec/60-library.md, library.bounds), a literal index too
 #   type     - a built-in type, ``tuple[{}, ...]``: its arguments, joined, replace ``{}``
 Kind = Literal["binop", "compare", "boolop", "unary", "call", "value", "index", "type"]
 
@@ -206,7 +205,7 @@ STRING: Spellings = {
     "string.split": primitive("split"),
     "string.join": primitive("join"),
     "string.repeat": primitive("repeat"),
-    "string.code": call("ord"),
+    "string.code": primitive("code"),
     "string.replace": primitive("replace"),
     "string.is-space": primitive("isspace"),
 }

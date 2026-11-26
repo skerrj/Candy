@@ -269,6 +269,26 @@ on both implementations.
 
 5. **Panics in Candy's words:** the table above in [[library.errors]], each checked where
    it is raised; the hook and `CANDY_TRACEBACK`; a literal index as `at`; [[B160]].
+   *Done (2026-11-26). As built:* [[library.errors]]' table, with an example of each on
+   both implementations. The runtime checks each where it is raised: `quot` and `mod` (a
+   `Byte`'s, generic code's and as values too; `emit.cdy` spells every one with the
+   checked function), `map_get` (`emit.cdy` passes the key's type, for the message to
+   show the key by; in the message, a type variable's key is shown from its value, *for
+   now*, as `Any` is, [[B18]]), and
+   `string.to-int`, `to-long` and `to-float`, which take only a sign, ASCII digits and a
+   float's `.` or exponent (Python's `int` and `float` took spaces, `_`, `inf`, `nan` and
+   other scripts' digits). `panic_message` names the panics, `CandyFail` and
+   `RecursionError` (`stack overflow`), for the hook and `run_caught`; any other error
+   keeps its traceback, and `CANDY_TRACEBACK=1` keeps a panic's. `IndexError` isn't a
+   panic any more: every `at` on a list is the checked call, a literal index too; a
+   `Tup` pattern's read stays a subscript (its arity checked), which keeps each part's
+   type for mypy (the helper's `Sequence` loses it: T2 failed `mypy --strict` without
+   it). The interpreter's `map.at` names the key as `show` does. Beyond the HLD's table,
+   B160's other three: `string.code` of a string that isn't one character, `string.split`
+   on `""`, and a file `spit` can't write. Found: `string.is-decimal` was Python's
+   `isdecimal`, true of other scripts' digits, which `to-int` no longer reads; it is ASCII
+   digits now, so the reader takes `٣٢` as a name, as it does `²`. [[B160]] done.
+
 6. **Docs:** CLAUDE.md, the epic's ninth branch *done*; "Looking back".
 
 ## Questions
