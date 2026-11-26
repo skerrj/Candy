@@ -417,7 +417,10 @@ brackets:
 9. **`numbers`:** what a number does past its size, as a rule every target keeps:
    overflow (trap or wrap) and a `Float`'s 32 bits ([[B22]]), infinity, not-a-number
    and `/` by zero ([[B158]]), a negative index counted from the end ([[B159]]), and
-   Python's own errors as panics, in Candy's words ([[B160]]). (S, M size)
+   Python's own errors as panics, in Candy's words ([[B160]]). (S, M size) *Planned
+   (`numbers.md`, accepted 2026-11-25):* overflow a panic, *lasting*; a `Float` 32 bits;
+   IEEE 754, with `math.INF` and `math.NAN`; the panics in Candy's words; five
+   conversions in `system`; generic code checked at its result *for now*.
 10. **`macros-2`:** expand and include as one loop ([[B224]]), so a macro can expand
     into `import`, `import-macros` or `defmacro` ([[B44]]); a template's own helpers
     qualified ([[B46]]); `gensym` pure ([[B43]]); the expander reading `special.cdy`'s

@@ -1,6 +1,7 @@
 # Numbers past their size (HLD)
 
-**Status: draft (2026-11-25), for branch `numbers`. Epic: `python_complete.md` (its
+**Status: accepted (2026-11-25), with the answers to its questions, as proposed (tasks
+[[B240]] to [[B245]]); for branch `numbers`. Epic: `python_complete.md` (its
 ninth branch, re-planned 2026-11-25). After tag `test-runner`.** What a number does
 past its type's size, as a rule every target keeps: arithmetic that overflows panics, a
 `Float` is 32 bits, a float divided by zero is IEEE 754's infinity, and Python's own
@@ -71,9 +72,9 @@ typed by their size. It closes the epic's S group: [[B22]], [[B158]], [[B160]], 
 ## Not goals
 
 - **Wrapping or saturating arithmetic** (Rust's `wrapping_add`, `saturating_add`): an
-  `idea` for later, if a program needs one (to file on acceptance).
-- **Arbitrary-size integers** (a `BigInt`): an `idea` too; Python's `int` makes it cheap
-  on this target, but not on the next.
+  `idea` for later, if a program needs one ([[B238]]).
+- **Arbitrary-size integers** (a `BigInt`): an `idea` too ([[B239]]); Python's `int` makes
+  it cheap on this target, but not on the next.
 - **Unsigned `Int` and `Long`, or more sizes:** the five types stay.
 - **Faster checks** (a range proved, so its check left out): an optimization
   (`mutation_optimization.md`), once there is a reason.
@@ -156,7 +157,7 @@ checked, so each step after it changes one thing.
   on a target whose hardware traps or that checks in its compiler (Rust's
   `checked_add`, Swift's default).
 - **Against:** a program that wraps on purpose (a hash) has no way to, until the
-  wrapping operations are wanted (an idea, to file).
+  wrapping operations are wanted ([[B238]]).
 - **Against:** generic code on Python checks only its result (*for now*, Question 2),
   so the two implementations can differ on a program whose generic step overflows and
   comes back.
@@ -173,7 +174,7 @@ library file: the library is copied next to `bin` first (`copy_library`). If the
 
 ## Steps
 
-Each a task (six, filed when this is accepted), each with its spec rules and examples,
+Each a task ([[B240]] to [[B245]]), each with its spec rules and examples,
 on both implementations.
 
 1. **The translator's numbers by size, and the conversions:** `form.cdy`'s, Core's and
@@ -199,6 +200,11 @@ on both implementations.
    **Proposed: a panic,** *lasting*: a wrong number that goes on is worse than a stop,
    as an index out of range is a panic, not a wrap ([[library.bounds]]); wrapping can
    come later as operations of its own.
+   *Answer (2026-11-25, the owner): a panic, *lasting* as the default:* a translation
+   may later override it (as Rust's `overflow-checks` does, a panic in a debug build and
+   a wrap in a release one, or Swift's `-Ounchecked`), chosen when translating, by a flag
+   or per module, but only with a behaviour Candy defines (a wrap), never a target's
+   own, so that two targets still agree on what a program means ([[B238]]).
 2. **Generic number code on Python:** its result checked at a call of known type, *for
    now* until the interfaces branch passes the number's operations (proposed); or every
    generic number function made once per type it is called with (monomorphized) in this
@@ -207,20 +213,24 @@ on both implementations.
    over `number` (`list.sum`, `math.abs`), and interfaces must pass the operations to
    them anyway ([[B216]]'s zero). The epic's interfaces branch says so too (its item
    12), and [[B216]]'s notes.
+   *Answer (2026-11-25, the owner): the result, *for now*, until the interfaces branch.*
 3. **The check's spelling on Python:** a call (`_cdy_i32(a + b)`), proposed, or inline
    (`n if lo <= (n := a + b) <= hi else ...`), the same speed measured (37 and 39 ns).
    **Proposed: a call:** shorter Python, one place for the message; inline if step 2's
    measure says otherwise.
+   *Answer (2026-11-25, the owner): a call, inline if step 2's measure says so.*
 4. **Infinity and not-a-number:** values in `math` (`math.INF`, `math.NAN`, Doubles),
    proposed, which `show` writes as `math.INF`, `(- 0.0 math.INF)` and `math.NAN`, a
    `Float`'s inside `(to-float ...)`: Candy that reads back, and evaluates to the value;
    or literals the reader knows (`inf`, `nan`), taking two names from every program; or
    `show` writing `inf` and `nan`, which don't read back. **Proposed: values in `math`,**
    as `math.PI` is: no new syntax, and rare enough that a long form costs nothing.
+   *Answer (2026-11-25, the owner): values in `math`, `math.INF` and `math.NAN`.*
 5. **Which errors are panics:** those in the table, each with its message (proposed), and
    a traceback only for a translator bug, or behind `CANDY_TRACEBACK=1`; or every Python
    exception a panic with Python's words, hiding translator bugs. **Proposed: the
    table,** each a rule of the spec that a second target implements with the same words.
+   *Answer (2026-11-25, the owner): the table, and `CANDY_TRACEBACK=1`.*
 6. **The conversions:** five, `to-int`, `to-long`, `to-byte`, `to-float`, `to-double`,
    each from any number type, in `system` (proposed), where the operators are, every file
    seeing them; or in `math`, imported by name; or Rust's one form, `(as Long x)`, a
@@ -233,3 +243,4 @@ on both implementations.
    surface. Changing one later is a few files the checks keep in step (`system.cdy`,
    `spelling.py`, `primitives.py`, `interp_builtins.cdy`, `library.builtins`); dropping
    one is two commits, as `host-macros` dropped `load-macros`.
+   *Answer (2026-11-25, the owner): five built-ins in `system`.*
