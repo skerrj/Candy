@@ -7,7 +7,7 @@
 ;;; the comparisons, `show` and `text`, the bounds of `at` and `slice`, the loops of the
 ;;; ones that take a function. The rest is leaf work on host data, unwrapped and handed to
 ;;; the host's built-in of the same name (Question 7), so it inherits the host where the
-;;; spec defers to it ([[B160]]).
+;;; spec defers to it, a panic's words too (library.errors).
 
 (import core (Builtin Typed CType TFn))
 (import interp)
@@ -33,7 +33,8 @@
 
 ;; Whether the interpreter must have the built-in `b`: a function or value a declaration
 ;; module declares, but not `translator`'s, which only the translator needs; nor `nil`,
-;; `empty-list`, `map.empty` and `math.PI`, values interp.cdy's prim-value gives.
+;; `empty-list`, `map.empty`, `math.PI`, `math.INF` and `math.NAN`, values interp.cdy's
+;; prim-value gives.
 (sig is-interpreted (Fn (Builtin) Bool))
 (defn is-interpreted (b)
   (match b
@@ -48,49 +49,127 @@
 
 ;; --- numbers ---
 
-;; The numbers `args`, all of one type, folded left by its operation: `fi` on the integers'
-;; Ints, `fd` on the floats' Doubles.
-(sig fold-num (Fn ((Fn (Int Int) Int) (Fn (Double Double) Double) (List Value)) Value))
-(defn fold-num (fi fd args)
+;; The numbers `args`, all of one type, folded left by the operator `op`, each in its own
+;; type (its size: syntax.numbers), so that the host's arithmetic is the type's.
+(sig fold-num (Fn (String (List Value)) Value))
+(defn fold-num (op args)
   (fold
     (fn (a b)
       (match a
-        ((VInt x) (VInt (fi x (int-of b))))
-        ((VLong x) (VLong (fi x (long-of b))))
-        ((VByte x) (VByte (fi x (byte-of b))))
-        ((VFloat x) (VFloat (fd x (float-of b))))
-        ((VDouble x) (VDouble (fd x (double-of b))))
+        ((VInt x) (VInt (int-op op x (int-of b))))
+        ((VLong x) (VLong (long-op op x (long-of b))))
+        ((VByte x) (VByte (byte-op op x (byte-of b))))
+        ((VFloat x) (VFloat (float-op op x (float-of b))))
+        ((VDouble x) (VDouble (double-op op x (double-of b))))
         (else (fail "internal error: interp: arithmetic on a value that isn't a number"))))
     (at args 0)
     (drop 1 args)))
 
-;; `quot` and `mod` take integers only, `/` floats only (the checker's constraints).
-(sig no-int (Fn (Int Int) Int))
-(defn no-int (_a _b) (fail "internal error: interp: / on integers"))
+;; The integer operator `op` on two Ints, two Longs or two Bytes; `/` takes floats only
+;; (the checker's constraints). One function a type, not one generic over `integer`: the
+;; host's arithmetic on a known type is checked for overflow (expr.overflow), with the
+;; words the Python target's are, and generic code's steps aren't.
+(sig int-op (Fn (String Int Int) Int))
+(defn int-op (op x y)
+  (cond
+    ((= op "+") (+ x y))
+    ((= op "-") (- x y))
+    ((= op "*") (* x y))
+    ((= op "quot") (quot x y))
+    ((= op "mod") (mod x y))
+    (else (fail (format "internal error: interp: {op} on integers")))))
 
-(sig no-float (Fn (Double Double) Double))
-(defn no-float (_a _b) (fail "internal error: interp: quot or mod on floats"))
+(sig long-op (Fn (String Long Long) Long))
+(defn long-op (op x y)
+  (cond
+    ((= op "+") (+ x y))
+    ((= op "-") (- x y))
+    ((= op "*") (* x y))
+    ((= op "quot") (quot x y))
+    ((= op "mod") (mod x y))
+    (else (fail (format "internal error: interp: {op} on integers")))))
+
+(sig byte-op (Fn (String Byte Byte) Byte))
+(defn byte-op (op x y)
+  (cond
+    ((= op "+") (+ x y))
+    ((= op "-") (- x y))
+    ((= op "*") (* x y))
+    ((= op "quot") (quot x y))
+    ((= op "mod") (mod x y))
+    (else (fail (format "internal error: interp: {op} on integers")))))
+
+;; The float operator `op` on two Floats (`quot` and `mod` take integers); a Double's is
+;; double-op.
+(sig float-op (Fn (String Float Float) Float))
+(defn float-op (op x y)
+  (cond
+    ((= op "+") (+ x y))
+    ((= op "-") (- x y))
+    ((= op "*") (* x y))
+    ((= op "/") (/ x y))
+    (else (fail (format "internal error: interp: {op} on floats")))))
+
+;; One function a float type, as for the integers: a Float's arithmetic is rounded to 32
+;; bits by the host's, on a known type.
+(sig double-op (Fn (String Double Double) Double))
+(defn double-op (op x y)
+  (cond
+    ((= op "+") (+ x y))
+    ((= op "-") (- x y))
+    ((= op "*") (* x y))
+    ((= op "/") (/ x y))
+    (else (fail (format "internal error: interp: {op} on floats")))))
+
+;; The number `v` converted by `to-integer` if it is an integer, held as a Long, or by
+;; `to-float` if it is a float, held as a Double: both exact, so the conversion is the
+;; host's, from any number type (expr.conversions).
+(sig convert (Fn (Value (Fn (Long) Value) (Fn (Double) Value)) Value))
+(defn convert (v to-integer to-float)
+  (match v
+    ((VInt n) (to-integer (to-long n)))
+    ((VLong n) (to-integer n))
+    ((VByte n) (to-integer (to-long n)))
+    ((VFloat x) (to-float (to-double x)))
+    ((VDouble x) (to-float x))
+    (else (fail "internal error: interp: a conversion of a value that isn't a number"))))
 
 ;; Whether `ok` holds of each two neighbours of `args`: a comparison chains.
 (sig chain (Fn ((Fn (Value Value) Bool) (List Value)) Bool))
 (defn chain (ok args) (all (fn (i) (ok (at args i) (at args (+ i 1)))) (range 0 (- (len args) 1))))
 
-;; -1, 0 or 1, as `a` is less than, equal to or greater than `b`, both comparable and of
-;; one type (checking.constraints: the numbers, String and Char).
-(sig compare (Fn (Value Value) Int))
-(defn compare (a b)
+;; Whether `a` and `b`, comparable and of one type (checking.constraints: the numbers,
+;; String and Char), are ordered as the comparison `op` says. Each comparison is the
+;; host's own, not one derived from another: with not a number, each is false
+;; (expr.comparisons).
+(sig ordered (Fn (String Value Value) Bool))
+(defn ordered (op a b)
   (match a
-    ((VInt x) (order x (int-of b)))
-    ((VLong x) (order x (long-of b)))
-    ((VByte x) (order x (byte-of b)))
-    ((VFloat x) (order x (float-of b)))
-    ((VDouble x) (order x (double-of b)))
-    ((VStr x) (order x (str-of b)))
-    ((VChar x) (order x (char-of b)))
+    ((VInt x) (cmp op x (int-of b)))
+    ((VLong x) (cmp op x (long-of b)))
+    ((VByte x) (cmp op x (byte-of b)))
+    ((VFloat x) (cmp op x (float-of b)))
+    ((VDouble x) (cmp op x (double-of b)))
+    ((VStr x) (cmp op x (str-of b)))
+    ((VChar x) (cmp op x (char-of b)))
     (else (fail "internal error: interp: a comparison of values that aren't comparable"))))
 
-(sig order (Fn (comparable comparable) Int))
-(defn order (x y) (cond ((< x y) -1) ((> x y) 1) (else 0)))
+(sig cmp (Fn (String comparable comparable) Bool))
+(defn cmp (op x y) (cond ((= op "<") (< x y)) ((= op ">") (> x y)) ((= op "<=") (<= x y)) (else (>= x y))))
+
+;; The value for `key` in `m`, or a panic naming the key (library.errors).
+(sig map-at (Fn ((Map Value Value) Value) Value))
+(defn map-at (m key)
+  (if (map.has m key) (map.at m key) (fail (format "map.at: no key {(show-value key)}"))))
+
+;; Whether the values `a` and `b` are equal (expr.equality): two floats as floats, so that
+;; not a number isn't equal to itself, as IEEE 754 says; anything else by the host's `=`.
+(sig equal (Fn (Value Value) Bool))
+(defn equal (a b)
+  (match a
+    ((VDouble x) (match b ((VDouble y) (= x y)) (else false)))
+    ((VFloat x) (match b ((VFloat y) (= x y)) (else false)))
+    (else (= a b))))
 
 ;; Two strings or two lists, appended.
 (sig append (Fn (Value Value) Value))
@@ -108,9 +187,9 @@
 (defn show-value (v)
   (match v
     ((VInt n) (text n))
-    ((VLong n) (++ (text n) "l"))
-    ((VByte n) (++ (text n) "b"))
-    ((VFloat x) (++ (show x) "f"))
+    ((VLong n) (text n))
+    ((VByte n) (text n))
+    ((VFloat x) (show x))
     ((VDouble x) (show x))
     ((VBool b) (if b "true" "false"))
     ((VChar c) (++ "\\" (text c)))
@@ -215,19 +294,25 @@
   (map.from
     (List
       ;; the operators
-      (Tup "+" (fn (_c a) (fold-num (fn (x y) (+ x y)) (fn (x y) (+ x y)) a)))
-      (Tup "-" (fn (_c a) (fold-num (fn (x y) (- x y)) (fn (x y) (- x y)) a)))
-      (Tup "*" (fn (_c a) (fold-num (fn (x y) (* x y)) (fn (x y) (* x y)) a)))
-      (Tup "/" (fn (_c a) (fold-num no-int (fn (x y) (/ x y)) a)))
-      (Tup "quot" (fn (_c a) (fold-num (fn (x y) (quot x y)) no-float a)))
-      (Tup "mod" (fn (_c a) (fold-num (fn (x y) (mod x y)) no-float a)))
+      (Tup "+" (fn (_c a) (fold-num "+" a)))
+      (Tup "-" (fn (_c a) (fold-num "-" a)))
+      (Tup "*" (fn (_c a) (fold-num "*" a)))
+      (Tup "/" (fn (_c a) (fold-num "/" a)))
+      (Tup "quot" (fn (_c a) (fold-num "quot" a)))
+      (Tup "mod" (fn (_c a) (fold-num "mod" a)))
+      ;; the conversions
+      (Tup "to-int" (fn (_c a) (convert (at a 0) (fn (n) (VInt (to-int n))) (fn (x) (VInt (to-int x))))))
+      (Tup "to-long" (fn (_c a) (convert (at a 0) (fn (n) (VLong n)) (fn (x) (VLong (to-long x))))))
+      (Tup "to-byte" (fn (_c a) (convert (at a 0) (fn (n) (VByte (to-byte n))) (fn (x) (VByte (to-byte x))))))
+      (Tup "to-float" (fn (_c a) (convert (at a 0) (fn (n) (VFloat (to-float n))) (fn (x) (VFloat (to-float x))))))
+      (Tup "to-double" (fn (_c a) (convert (at a 0) (fn (n) (VDouble (to-double n))) (fn (x) (VDouble x)))))
       (Tup "++" (fn (_c a) (fold append (at a 0) (drop 1 a))))
-      (Tup "=" (fn (_c a) (VBool (chain (fn (x y) (= x y)) a))))
-      (Tup "!=" (fn (_c a) (VBool (chain (fn (x y) (!= x y)) a))))
-      (Tup "<" (fn (_c a) (VBool (chain (fn (x y) (< (compare x y) 0)) a))))
-      (Tup ">" (fn (_c a) (VBool (chain (fn (x y) (> (compare x y) 0)) a))))
-      (Tup "<=" (fn (_c a) (VBool (chain (fn (x y) (<= (compare x y) 0)) a))))
-      (Tup ">=" (fn (_c a) (VBool (chain (fn (x y) (>= (compare x y) 0)) a))))
+      (Tup "=" (fn (_c a) (VBool (chain equal a))))
+      (Tup "!=" (fn (_c a) (VBool (chain (fn (x y) (not (equal x y))) a))))
+      (Tup "<" (fn (_c a) (VBool (chain (fn (x y) (ordered "<" x y)) a))))
+      (Tup ">" (fn (_c a) (VBool (chain (fn (x y) (ordered ">" x y)) a))))
+      (Tup "<=" (fn (_c a) (VBool (chain (fn (x y) (ordered "<=" x y)) a))))
+      (Tup ">=" (fn (_c a) (VBool (chain (fn (x y) (ordered ">=" x y)) a))))
       (Tup "and" (fn (_c a) (VBool (all truth a))))
       (Tup "or" (fn (_c a) (VBool (any truth a))))
       (Tup "not" (fn (_c a) (VBool (not (truth (at a 0))))))
@@ -286,13 +371,14 @@
       (Tup "string.replace"
         (fn (_c a) (VStr (string.replace (str-of (at a 0)) (str-of (at a 1)) (str-of (at a 2))))))
       (Tup "string.to-int" (fn (_c a) (VInt (string.to-int (str-of (at a 0))))))
+      (Tup "string.to-long" (fn (_c a) (VLong (string.to-long (str-of (at a 0))))))
       (Tup "string.to-float" (fn (_c a) (VDouble (string.to-float (str-of (at a 0))))))
       (Tup "string.is-decimal" (fn (_c a) (VBool (string.is-decimal (str-of (at a 0))))))
       (Tup "string.code" (fn (_c a) (VInt (string.code (str-of (at a 0))))))
       (Tup "string.hex-char" (fn (_c a) (VStr (string.hex-char (str-of (at a 0))))))
       (Tup "string.is-space" (fn (_c a) (VBool (string.is-space (str-of (at a 0))))))
       ;; maps
-      (Tup "map.at" (fn (_c a) (map.at (map-of (at a 0)) (at a 1))))
+      (Tup "map.at" (fn (_c a) (map-at (map-of (at a 0)) (at a 1))))
       (Tup "map.has" (fn (_c a) (VBool (map.has (map-of (at a 0)) (at a 1)))))
       (Tup "map.set" (fn (_c a) (VMap (map.set (map-of (at a 0)) (at a 1) (at a 2)))))
       (Tup "map.keys" (fn (_c a) (VList (map.keys (map-of (at a 0))))))

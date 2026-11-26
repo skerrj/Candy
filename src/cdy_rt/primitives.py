@@ -18,6 +18,10 @@ import contextlib
 import functools
 import io
 import itertools
+import math
+import os
+import re
+import struct
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
@@ -52,18 +56,199 @@ def mul[T: (int, float)](a: T, b: T) -> T:
 
 
 def div(a: float, b: float) -> float:
-    """``/``, on a ``Float`` or ``Double``."""
-    return a / b
+    """``/``, on a ``Float`` or ``Double``, as a value (double_div)."""
+    return double_div(a, b)
+
+
+def double_div(a: float, b: float) -> float:
+    """``/`` as IEEE 754 says: by zero, infinity with the two signs' sign, or not a number
+    for zero, or not a number, divided by zero (Python raises ``ZeroDivisionError``)."""
+    try:
+        return a / b
+    except ZeroDivisionError:
+        if a == 0.0 or math.isnan(a):
+            return math.nan
+        return math.copysign(math.inf, a) * math.copysign(1.0, b)
 
 
 def quot(a: int, b: int) -> int:
-    """``quot``: rounding down."""
-    return a // b
+    """``quot``: rounding down; by zero a panic (spec/60-library.md, library.errors). A
+    ``Byte``'s, generic code's, and ``quot`` as a value."""
+    try:
+        return a // b
+    except ZeroDivisionError:
+        raise CandyFail("quot: division by zero") from None
 
 
 def mod(a: int, b: int) -> int:
-    """``mod``: with the divisor's sign."""
-    return a % b
+    """``mod``: with the divisor's sign; by zero a panic."""
+    try:
+        return a % b
+    except ZeroDivisionError:
+        raise CandyFail("mod: division by zero") from None
+
+
+# --- overflow (spec/40-expressions.md, expr.overflow) ---
+#
+# An integer operation whose result is out of its type's range panics. The translator
+# spells `+`, `-`, `*` and `quot` on a known integer type as these (`int_add`: `Int`'s
+# `+`), and checks a generic number function's result where its type is known
+# (`in_range`). `mod` can't overflow, and a `Byte`'s `quot` can't either.
+
+
+def _overflow(op: str, ty: str, a: int, b: int) -> CandyFail:
+    """The panic for ``a op b`` out of ``ty``'s range."""
+    return CandyFail(f"{op}: {ty} overflow: {a} {op} {b}")
+
+
+def int_add(a: int, b: int) -> int:
+    """An ``Int``'s ``+``."""
+    n = a + b
+    if -2147483648 <= n <= 2147483647:
+        return n
+    raise _overflow("+", "Int", a, b)
+
+
+def int_sub(a: int, b: int) -> int:
+    """An ``Int``'s ``-``."""
+    n = a - b
+    if -2147483648 <= n <= 2147483647:
+        return n
+    raise _overflow("-", "Int", a, b)
+
+
+def int_mul(a: int, b: int) -> int:
+    """An ``Int``'s ``*``."""
+    n = a * b
+    if -2147483648 <= n <= 2147483647:
+        return n
+    raise _overflow("*", "Int", a, b)
+
+
+def int_quot(a: int, b: int) -> int:
+    """An ``Int``'s ``quot``: only the least ``Int`` divided by -1 overflows; by zero
+    a panic."""
+    n = quot(a, b)
+    if n <= 2147483647:
+        return n
+    raise _overflow("quot", "Int", a, b)
+
+
+def long_add(a: int, b: int) -> int:
+    """A ``Long``'s ``+``."""
+    n = a + b
+    if -9223372036854775808 <= n <= 9223372036854775807:
+        return n
+    raise _overflow("+", "Long", a, b)
+
+
+def long_sub(a: int, b: int) -> int:
+    """A ``Long``'s ``-``."""
+    n = a - b
+    if -9223372036854775808 <= n <= 9223372036854775807:
+        return n
+    raise _overflow("-", "Long", a, b)
+
+
+def long_mul(a: int, b: int) -> int:
+    """A ``Long``'s ``*``."""
+    n = a * b
+    if -9223372036854775808 <= n <= 9223372036854775807:
+        return n
+    raise _overflow("*", "Long", a, b)
+
+
+def long_quot(a: int, b: int) -> int:
+    """A ``Long``'s ``quot``: only the least ``Long`` divided by -1 overflows; by zero
+    a panic."""
+    n = quot(a, b)
+    if n <= 9223372036854775807:
+        return n
+    raise _overflow("quot", "Long", a, b)
+
+
+def byte_add(a: int, b: int) -> int:
+    """A ``Byte``'s ``+``."""
+    n = a + b
+    if n <= 255:
+        return n
+    raise _overflow("+", "Byte", a, b)
+
+
+def byte_sub(a: int, b: int) -> int:
+    """A ``Byte``'s ``-``: below 0 overflows, a ``Byte`` being unsigned."""
+    n = a - b
+    if n >= 0:
+        return n
+    raise _overflow("-", "Byte", a, b)
+
+
+def byte_mul(a: int, b: int) -> int:
+    """A ``Byte``'s ``*``."""
+    n = a * b
+    if n <= 255:
+        return n
+    raise _overflow("*", "Byte", a, b)
+
+
+# --- a Float's 32 bits (spec/00-syntax.md, syntax.numbers) ---
+#
+# A ``Float`` is a Python ``float`` rounded to the nearest 32-bit float after each
+# operation. A ``+``, ``-``, ``*`` or ``/`` of two 32-bit floats done in 64 bits and then
+# rounded is the 32-bit operation's own result, as 64 bits hold more than twice 24.
+
+_F32 = struct.Struct("f")
+
+
+def to_f32(x: float) -> float:
+    """``x`` rounded to the nearest 32-bit float; past the largest, infinity (IEEE 754)."""
+    try:
+        return cast(float, _F32.unpack(_F32.pack(x))[0])
+    except OverflowError:
+        return math.copysign(math.inf, x)
+
+
+def float_add(a: float, b: float) -> float:
+    """A ``Float``'s ``+``."""
+    return to_f32(a + b)
+
+
+def float_sub(a: float, b: float) -> float:
+    """A ``Float``'s ``-``."""
+    return to_f32(a - b)
+
+
+def float_mul(a: float, b: float) -> float:
+    """A ``Float``'s ``*``."""
+    return to_f32(a * b)
+
+
+def float_div(a: float, b: float) -> float:
+    """A ``Float``'s ``/``."""
+    return to_f32(double_div(a, b))
+
+
+def show_float32(x: float) -> str:
+    """A ``Float`` as Candy writes it: the fewest digits that round back to it, so that
+    ``0.1f`` is ``0.1``, not the ``0.10000000149011612`` it is held as."""
+    for digits in range(1, 10):
+        text = f"{x:.{digits}g}"
+        if to_f32(float(text)) == x:
+            return show_float(float(text))
+    return show_float(x)
+
+
+# Each integer type's range, for a generic function's result.
+_RANGES = {"Int": (-2147483648, 2147483647), "Long": (-(2**63), 2**63 - 1), "Byte": (0, 255)}
+
+
+def in_range(n: int, ty: str, where: str) -> int:
+    """``n``, the result of the generic function ``where`` at the integer type ``ty``, if
+    it is in ``ty``'s range; else a panic (*for now*, its steps unchecked: B216)."""
+    least, most = _RANGES[ty]
+    if least <= n <= most:
+        return n
+    raise CandyFail(f"{where}: {ty} overflow: {n}")
 
 
 def eq[T](a: T, b: T) -> bool:
@@ -197,8 +382,12 @@ def show_items(head: str, items: Sequence[str]) -> str:
 
 def show_float(x: float) -> str:
     """A float as Candy writes it, digits on both sides of its ``.`` and an exponent with
-    no ``+`` or leading zeros (``1.0e20``, ``1.5e-5``); Python's ``repr`` for ``inf`` and
-    ``nan``, which have no literal."""
+    no ``+`` or leading zeros (``1.0e20``, ``1.5e-5``); infinity and not a number, which
+    have no literal, as Candy that evaluates to them (spec/60-library.md, library.math)."""
+    if math.isnan(x):
+        return "math.NAN"
+    if math.isinf(x):
+        return "math.INF" if x > 0 else "(- 0.0 math.INF)"
     text = repr(x)
     if "e" not in text:
         return text
@@ -239,7 +428,7 @@ _SHOW_LITERAL: dict[str, Callable[[Any], str]] = {
     "Int": str,
     "Long": lambda x: f"{x}l",
     "Byte": lambda x: f"{x}b",
-    "Float": lambda x: show_float(x) + "f",
+    "Float": lambda x: show_float32(x) + "f" if math.isfinite(x) else f"(to-float {show_float(x)})",
     "Double": show_float,
     "Bool": lambda x: "true" if x else "false",
     "Unit": lambda _: "nil",
@@ -329,9 +518,14 @@ def list_map_acc[S, A, B](
     return state, tuple(results)
 
 
-def map_get[K, V](m: Mapping[K, V], key: K) -> V:
-    """The value for ``key``, which must be in ``m``."""
-    return m[key]
+def map_get[K, V](m: Mapping[K, V], key: K, ty: ShowType | None = None) -> V:
+    """The value for ``key``, which must be in ``m``: else a panic, writing the key as
+    ``show`` does, by its type ``ty`` (from the value, if its type isn't known)."""
+    try:
+        return m[key]
+    except KeyError:
+        shown = show_any(key) if ty is None else show(key, ty)
+        raise CandyFail(f"map.at: no key {shown}") from None
 
 
 def map_has[K, V](m: Mapping[K, V], key: K) -> bool:
@@ -427,8 +621,17 @@ def ends_with(text: str, suffix: str) -> bool:
 
 
 def split(text: str, sep: str) -> tuple[str, ...]:
-    """The parts of ``text`` between occurrences of ``sep``, which must not be empty."""
+    """The parts of ``text`` between occurrences of ``sep``; an empty ``sep`` a panic."""
+    if sep == "":
+        raise CandyFail("string.split: an empty separator")
     return tuple(text.split(sep))
+
+
+def code(text: str) -> int:
+    """The code point of ``text``, one character; else a panic."""
+    if len(text) != 1:
+        raise CandyFail(f"string.code: not one character: {show_string(text)}")
+    return ord(text)
 
 
 def repeat(text: str, n: int) -> str:
@@ -441,19 +644,98 @@ def isspace(text: str) -> bool:
     return text.isspace()
 
 
-def to_int(text: str) -> int:
-    """``text`` parsed as an integer."""
+# The text `string.to-int` and `string.to-float` read: a sign, then ASCII digits; a float's
+# with a `.` or an exponent (Python's `int` and `float` take more: spaces, `_`, `inf`, and
+# other scripts' digits).
+_INT_TEXT = re.compile(r"[+-]?[0-9]+")
+_FLOAT_TEXT = re.compile(r"[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?")
+
+
+def _read_int(name: str, what: str, text: str) -> int:
+    """``text`` as an integer, for ``name``; if it isn't one, a panic."""
+    if _INT_TEXT.fullmatch(text) is None:
+        raise CandyFail(f"{name}: not {what}: {show_string(text)}")
     return int(text)
 
 
+def to_int(text: str) -> int:
+    """``text`` parsed as an ``Int``; not one, or out of its range, a panic."""
+    n = _read_int("string.to-int", "an Int", text)
+    if -2147483648 <= n <= 2147483647:
+        return n
+    raise CandyFail(f"string.to-int: {text} is out of range: an Int is -2147483648 to 2147483647")
+
+
+def to_long(text: str) -> int:
+    """``text`` parsed as a ``Long``; not one, or out of its range, a panic."""
+    n = _read_int("string.to-long", "a Long", text)
+    if -(2**63) <= n <= 2**63 - 1:
+        return n
+    raise CandyFail(
+        f"string.to-long: {text} is out of range: a Long is -9223372036854775808 to "
+        "9223372036854775807"
+    )
+
+
 def to_float(text: str) -> float:
-    """``text`` parsed as a floating-point number."""
+    """``text`` parsed as a ``Double``; not a number, a panic."""
+    if _FLOAT_TEXT.fullmatch(text) is None:
+        raise CandyFail(f"string.to-float: not a number: {show_string(text)}")
     return float(text)
 
 
+# --- the conversions (spec/40-expressions.md, expr.conversions) ---
+
+# Each integer type's name and range (spec/00-syntax.md, syntax.numbers).
+_INT_RANGES = {
+    "to-int": ("an Int", -(2**31), 2**31 - 1),
+    "to-long": ("a Long", -(2**63), 2**63 - 1),
+    "to-byte": ("a Byte", 0, 255),
+}
+
+
+def _to_integer(name: str, x: float) -> int:
+    """The number ``x`` as the integer type ``name`` converts to, a float truncated toward
+    zero; a panic if it is out of that type's range, or not a finite number."""
+    what, least, most = _INT_RANGES[name]
+    shown = show_float(x) if isinstance(x, float) else str(x)
+    if isinstance(x, float) and not math.isfinite(x):
+        raise CandyFail(f"{name}: {shown} is out of range: {what} is {least} to {most}")
+    n = int(x)
+    if not least <= n <= most:
+        raise CandyFail(f"{name}: {shown} is out of range: {what} is {least} to {most}")
+    return n
+
+
+def num_to_int(x: float) -> int:
+    """``(to-int x)``: ``x`` as an ``Int``."""
+    return _to_integer("to-int", x)
+
+
+def num_to_long(x: float) -> int:
+    """``(to-long x)``: ``x`` as a ``Long``."""
+    return _to_integer("to-long", x)
+
+
+def num_to_byte(x: float) -> int:
+    """``(to-byte x)``: ``x`` as a ``Byte``."""
+    return _to_integer("to-byte", x)
+
+
+def num_to_float(x: float) -> float:
+    """``(to-float x)``: ``x`` as a ``Float``, rounded to 32 bits."""
+    return to_f32(float(x))
+
+
+def num_to_double(x: float) -> float:
+    """``(to-double x)``: ``x`` as a ``Double``."""
+    return float(x)
+
+
 def is_decimal(text: str) -> bool:
-    """Whether ``text`` is all decimal digits (and not empty), as a regex's ``\\d`` matches."""
-    return text.isdecimal()
+    """Whether ``text`` is all ASCII decimal digits (and not empty), the digits ``to_int``
+    reads (Python's ``isdecimal`` takes other scripts' digits too)."""
+    return text.isascii() and text.isdecimal()
 
 
 def hex_char(text: str) -> str:
@@ -484,8 +766,11 @@ def put_err(text: str) -> None:
 
 
 def spit(path: str, text: str) -> None:
-    """Write ``text`` to ``path``, replacing its contents."""
-    Path(path).write_text(text, encoding="utf-8")
+    """Write ``text`` to ``path``, replacing its contents; one it can't write is a panic."""
+    try:
+        Path(path).write_text(text, encoding="utf-8")
+    except OSError as err:
+        raise CandyFail(f"spit: can't write {path}") from err
 
 
 def file_exists(path: str) -> bool:
@@ -531,15 +816,26 @@ def fail(msg: str) -> NoReturn:
     raise CandyFail(msg)
 
 
+def panic_message(err: BaseException) -> str | None:
+    """The panic ``err`` is, as its message (spec/60-library.md, library.errors): a
+    ``CandyFail``, or a recursion too deep; ``None`` for any other error, a bug in the
+    translator or the runtime."""
+    if isinstance(err, CandyFail):
+        return str(err)
+    if isinstance(err, RecursionError):
+        return "stack overflow"
+    return None
+
+
 def panic_hook(kind: type[BaseException], err: BaseException, trace: TracebackType | None) -> None:
-    """``sys.excepthook`` for a Candy program: a panic nothing caught (a ``fail``, or an
-    index out of range, which is Python's ``IndexError`` for ``xs[0]``) prints ``candy:
-    <message>``, and Python then exits with 1; any other error keeps Python's traceback
-    (*for now*: B160)."""
-    if issubclass(kind, (CandyFail, IndexError)):
-        print(f"candy: {err}", file=sys.stderr)
-    else:
+    """``sys.excepthook`` for a Candy program: a panic nothing caught prints ``candy:
+    <message>``, and Python then exits with 1; any other error, a bug, keeps Python's
+    traceback, and so does a panic if ``CANDY_TRACEBACK=1``, for debugging."""
+    message = panic_message(err)
+    if message is None or os.environ.get("CANDY_TRACEBACK") == "1":
         sys.__excepthook__(kind, err, trace)
+    else:
+        print(f"candy: {message}", file=sys.stderr)
 
 
 def stop_on_panic() -> None:
@@ -579,13 +875,13 @@ def fresh_name(prefix: str) -> str:
 
 
 def run_caught[A](f: Callable[[None], A]) -> tuple[tuple[A, ...], str]:
-    """``f(None)``, as ``((value,), "")``; or, if it panicked (``CandyFail``, or an
-    ``IndexError``, which ``stop_on_panic`` takes for one), ``((), message)``. For tools that
-    run the translator or a program in-process (``translator.catch-panic``)."""
+    """``f(None)``, as ``((value,), "")``; or, if it panicked (``panic_message``), ``((),
+    message)``. For tools that run the translator or a program in-process
+    (``translator.catch-panic``)."""
     try:
         return (f(None),), ""
-    except (CandyFail, IndexError) as err:
-        return (), str(err)
+    except (CandyFail, RecursionError) as err:
+        return (), cast(str, panic_message(err))
 
 
 def capture_output[A](f: Callable[[None], A]) -> tuple[A, str]:

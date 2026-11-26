@@ -1,10 +1,10 @@
 # B158: Infinity and not-a-number have no literal, and `/` by zero fails
 
 kind: leak
-state: open
+state: done
 priority: low
 found: semantics-2 step 1, 2026-11-06
-fixed:
+fixed: numbers, 2026-11-26
 where: `src/cdy_rt/primitives.py`, `src/cdy_rt/spelling.py`, `src/cdy/read.cdy`
 refs: [[library.show]], [[expr.arithmetic]], [[syntax.numbers]], [[B151]]
 
@@ -23,3 +23,6 @@ per division.
   literals now read Python's other shown forms back.
 - 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `numbers`
   (`python_complete.md`, "The branches").
+- 2026-11-26, Claude: done in `numbers` step 4 ([[B243]], [[expr.floats]]): `math.INF` and
+  `math.NAN`, shown so, and `/` by zero IEEE 754's.
+- 2026-11-26, the owner: ticked in review.

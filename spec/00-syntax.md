@@ -106,17 +106,31 @@ no digit before its `.` says so:
 The number types have sizes, *lasting*, as Java's and Kotlin's: a `Byte` is 8 bits,
 unsigned (0 to 255), an `Int` 32 bits and a `Long` 64, signed, a `Float` 32 bits and a
 `Double` 64 (IEEE 754). A literal out of its type's range is an error. Arithmetic that
-overflows isn't checked, and a `Float` is 64 bits on Python (*for now*: [[B22]]).
+overflows panics ([[expr.overflow]]). A `Float` is 32 bits on every target (since
+`numbers`): a `Float` literal, each `Float` operation's result and a conversion to
+`Float` are rounded to the nearest 32-bit float, past the largest to infinity, as IEEE 754
+rounds; `show` writes the fewest digits that round back to it.
+
+```candy run
+(put 0.1f (+ 0.1f 0.2f) (/ 1.0f 3.0f) (+ 16777216.0f 1.0f) (* 3.14f 2.0f))
+(put (to-float 0.1) (to-double 0.1f) (to-double (/ 1.0f 3.0f)) 3.4028234663852886e38f)
+```
+```expect
+0.1f 0.3f 0.33333334f 16777216.0f 6.28f
+0.1f 0.10000000149011612 0.3333333432674408 3.4028235e38f
+```
 
 ```candy run
 (put -2147483648 2147483647 255b 0b)
 (put -9223372036854775808l 9223372036854775807l)
 (put 3.0e38f 1.0e308)
+(put 007 0002147483647 -0b)
 ```
 ```expect
 -2147483648 2147483647 255b 0b
 -9223372036854775808l 9223372036854775807l
 3.0e38f 1.0e308
+7 2147483647 0b
 ```
 
 ```candy errors
@@ -125,6 +139,8 @@ overflows isn't checked, and a `Float` is 64 bits on Python (*for now*: [[B22]])
 (put 2147483648) => 2147483648 is out of range: an Int is -2147483648 to 2147483647
 (put -2147483649) => an Int is -2147483648 to 2147483647
 (put 9223372036854775808l) => a Long is -9223372036854775808 to 9223372036854775807
+(put 0002147483648) => 0002147483648 is out of range: an Int is
+(put 256b) => a Byte is 0 to 255
 (put 1.0e39f) => a Float is -3.4028234663852886e38 to 3.4028234663852886e38
 (put 1.0e309) => a Double is -1.7976931348623157e308 to 1.7976931348623157e308
 ```

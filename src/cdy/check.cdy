@@ -1294,17 +1294,25 @@
   (let ((through (if (= n name) "" (++ ", through " (shown-name name)))))
     (format "{(shown-name n)} is used before its {(map.at (get order kinds) n)}{through}")))
 
-;; The top-level names reached from `todo`, through the bodies of the functions among them;
-;; `seen` holds those found so far.
+;; The top-level names reached from `todo`, through the bodies of the functions among
+;; them; `seen` holds those found so far. A loop, so its closures are in helpers
+;; (lower.cdy keeps a function that makes one as recursion, one level a name: B37).
 (sig reach (Fn ((List String) Order (Map String Bool)) (Map String Bool)))
 (defn reach (todo order seen)
   (if (= (len todo) 0)
     seen
-    (let ((name (at todo 0))
-          (found (if (map.has (get order bodies) name)
-                   (filter (fn (n) (not (map.has seen n))) (map (fn (u) (let (((n _pos) u)) n)) (uses (map.at (get order bodies) name) empty-list)))
-                   empty-list)))
-      (reach (++ (rest todo) found) order (fold (fn (m n) (map.set m n true)) seen found)))))
+    (let ((found (reached-from (at todo 0) order seen)))
+      (reach (++ (rest todo) found) order (mark-seen seen found)))))
+
+;; The names the body of `name` uses that aren't in `seen` (none if it isn't a function).
+(sig reached-from (Fn (String Order (Map String Bool)) (List String)))
+(defn reached-from (name order seen)
+  (if (map.has (get order bodies) name)
+    (filter (fn (n) (not (map.has seen n))) (map (fn (u) (let (((n _pos) u)) n)) (uses (map.at (get order bodies) name) empty-list)))
+    empty-list))
+
+(sig mark-seen (Fn ((Map String Bool) (List String)) (Map String Bool)))
+(defn mark-seen (seen found) (fold (fn (m n) (map.set m n true)) seen found))
 
 ;; The globals `e` uses, by key, with where, added to `acc`: in a `fn` too, counted as
 ;; called.

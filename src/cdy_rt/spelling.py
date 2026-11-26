@@ -37,9 +37,8 @@ SPELLING_MODULE = "cdy_rt.spelling"
 #   unary    - prefix operator, ``not a``
 #   call     - a function call, ``py(args...)``
 #   value    - a Python expression, used as is (``math.pi``, ``None``)
-#   index    - indexing: ``coll[i]`` for a literal index that can't be negative (Python's
-#              IndexError covers the high side), else ``py``, the runtime helper, which
-#              checks the bounds (spec/60-library.md, library.bounds)
+#   index    - indexing: ``py``, the runtime helper, which checks the bounds and says so
+#              in Candy's words (spec/60-library.md, library.bounds), a literal index too
 #   type     - a built-in type, ``tuple[{}, ...]``: its arguments, joined, replace ``{}``
 Kind = Literal["binop", "compare", "boolop", "unary", "call", "value", "index", "type"]
 
@@ -103,6 +102,8 @@ TYPES: Spellings = {
 # The math module's built-ins (src/cdy/math.cdy), keyed ``math.``; and the operators.
 MATH: Spellings = {
     "math.PI": value("math.pi"),
+    "math.INF": value("math.inf"),
+    "math.NAN": value("math.nan"),
     "math.sin": call("math.sin"),
     "math.cos": call("math.cos"),
     "math.tan": call("math.tan"),
@@ -113,6 +114,11 @@ MATH: Spellings = {
     "/": operator("/", "binop", "div"),
     "quot": operator("//", "binop", "quot"),  # integer division, rounding down
     "mod": operator("%", "binop", "mod"),  # its remainder, with the divisor's sign
+    "to-int": primitive("num_to_int"),
+    "to-long": primitive("num_to_long"),
+    "to-byte": primitive("num_to_byte"),
+    "to-float": primitive("num_to_float"),
+    "to-double": primitive("num_to_double"),
 }
 
 BOOL: Spellings = {
@@ -190,6 +196,7 @@ STRING: Spellings = {
     "string.slice": primitive("substring"),
     "string.contains": primitive("str_contains"),
     "string.to-int": primitive("to_int"),
+    "string.to-long": primitive("to_long"),
     "string.to-float": primitive("to_float"),
     "string.is-decimal": primitive("is_decimal"),
     "string.hex-char": primitive("hex_char"),
@@ -198,7 +205,7 @@ STRING: Spellings = {
     "string.split": primitive("split"),
     "string.join": primitive("join"),
     "string.repeat": primitive("repeat"),
-    "string.code": call("ord"),
+    "string.code": primitive("code"),
     "string.replace": primitive("replace"),
     "string.is-space": primitive("isspace"),
 }

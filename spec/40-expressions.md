@@ -53,8 +53,9 @@ divides a `Float` or `Double`, giving the same type, *lasting* (`(/ 7 2)` is an 
 Python's `//` do (*lasting*: [[B24]]; a target whose division truncates spells it
 otherwise), and `mod` is its remainder, so that `a` is `(+ (* b (quot a b)) (mod a b))`:
 it takes `b`'s sign, as Haskell's `mod` (*lasting*). There is no unary minus: a negative
-number is a literal (`-5`), and `(- 0 x)` negates (*lasting*: [[B33]]). Overflow isn't
-checked (*for now*: [[B22]]; [[syntax.numbers]] has the sizes).
+number is a literal (`-5`), and `(- 0 x)` negates (*lasting*: [[B33]]). An integer
+result out of its type's range panics ([[expr.overflow]]; [[syntax.numbers]] has the
+sizes).
 
 | Operators | Type |
 |---|---|
@@ -83,6 +84,159 @@ checked (*for now*: [[B22]]; [[syntax.numbers]] has the sizes).
 (put (quot 7.0 2.0)) => argument 1 of quot: expected integer, got Double
 (put (mod 1.0f 2.0f)) => argument 1 of mod: expected integer, got Float
 (put (+ "a" "b")) => argument 1 of +: expected number, got String
+```
+
+<a id="expr.overflow"></a>
+## Overflow
+
+An integer operation whose result is out of its type's range ([[syntax.numbers]])
+panics, naming the operator, the type and the operands, on every target (since
+`numbers`; *lasting* as the default: a translation may one day choose a wrap instead,
+one Candy defines, [[B238]]). `+`, `-`, `*` and `quot` can overflow (`quot` only the least
+`Int` or `Long` divided by -1); a `Byte` is unsigned, so below 0 overflows too; `mod`
+can't. So does `string.to-int` (and `string.to-long`) of a number out of range, in the
+words a conversion uses ([[expr.conversions]]). In a function generic over `number` or
+`integer` (`list.sum`, `math.abs`), the Python target checks the result where a call
+gives it a known type, not each step: a step that overflows and comes back in range
+isn't seen there, and the message names the function (*for now*: [[B216]]); the
+interpreter checks each step.
+
+```candy run
+(put (+ 2147483646 1) (- -2147483647 1) (* 65536 32767) (quot -2147483647 -1))
+(put (+ 9223372036854775806l 1l) (- 255b 255b) (* 15b 17b) (fold + 0 (List 2147483646 1)))
+```
+```expect
+2147483647 -2147483648 2147418112 2147483647
+9223372036854775807l 0b 255b 2147483647
+```
+
+```candy panic
+(put (+ 2147483647 1))
+```
+```expect-panic
+candy: +: Int overflow: 2147483647 + 1
+```
+
+```candy panic
+(put (* 4611686018427387904l 2l))
+```
+```expect-panic
+candy: *: Long overflow: 4611686018427387904 * 2
+```
+
+```candy panic
+(put (- 0b 1b))
+```
+```expect-panic
+candy: -: Byte overflow: 0 - 1
+```
+
+```candy panic
+(put (quot -2147483648 -1))
+```
+```expect-panic
+candy: quot: Int overflow: -2147483648 quot -1
+```
+
+```candy panic
+(put (fold * 1 (List 65536 65536)))
+```
+```expect-panic
+candy: *: Int overflow: 65536 * 65536
+```
+
+```candy panic
+(import list)
+(put (list.sum (List 2147483647 1)))
+```
+```expect-panic
+Int overflow
+```
+
+```candy panic
+(import string ())
+(put (string.to-int "2147483648"))
+```
+```expect-panic
+candy: string.to-int: 2147483648 is out of range: an Int is -2147483648 to 2147483647
+```
+
+<a id="expr.floats"></a>
+## Floats
+
+A `Float` or `Double` is an IEEE 754 number, *lasting* ([[syntax.numbers]]), on every
+target (since `numbers`): `/` by zero is infinity, with the sign of the two operands'
+signs, and zero by zero is not a number; arithmetic past the largest number is infinity;
+a comparison with not a number is false, `=` too, so it isn't equal to itself, and `!=`
+true. Neither has a literal: `math.INF` and `math.NAN` are their `Double`s
+([[library.math]]), negative infinity `(- 0.0 math.INF)`, and `show` writes them so
+([[library.show]]).
+
+```candy run
+(import math ())
+(put (/ 1.0 0.0) (/ -1.0 0.0) (/ 1.0 -0.0) (/ 0.0 0.0) (* 1.0e300 1.0e300) (/ 1.0f 0.0f))
+(put (= math.NAN math.NAN) (!= math.NAN math.NAN) (< math.NAN 1.0) (<= math.NAN 1.0) (>= math.NAN 1.0))
+(put (= math.INF (/ 1.0 0.0)) (< 1.0e308 math.INF) (fold / 1.0 (List 0.0)))
+```
+```expect
+math.INF (- 0.0 math.INF) (- 0.0 math.INF) math.NAN math.INF (to-float math.INF)
+false true false false false
+true true math.INF
+```
+
+<a id="expr.conversions"></a>
+## Conversions
+
+A number changes type only by a conversion (since `numbers`; the number types don't mix,
+[[checking.operators]]): `to-int`, `to-long`, `to-byte`, `to-float` and `to-double`, each
+from any number type, *lasting*. A conversion to a wider type is exact; to a narrower one,
+a value out of the type's range ([[syntax.numbers]]) panics, naming the conversion, the
+value and the range; a float converted to an integer is truncated toward zero, and an
+infinite one or not a number panics. `to-float` rounds to 32 bits ([[syntax.numbers]]).
+
+| Call | Type | Gives |
+|---|---|---|
+| `(to-int x)` | `(Fn (number) Int)` | `x` as an `Int` |
+| `(to-long x)` | `(Fn (number) Long)` | `x` as a `Long` |
+| `(to-byte x)` | `(Fn (number) Byte)` | `x` as a `Byte` |
+| `(to-float x)` | `(Fn (number) Float)` | `x` as a `Float` |
+| `(to-double x)` | `(Fn (number) Double)` | `x` as a `Double` |
+
+```candy run
+(put (to-long 7) (to-int 7l) (to-byte 200) (to-int 200b) (to-double 3) (to-float 2))
+(put (to-int 2.9) (to-int -2.9) (to-long 1.0e18) (to-int 0.5f) (to-double 0.5f))
+(put (+ (to-long 2147483647) 1l) (* (to-double 7) 0.5))
+```
+```expect
+7l 7 200b 200 3.0 2.0f
+2 -2 1000000000000000000l 0 0.5
+2147483648l 3.5
+```
+
+```candy panic
+(put (to-int 3000000000l))
+```
+```expect-panic
+candy: to-int: 3000000000 is out of range: an Int is -2147483648 to 2147483647
+```
+
+```candy panic
+(put (to-byte -1))
+```
+```expect-panic
+candy: to-byte: -1 is out of range: a Byte is 0 to 255
+```
+
+```candy panic
+(put (to-int 1.0e10))
+```
+```expect-panic
+candy: to-int: 10000000000.0 is out of range: an Int is -2147483648 to 2147483647
+```
+
+```candy errors
+(put (to-int "7")) => argument 1 of to-int: expected number, got String
+(put (+ (to-long 1) 1)) => Long
 ```
 
 <a id="expr.append"></a>
@@ -127,7 +281,9 @@ yes no
 `=` and `!=` compare two values of one type ([[checking.operators]]) by their structure,
 *lasting*: two lists with equal items, two tuples, two records of one type with equal
 fields, two maps with equal pairs; two variants only if they are the same variant, with
-equal fields. `Float`s and `Double`s compare as IEEE 754 does (`0.0` is `-0.0`).
+equal fields. `Float`s and `Double`s compare as IEEE 754 does (`0.0` is `-0.0`, and not a
+number isn't equal to anything, itself too: [[expr.floats]]; in a list, tuple, map or
+record, not a number can equal itself on Python, *for now*: [[B246]]).
 Functions can't be compared, nor values holding one (a list of functions, or a record or
 variant with one among its fields): an error when translated, a generic function's
 comparison too, its arguments `equatable` ([[checking.constraints]]). Ordering (`<` and the

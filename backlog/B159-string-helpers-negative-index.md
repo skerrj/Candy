@@ -1,10 +1,10 @@
 # B159: `isspace-at` and `is-neg-int` count a negative index from the end
 
 kind: leak
-state: open
+state: done
 priority: low
 found: semantics-2 step 2, 2026-11-06
-fixed:
+fixed: library-layers, 2026-11-17
 where: `src/cdy_rt/primitives.py`
 refs: [[library.bounds]], [[B35]]
 
@@ -23,3 +23,5 @@ gives a `Char` the reader can test ([[B18]]).
   list's end instead of panicking (in [[library.bounds]]).
 - 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `numbers`
   (`python_complete.md`, "The branches").
+- 2026-11-25, Claude: closed in `numbers` step 1 ([[B240]]): both helpers were dropped in
+  `library-layers` (`db3c05a`), and the string module's `space-at` checks its index.

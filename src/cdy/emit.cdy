@@ -24,7 +24,8 @@
    (spellings (Map String (Tup String String String)))
    (narrowed (Map Int (Tup String (List String))))
    (fields (Map String (List CType)))
-   (top String)))
+   (top String)
+   (numeric (Map String Bool))))
 
 (sig HEADER String)
 (def HEADER "from __future__ import annotations
@@ -338,7 +339,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
     ((Local name id _ _) (local-py name id env))
     ((Global module name _ _) (global-py module name env))
     ((Prim name pos t) (emit-prim name pos t env))
-    ((Call callee args _ _) (emit-call callee args env))
+    ((Call callee args _ t) (checked-result callee t (emit-call callee args env) env))
     ((If test then other _ _)
       (format "({(emit-expr then env)} if {(emit-expr test env)} else {(emit-expr other env)})"))
     ((Do _ _ _) (fail "internal error: emit: a do inside an expression (lower should have removed it)"))
@@ -492,16 +493,20 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 (sig emit-exprs (Fn ((List Expr) Env) (List String)))
 (defn emit-exprs (exprs env) (map (fn (e) (emit-expr e env)) exprs))
 
+;; A number's text (`5l`, `2b`, `0.5f`) without its type's suffix, as Python writes it.
+(sig no-suffix (Fn (String) String))
+(defn no-suffix (s) (string.slice s 0 (- (string.len s) 1)))
+
 (sig emit-lit (Fn (Form) String))
 (defn emit-lit (form)
   (match form
     ((Txt v _) (py-str v))
     ((CharLit v _) (py-str (format "{v}")))
-    ((IntLit v _) (format "{v}"))
-    ((LongLit v _) (format "{v}"))
-    ((ByteLit v _) (format "{v}"))
-    ((FloatLit v _) (format "{v}"))
-    ((DoubleLit v _) (format "{v}"))
+    ((IntLit v _) (text v))
+    ((LongLit v _) (no-suffix (text v)))
+    ((ByteLit v _) (no-suffix (text v)))
+    ((FloatLit v _) (text (to-double v)))
+    ((DoubleLit v _) (text v))
     ((BoolLit v _) (if v "True" "False"))
     (else (fail "internal error: emit: not a literal"))))
 
@@ -517,9 +522,95 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
         ((TFn params _) (format "(lambda _cdy_x: {(text-of \"_cdy_x\" (at params 0) pos env)})"))
         (else (fail (++ (pos-text pos) "text: its type isn't known here")))))
     ((contains (spelling-kind (get env spellings) name) TYPED_KINDS) (spelling-py (get env spellings) name))
-    ;; An operator as a value is its function (spelling.py; expr.operator-values).
+    ;; An operator as a value is its function (spelling.py; expr.operator-values), the
+    ;; checked one on a known integer type (expr.overflow).
+    ((!= (checked-op name (value-size t)) "") (checked-op name (value-size t)))
     ((!= (spelling-value (get env spellings) name) "") (spelling-value (get env spellings) name))
     (else (fail (++ (pos-text pos) (format "the operator {name} can't be used as a value, for now; wrap it in a fn"))))))
+
+;; --- overflow (spec/40-expressions.md, expr.overflow) ---
+
+;; The number type `t` is, as the runtime's checked operations name it ("int", "long",
+;; "byte", and "float", whose result is rounded to 32 bits), or "" if `t` is a Double,
+;; which needs neither, or no number type (a type variable: generic code, unchecked).
+(sig int-size (Fn (CType) String))
+(defn int-size (t)
+  (match t
+    ((TCon m name _)
+      (cond
+        ((!= m SYSTEM) "")
+        ((= name "Int") "int")
+        ((= name "Long") "long")
+        ((= name "Byte") "byte")
+        ((= name "Float") "float")
+        ((= name "Double") "double")
+        (else "")))
+    (else "")))
+
+;; The runtime's checked function for the operator `name` on the number type `size`
+;; (`cdy_rt.primitives.int_add`; a Float's rounds, `float_add`), or "" if it has none:
+;; `mod` can't overflow, nor can a Byte's `quot`.
+(sig checked-op (Fn (String String) String))
+(defn checked-op (name size)
+  (let ((op (cond ((= name "+") "add") ((= name "-") "sub") ((= name "*") "mul") ((= name "quot") "quot") ((= name "mod") "mod") ((= name "/") "div") (else ""))))
+    (cond
+      ;; `/` by zero is IEEE 754's on any float, generic code's too (expr.floats); `quot`
+      ;; and `mod` by zero a panic (library.errors), checked by their functions.
+      ((= op "div") (if (= size "float") "cdy_rt.primitives.float_div" "cdy_rt.primitives.double_div"))
+      ((= op "mod") "cdy_rt.primitives.mod")
+      ((and (= op "quot") (not (contains size (List "int" "long")))) "cdy_rt.primitives.quot")
+      ((or (= op "") (= size "") (= size "double")) "")
+      (else (format "cdy_rt.primitives.{size}_{op}")))))
+
+;; The keys of `tops`' functions whose result is a number type variable (`number` or
+;; `integer`): on Python their steps aren't checked, so a call's result is, where its
+;; type is known (*for now*: B216).
+(sig numeric-functions (Fn ((List Top)) (Map String Bool)))
+(defn numeric-functions (tops)
+  (fold
+    (fn (m top)
+      (match top
+        ((TDefn module name _ _ t _) (if (numeric-result t) (map.set m (global-key module name) true) m))
+        (else m)))
+    map.empty
+    tops))
+
+(sig numeric-result (Fn (CType) Bool))
+(defn numeric-result (t)
+  (match t
+    ((TFn _ ret)
+      (match ret
+        ((TVar v) (contains (constraint-of v) (List "number" "integer" "float")))
+        (else false)))
+    (else false)))
+
+;; The call `py` of `callee`, whose result has type `t`, with its result checked if
+;; `callee` is a numeric function (numeric-functions) and `t` an integer type.
+(sig checked-result (Fn (Expr CType String Env) String))
+(defn checked-result (callee t py env)
+  (match callee
+    ((Global module name _ _)
+      (let ((size (int-size t))
+            (key (global-key module name))
+            (ty (py-str (type-name size)))
+            (where (py-str key)))
+        (if (and (!= size "") (!= size "double") (map.has (get env numeric) key))
+          (if (= size "float")
+            (format "cdy_rt.primitives.to_f32({py})")
+            (format "cdy_rt.primitives.in_range({py}, {ty}, {where})"))
+          py)))
+    (else py)))
+
+;; The Candy name of the integer type `size` names.
+(sig type-name (Fn (String) String))
+(defn type-name (size) (cond ((= size "int") "Int") ((= size "long") "Long") (else "Byte")))
+
+;; The integer type an operator's value `t` takes, as int-size names it.
+(sig value-size (Fn (CType) String))
+(defn value-size (t)
+  (match t
+    ((TFn params _) (if (> (len params) 0) (int-size (at params 0)) ""))
+    (else "")))
 
 (sig emit-call (Fn (Expr (List Expr) Env) String))
 (defn emit-call (callee args env)
@@ -532,12 +623,19 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
           (else (emit-prim-call name args strs env))))
       (else (format "{(emit-expr callee env)}({(comma-join strs)})")))))
 
-;; Whether `e` is an index literal that can't be negative, so `at` needs no check of it:
-;; Python's subscript fails on the high side by itself (library.bounds).
-(sig is-index-literal (Fn (Expr) Bool))
-(defn is-index-literal (e)
-  (match e
-    ((Lit form _) (match form ((IntLit v _) (>= v 0)) (else false)))
+(sig is-tup (Fn (CType) Bool))
+(defn is-tup (t) (match t ((TCon m name _) (and (= m "system") (= name "Tup"))) (else false)))
+
+;; For `map.at`'s panic on a missing key (library.errors): the key's type as `show` reads
+;; it, after a comma, or "" if it isn't known (a type variable, or a type holding a
+;; function), and the key is then shown from its value.
+(sig key-type (Fn (CType Env) String))
+(defn key-type (t env) (if (showable t env) (++ ", " (show-type t NOWHERE env)) ""))
+
+(sig showable (Fn (CType Env) Bool))
+(defn showable (t env)
+  (match t
+    ((TCon m name args) (and (not (holds-fn (global-key m name) env (List (global-key m name)))) (all (fn (a) (showable a env)) args)))
     (else false)))
 
 (sig emit-prim-call (Fn (String (List Expr) (List String) Env) String))
@@ -546,9 +644,15 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
         (py (spelling-py (get env spellings) name))
         (op (++ " " py " ")))
     (cond
+      ((!= (checked-op name (int-size (get (at args 0) t))) "")
+        (let ((f (checked-op name (int-size (get (at args 0) t)))))
+          (fold (fn (acc s) (format "{f}({acc}, {s})")) (at strs 0) (drop 1 strs))))
       ((contains kind (List "binop" "compare" "boolop")) (format "({(string.join strs op)})"))
       ((= kind "unary") (format "({py} {(at strs 0)})"))
-      ((and (= kind "index") (is-index-literal (at args 1))) (format "{(at strs 0)}[{(at strs 1)}]"))
+      ((= name "map.at") (format "{py}({(comma-join strs)}{(key-type (get (at args 1) t) env)})"))
+      ;; A tuple's part (a `Tup` pattern's read, its arity checked) is a subscript, which
+      ;; keeps each part's own type; a list's item is the helper, which checks the bounds.
+      ((and (= kind "index") (is-tup (get (at args 0) t))) (format "{(at strs 0)}[{(at strs 1)}]"))
       (else (format "{py}({(comma-join strs)})")))))
 
 ;; --- types ---

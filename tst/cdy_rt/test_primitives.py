@@ -138,10 +138,13 @@ def test_panic_hook(capsys: pytest.CaptureFixture[str], monkeypatch: pytest.Monk
     stop_on_panic()
     assert sys.excepthook is panic_hook
     panic_hook(CandyFail, CandyFail("boom"), None)
-    panic_hook(IndexError, IndexError("tuple index out of range"), None)
-    assert capsys.readouterr().err == "candy: boom\ncandy: tuple index out of range\n"
-    panic_hook(ValueError, ValueError("not a panic"), None)  # Python's own report
-    assert capsys.readouterr().err == "ValueError: not a panic\n"
+    panic_hook(RecursionError, RecursionError("maximum recursion depth exceeded"), None)
+    assert capsys.readouterr().err == "candy: boom\ncandy: stack overflow\n"
+    panic_hook(IndexError, IndexError("tuple index out of range"), None)  # a bug: Python's
+    assert capsys.readouterr().err == "IndexError: tuple index out of range\n"
+    monkeypatch.setenv("CANDY_TRACEBACK", "1")  # a panic's traceback kept, for debugging
+    panic_hook(CandyFail, CandyFail("boom"), None)
+    assert capsys.readouterr().err == "cdy_rt.primitives.CandyFail: boom\n"
 
 
 def home() -> None:
@@ -162,10 +165,14 @@ def test_run_caught() -> None:
         fail("boom")
 
     assert run_caught(failing) == ((), "boom")
+
+    def deep(n: int) -> int:
+        return 0 if n == 0 else 1 + deep(n - 1)
+
+    assert run_caught(lambda _: deep(10**6)) == ((), "stack overflow")
     items = (1,)
-    assert run_caught(lambda _: items[len(items) + 2]) == ((), "tuple index out of range")
-    with pytest.raises(ZeroDivisionError):  # a bug, not a panic: not caught
-        run_caught(lambda _: 1 // 0)
+    with pytest.raises(IndexError):  # a bug, not a panic: not caught
+        run_caught(lambda _: items[len(items) + 2])
 
 
 def test_capture_output(capsys: pytest.CaptureFixture[str]) -> None:

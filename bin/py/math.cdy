@@ -5,16 +5,28 @@
 
 ;; --- the built-ins: on Doubles, an angle in radians ---
 (sig PI Double)
+;; Infinity and not a number (IEEE 754), which have no literal.
+(sig INF Double)
+(sig NAN Double)
 (sig sin (Fn (Double) Double))
 (sig cos (Fn (Double) Double))
 (sig tan (Fn (Double) Double))
 
 ;; --- in Candy ---
 
-;; `x` without its sign. (`(- x x)` is a zero of `x`'s type, as a literal 0 would be an
-;; Int.)
+;; `x` without its sign. `(- x x)` is a zero of `x`'s type, as a literal 0 would be an
+;; Int, but not of an infinite `x` (it is not a number then), so the sign is tested as a
+;; Double, which every number keeps, and minus infinity is `(* x x)`: infinity in `x`'s
+;; type (*for now*, until a number type has a zero: B216). Minus zero is zero; not a
+;; number stays itself.
 (sig abs (Fn (number) number))
-(defn abs (x) (if (< x (- x x)) (- (- x x) x) x))
+(defn abs (x)
+  (let ((zero (- x x)))
+    (cond
+      ((= x zero) zero)
+      ((not (< (to-double x) 0.0)) x)
+      ((= zero zero) (- zero x))
+      (else (* x x)))))
 
 ;; The smaller of `a` and `b` (`a` if they are equal).
 (sig min (Fn (comparable comparable) comparable))

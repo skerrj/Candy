@@ -22,9 +22,9 @@
 ;; a record's or variant's.
 (deft Value
   (VInt ((n Int)))
-  (VLong ((n Int)))
-  (VByte ((n Int)))
-  (VFloat ((x Double)))
+  (VLong ((n Long)))
+  (VByte ((n Byte)))
+  (VFloat ((x Float)))
   (VDouble ((x Double)))
   (VBool ((b Bool)))
   (VChar ((c Char)))
@@ -208,7 +208,8 @@
     (fail (format "internal error: interp: no built-in {key}"))))
 
 ;; A built-in that is a value, not a function: `nil`, `empty-list`, `map.empty`,
-;; `math.PI` (interp_builtins.cdy's table holds the functions); any other is a VPrim.
+;; `math.PI`, `math.INF`, `math.NAN` (interp_builtins.cdy's table holds the functions);
+;; any other is a VPrim.
 (sig prim-value (Fn (String) Value))
 (defn prim-value (name)
   (cond
@@ -216,6 +217,8 @@
     ((= name "empty-list") (VList empty-list))
     ((= name "map.empty") (VMap map.empty))
     ((= name "math.PI") (VDouble math.PI))
+    ((= name "math.INF") (VDouble math.INF))
+    ((= name "math.NAN") (VDouble math.NAN))
     (else (VPrim name))))
 
 (sig truth (Fn (Value) Bool))
@@ -313,11 +316,11 @@
 
 (sig int-of (Fn (Value) Int))
 (defn int-of (v) (match v ((VInt n) n) (else (fail "internal error: interp: expected an Int"))))
-(sig long-of (Fn (Value) Int))
+(sig long-of (Fn (Value) Long))
 (defn long-of (v) (match v ((VLong n) n) (else (fail "internal error: interp: expected a Long"))))
-(sig byte-of (Fn (Value) Int))
+(sig byte-of (Fn (Value) Byte))
 (defn byte-of (v) (match v ((VByte n) n) (else (fail "internal error: interp: expected a Byte"))))
-(sig float-of (Fn (Value) Double))
+(sig float-of (Fn (Value) Float))
 (defn float-of (v) (match v ((VFloat x) x) (else (fail "internal error: interp: expected a Float"))))
 (sig double-of (Fn (Value) Double))
 (defn double-of (v) (match v ((VDouble x) x) (else (fail "internal error: interp: expected a Double"))))
