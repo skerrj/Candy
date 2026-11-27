@@ -150,11 +150,13 @@
   (let ((items (list-items form)))
     (and (> (len items) 0) (= (sym-name (at items 0)) "import"))))
 
-;; import's shape, as special.cdy declares it (syntax.cdy).
+;; Each special form's shape, as special.cdy declares it (syntax.cdy), read once.
+(sig SHAPES (Map String (List Syntax)))
+(def SHAPES (let ((path (library-path "special.cdy"))) (declared-shapes (read-source path (slurp path)))))
+
+;; import's shape.
 (sig import-shape (Fn (Unit) (List Syntax)))
-(defn import-shape (_)
-  (let ((path (library-path "special.cdy")))
-    (declared-shape (read-source path (slurp path)) "import")))
+(defn import-shape (_) (map.at SHAPES "import"))
 
 ;; The import `form`'s module and the names it lists, if any, checked against `shape`.
 (sig import-parts (Fn ((List Syntax) Form) (Tup String (Maybe (List Form)))))

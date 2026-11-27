@@ -157,11 +157,11 @@ Common Lisp's `gensym` and Clojure's are counters too. The item closes as decide
 | `(List c)` | a parenthesised list of c's | its items, by `c` |
 | `(Opt c)` | c, or nothing (only last) | by `c` |
 | `(Rest c)` | the rest of the form, each a c (only last) | by `c` |
-| `(Group c ...)` | a parenthesised group, one of each (`(name init)`) | by each |
+| `(Tup c ...)` | a parenthesised group, one of each (`(name init)`), as a tuple type | by each |
 
 `special.cdy` declares each special form with its shape (`(special defn (Name (List
-Name) Expr))`, `(special let ((List (Group Pattern Expr)) Expr))`, `(special match (Expr
-(Rest (Group Pattern Expr))))`), and `expand-form` expands a special form's parts by
+Name) Expr))`, `(special let ((List (Tup Pattern Expr)) Expr))`, `(special match (Expr
+(Rest (Tup Pattern Expr))))`), and `expand-form` expands a special form's parts by
 it: no list of its own. `analyse` keeps its own rules (and errors) for every form but
 `import`, as now; a shape that a form doesn't fit is left to `analyse` to reject, so
 the expander never gives a worse error than today. The shapes are *lasting*: the
@@ -196,6 +196,20 @@ before its first form, so the one loop changes nothing for it.
    `special.cdy`; `expand-form` driven by them; [[macros.defmacro]] saying what is
    expanded (not a binding's name, a type or a quoted form), unchanged in effect; the
    editor grammar's test still passing.
+   *Done (2026-11-26). As built:* `syntax.cdy`'s categories grow by `Type`, `Pattern`,
+   `Expr`, `Form`, `(Tup c ...)` and `(Rest c)`; `special.cdy` declares all 20 special
+   forms' shapes, read once into `include.cdy`'s `SHAPES` (`declared-shapes`), which
+   `import`'s check uses too, instead of rereading `special.cdy` at each import.
+   `expand-form` expands a special form's parts by its shape (`expand-by`,
+   `expand-as`): `expand-after`, `expand-clauses` and its list of forms left whole are
+   gone; where a form doesn't fit, the parts left over are expanded as expressions, as
+   the old rules did with a malformed `let`. Unchanged in effect: the new `bin` translates
+   `boot/111`'s source to `boot/111`'s `bin`, byte for byte. [[macros.defmacro]] says what
+   is expanded, with an example of each. The step needs `old-library` staging, since
+   the translator before can't read the new categories in `special.cdy` (as
+   `collections` step 2 did with `system.cdy`). The group is named `Tup` (the owner, at
+   step 1; proposed as `Group`), as `List` and `Rest` are named for their types: one of
+   each category, as a tuple type is one of each type.
 2. **gensym's count once per translation** ([[B43]]): the restart moved to the
    translation's entry points; [[macros.gensym]] says so, *lasting*.
 3. **One loop** ([[B224]], [[B44]]): `expand-module`; a macro above its `defmacro` an

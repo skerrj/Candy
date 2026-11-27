@@ -4,34 +4,37 @@
 ;;; The translator reads both into its built-ins (read-builtins in core.cdy) and checks them
 ;;; against the target's spellings (src/cdy_rt/spelling.py).
 ;;;
-;;; (special name): a special form, analysed by its own rule (spec/, the file for its feature).
-;;; (special name shape): one whose arguments are checked against `shape`, a list of syntax
-;;; categories (Name, ModName, (List c), (Opt c); syntax.cdy), its error written from it.
+;;; (special name shape): a special form, with its shape, a list of syntax categories, one
+;;; for each argument (syntax.cdy): Name, ModName, Type, Pattern, Expr, Form, (List c),
+;;; (Tup c ...), and, last, (Opt c) and (Rest c). The expander reads every shape, for
+;;; which parts are expressions (doc/hl_rqmt/macros_2.md, "Shapes"); `import` is checked
+;;; against its shape, its error written from it; every other form is analysed by its own
+;;; rule (spec/, the file for its feature), which a shape doesn't change.
 ;;; The operators (+, <, and, not, ...) are typed built-ins, in system.cdy, since collections.
 ;;; This file is read as it is, so it can't use macros.
 
 ;; --- modules and macros ---
 (special import (ModName (Opt (List Name))))
-(special import-macros)
-(special defmacro)
-(special quo)
-(special quasi)
-(special unq)
-(special unq-sp)
+(special import-macros (Form))
+(special defmacro (Name Form Expr))
+(special quo (Form))
+(special quasi (Form))
+(special unq (Expr))
+(special unq-sp (Expr))
 
 ;; --- definitions ---
-(special def)
-(special defn)
-(special sig)
-(special deft)
-(special private)
+(special def (Name Expr))
+(special defn (Name (List Pattern) Expr))
+(special sig (Name Type))
+(special deft (Form (Rest Form)))
+(special private ((Rest Name)))
 
 ;; --- expressions ---
-(special do)
-(special if)
-(special let)
-(special fn)
-(special format)
-(special get)
-(special assoc)
-(special match)
+(special do ((Rest Expr)))
+(special if (Expr Expr (Opt Expr)))
+(special let ((List (Tup Pattern Expr)) Expr))
+(special fn ((List Pattern) Expr))
+(special format (Form))
+(special get (Expr Name))
+(special assoc (Expr Name Expr))
+(special match (Expr (Rest (Tup Pattern Expr))))

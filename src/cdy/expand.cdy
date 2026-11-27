@@ -19,6 +19,7 @@
 (import form)
 (import read)
 (import include)
+(import syntax)
 (import core)
 (import emit)
 (import translator)
@@ -146,8 +147,7 @@
 
 ;; Each defmacro in `defs` with the macro calls in its body expanded.
 (sig expand-defs (Fn ((List Form) (Map String Macro)) (List Form)))
-(defn expand-defs (defs macros)
-  (map (fn (d) (Lst (expand-after (list-items d) 3 macros) (form-pos d))) defs))
+(defn expand-defs (defs macros) (expand-all defs macros))
 
 ;; `macros` added to the map `start`; two macros with one name are an error.
 (sig macro-map (Fn ((List Macro) (Map String Macro)) (Map String Macro)))
@@ -325,9 +325,10 @@
 (defn expand-all (forms macros) (map (fn (f) (expand-form f macros)) forms))
 
 ;; `form` with its macro calls expanded: a call is replaced by its expansion, again until
-;; the head isn't a macro; then the parts are expanded. Names being bound (parameters, let
-;; names, patterns) aren't calls, nor are types and quoted forms, so they are left alone:
-;; analyse rejects binding a macro's name.
+;; the head isn't a macro; then the parts are expanded, a special form's by its shape
+;; (special.cdy, include.cdy's SHAPES): only its expressions, not the names it binds or
+;; defines, its types, its patterns or its quoted forms. analyse rejects binding a
+;; macro's name.
 (sig expand-form (Fn (Form (Map String Macro)) Form))
 (defn expand-form (form macros)
   (match form
@@ -336,44 +337,42 @@
         (cond
           ((map.has macros head)
             (expand-form (expand-call (map.at macros head) (rest items) pos) macros))
-          ((contains head (List "sig" "deft" "private" "import" "import-macros" "quo" "quasi")) form)
-          ((= head "defn") (Lst (expand-after items 3 macros) pos))
-          ((= head "fn") (Lst (expand-after items 2 macros) pos))
-          ((contains head (List "let" "match")) (Lst (expand-clauses head items macros) pos))
+          ((map.has SHAPES head) (Lst (++ (take 1 items) (expand-by (map.at SHAPES head) (rest items) macros)) pos))
           (else (Lst (expand-all items macros) pos)))))
     (else form)))
 
-;; `items` with the first `n` left as they are and the rest expanded.
-(sig expand-after (Fn ((List Form) Int (Map String Macro)) (List Form)))
-(defn expand-after (items n macros)
-  (if (< (len items) n)
-    items
-    (++ (take n items) (expand-all (drop n items) macros))))
-
-;; The items of (let ((name init)*) body) or (match e (pattern body)*): in a let binding
-;; or a match clause the first item is a name or pattern.
-(sig expand-clauses (Fn (String (List Form) (Map String Macro)) (List Form)))
-(defn expand-clauses (head items macros)
+;; `args`, a special form's parts, expanded by its shape. Parts the shape doesn't account
+;; for, in a form that doesn't fit it, are expanded as expressions; analyse rejects the
+;; form.
+(sig expand-by (Fn ((List Syntax) (List Form) (Map String Macro)) (List Form)))
+(defn expand-by (shape args macros)
   (cond
-    ((and (= head "let") (= (len items) 3))
-      (match (at items 1)
-        ((Lst binds p)
-          (List (at items 0) (Lst (each-clause binds 1 macros) p) (expand-form (at items 2) macros)))
-        (else (expand-all items macros))))
-    ((and (= head "match") (> (len items) 1))
-      (++ (List (at items 0) (expand-form (at items 1) macros))
-         (each-clause (drop 2 items) 1 macros)))
-    (else (expand-all items macros))))
+    ((= (len args) 0) args)
+    ((= (len shape) 0) (expand-all args macros))
+    (else
+      (match (at shape 0)
+        ((SynOpt item) (expand-by (++ (List item) (rest shape)) args macros))
+        ((SynRest item) (map (fn (a) (expand-as item a macros)) args))
+        (else (++ (List (expand-as (at shape 0) (at args 0) macros)) (expand-by (rest shape) (rest args) macros)))))))
 
-;; Each clause in `clauses` with its items after the first `n` expanded.
-(sig each-clause (Fn ((List Form) Int (Map String Macro)) (List Form)))
-(defn each-clause (clauses n macros) (map (fn (c) (expand-clause c n macros)) clauses))
-
-(sig expand-clause (Fn (Form Int (Map String Macro)) Form))
-(defn expand-clause (clause n macros)
-  (match clause
-    ((Lst items p) (Lst (expand-after items n macros) p))
-    (else (expand-form clause macros))))
+;; The part `form`, of the category `c`, expanded: an expression is, and a list's or a
+;; group's items by their categories; a name, a type, a pattern or a form taken as it is
+;; isn't. A list or a group that isn't a parenthesised list is expanded as an expression.
+(sig expand-as (Fn (Syntax Form (Map String Macro)) Form))
+(defn expand-as (c form macros)
+  (match c
+    ((SynExpr) (expand-form form macros))
+    ((SynList item)
+      (match form
+        ((Lst items p) (Lst (map (fn (f) (expand-as item f macros)) items) p))
+        (else (expand-form form macros))))
+    ((SynTup cats)
+      (match form
+        ((Lst items p) (Lst (expand-by cats items macros) p))
+        (else (expand-form form macros))))
+    ((SynOpt item) (expand-as item form macros))
+    ((SynRest item) (expand-as item form macros))
+    (else form)))
 
 ;; What `macro` returns for the arguments `args` of a call at `pos`.
 (sig expand-call (Fn (Macro (List Form) Pos) Form))

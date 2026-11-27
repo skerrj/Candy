@@ -29,3 +29,12 @@ checker, and patterns everywhere. From `doc/archive/leaks_imvp_py_translator.md`
   Core, a value typed `Any` is taken apart unchecked, and parameters can't be patterns.
 - 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `patterns`
   (`python_complete.md`, "The branches").
+- 2026-11-26, Claude: from `macros-2` step 1 (the owner's question): `special.cdy`'s
+  shapes have a `Pattern` category, loose on purpose (to the expander only "not expanded";
+  analyse keeps the rules). Formalising it needs what shapes lack: alternatives (`Or`),
+  literal words (`Tup`, `else`) and, once patterns nest, a named rule that refers to
+  itself, such as `(syntax Pattern (Or Name "_" Literal (Tup VariantName (Rest
+  Pattern)) (Tup "Tup" (Rest Pattern))))` next to the shapes. Today there are three
+  patterns (a `match` clause's, a `let` binding's, a parameter's); this branch makes
+  them one. A point for its HLD: a pattern `(Tup q r)` has `Tup` as its head, a shape's
+  `(Tup c ...)` has none ([[B253]]).

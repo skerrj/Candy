@@ -37,6 +37,27 @@ unless: yes
 10 42
 ```
 
+A macro call is expanded wherever an expression can be: in a function's body, a `let`'s
+values and body, a `match`'s subject and clauses, a call's arguments. Not where a name
+is bound or defined (a parameter, a `let`'s name, a pattern), in a type, or in a quoted
+form: a macro's name there is left as written, and analysed as what it is there. Which
+parts of a special form are expressions is declared by its shape, in `special.cdy`
+(since `macros-2`: `(special let ((List (Tup Pattern Expr)) Expr))`).
+
+```candy run
+(defmacro twice (e) (quasi (* 2 (unq e))))
+(sig f (Fn (Int) Int))
+(defn f (n) (let ((m (twice n))) (match (Some m) ((Some k) (twice k)) ((None) 0))))
+(put (f 3) (fold (fn (acc x) (twice (+ acc x))) 0 (List 1 2)))
+```
+```expect
+12 8
+```
+
+```candy errors
+(defmacro twice (e) (quasi (* 2 (unq e)))) (put (match (Some 1) ((twice k) k) (else 0))) => twice is not a variant of a sum type
+```
+
 <a id="macros.macro-code"></a>
 A macro's body is **macro code**: it can use the built-ins, the prelude (`rest`, `Maybe`,
 `find`; since `host-macros`), `Form` with its helpers (`form.cdy`: `sym-name`,
