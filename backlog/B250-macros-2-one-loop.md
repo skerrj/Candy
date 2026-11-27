@@ -1,10 +1,10 @@
 # B250: macros-2 step 3: one loop, include and expand
 
 kind: task
-state: open
+state: review
 priority: normal
 found: macros-2, 2026-11-26
-fixed:
+fixed: macros-2, 2026-11-26
 where: `src/cdy/include.cdy`, `src/cdy/expand.cdy`, `src/cdy/cdyc.cdy`
 refs: [[B224]], [[B44]]
 
@@ -16,3 +16,4 @@ whole module's (Question 3); examples in [[macros.defmacro]] and [[programs.impo
 ## Notes
 
 - 2026-11-26, Claude: filed on the HLD's acceptance (the owner, 2026-11-26).
+- 2026-11-26, Claude: built (the HLD's step 3, "Done").

@@ -49,8 +49,10 @@ first
 **A top-level `do`** (since `stdlib`) is its forms, spliced into the top level, so they
 may be definitions: a macro expands to one form, and this is how one defines several
 things (`deftest`, [[library.test]]). A `do` in an expression still can't hold one. A
-`defmacro`, `import` or `import-macros` can't be in it, since those are read before
-macros are expanded.
+`defmacro`, `import` or `import-macros` in it is read where it is, as one written at top
+level (since `macros-2`): a program's top-level forms are read one at a time, in order,
+each expanded first ([[macros.defmacro]]), so a macro can set up its users' imports and
+macros.
 
 ```candy run
 (defmacro defsquare (name n)
@@ -64,10 +66,15 @@ a
 10
 ```
 
-```candy errors
-(do (defmacro m (a) a)) => defmacro can't be in a top-level do: it is read before macros are expanded
-(do (import x)) => import can't be in a top-level do: it is read before macros are expanded
-(do (import-macros x)) => import-macros can't be in a top-level do: it is read before macros are expanded
+```candy run
+(defmacro use-tests () (quasi (do (import test ()) (import-macros test_macros))))
+(use-tests)
+(deftest arithmetic (check (= (+ 1 2) 3)))
+(sig main (Fn ((List String)) Int))
+(defn main (_) (test.run (List arithmetic)))
+```
+```expect
+tests: 1, checks: 1, failed: 0
 ```
 
 <a id="programs.namespace"></a>
@@ -167,8 +174,9 @@ So mutual recursion is in any order, and so is a reference inside another functi
 body: `total` below uses `offset`, defined after it, and is only called after both. Types
 are in any order too, since a type is only read by the translator (in Python, an
 annotation, which isn't run): a `sig` or a field can name a `deft` that comes later, and
-two `deft`s can name each other. So are macros: a `defmacro` can come after its uses,
-since a file's macros are all compiled before any is expanded.
+two `deft`s can name each other. Macros are the exception (since `macros-2`): a macro is
+used only below the `defmacro` or `import-macros` that makes it one, since a file's
+forms are expanded in order ([[macros.defmacro]]).
 
 ```candy run
 (sig total (Fn (Int) Int))
@@ -186,8 +194,8 @@ since a file's macros are all compiled before any is expanded.
 (sig f Forest)
 (def f (More (Node Empty) Empty))
 
-(put (total 1) (wrap 2) f (twice 3))
 (defmacro twice (x) (quasi (* 2 (unq x))))
+(put (total 1) (wrap 2) f (twice 3))
 ```
 ```expect
 6 (Box (Item 2)) (More (Node Empty) Empty) 6
@@ -282,7 +290,10 @@ always the library's, *lasting*: a program's file of that name isn't imported in
 place, so a program can't replace a target's declarations. `name` may be
 a relative path (`lib/util`). Every name the module defines at top level (`def`, `defn`,
 and `deft` with its variants) becomes visible, unqualified, and as `m.name` too
-([[programs.qualified]]); the names it imports don't.
+([[programs.qualified]]); the names it imports don't. An import may be anywhere at top
+level, written or from a macro's expansion (since `macros-2`, [[macros.defmacro]]): the
+module is read where the import is, and its names are the whole importing module's,
+above the import too.
 
 `(import name (a b))` (since `namespaces`) makes only the names it lists unqualified; the
 module's other names are reached as `m.name` ("b: the import of m doesn't list it: write

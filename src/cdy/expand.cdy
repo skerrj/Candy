@@ -1,8 +1,13 @@
-;;; Expand: macros (doc/hl_rqmt/macros.md), between include and analyse. A file's macros
-;;; are its top-level `defmacro`s and those of the macro files it imports with
-;;; `(import-macros name)`. The defmacros become a macro program, which the translator
-;;; analyses and loads on its interpreter (cdyc.cdy, load-macro-file; interp_macros.cdy;
-;;; doc/hl_rqmt/host_macros.md); then every call of a macro is replaced by what the macro
+;;; Expand: macros (doc/hl_rqmt/macros.md), and reading a program with them, before
+;;; analyse. A program's files are read one top-level form at a time, in order,
+;;; including and expanding as one loop (read-program; doc/hl_rqmt/macros_2.md, "One
+;;; loop"): a form is expanded until its head isn't a macro; then a `defmacro` or an
+;;; `(import-macros name)` makes its macros for the forms after it, an `import` is read
+;;; where it is (include.cdy finds it), and a top-level `do`'s forms are read in its
+;;; place.
+;;; A file's defmacros become a macro program, which the translator analyses and loads on
+;;; its interpreter (cdyc.cdy, load-macro-file; interp_macros.cdy;
+;;; doc/hl_rqmt/host_macros.md); every call of a macro is replaced by what the macro
 ;;; returns, until no macro calls are left.
 ;;;
 ;;; A macro file is a module of the macro world (doc/hl_rqmt/host_macros.md, step 4): its
@@ -37,15 +42,23 @@
 ;; the files loaded so far.
 (deft Imports ((macros (List Macro)) (files (List MacroFile)) (seen (Map String Bool))))
 
-;; A file with its macros expanded: its other forms, and the macros it can use (its
-;; imports' and its own).
-(deft Expanded ((forms (List Form)) (macros (Map String Macro))))
+;; A module, read and expanded (expand-module): the module (its forms expanded), its
+;; macros (format holes are expanded with them), and what it exports.
+(deft Ready ((module Module) (forms (List Form)) (macros (Map String Macro)) (exports Exports)))
 
-;; A macro file's forms expanded (expand-macro-file): its helpers, expanded with the macros
-;; it imports (not its own), then its defmacros as defns (macro-program); its defmacros;
-;; the macros it imports; and the macro files they come from.
-(deft MacroForms
-  ((forms (List Form)) (defs (List Form)) (macros (Map String Macro)) (files (List MacroFile))))
+;; A program being read: its modules read so far, each after those it imports; the keys
+;; read or being read; and the Expander, with the macro files loaded so far.
+(deft Reading ((done (List Ready)) (seen (Map String Bool)) (ex Expander)))
+
+;; A module being read, one top-level form at a time (doc/hl_rqmt/macros_2.md, "One
+;; loop"):
+;; the forms left (`queue`), those kept, expanded; its imports so far; its macro imports
+;; so far (`imported`), its own macros as last loaded (`own`), and the macros a form
+;; sees, theirs and its own (`macros`); its defmacros so far (`defs`), and whether one
+;; came since `own` was loaded (`fresh`); and the program's Reading.
+(deft Pass
+  ((queue (List Form)) (kept (List Form)) (imports (List Imp)) (imported Imports) (own (List Macro))
+   (macros (Map String Macro)) (defs (List Form)) (fresh Bool) (r Reading)))
 
 ;; What expanding needs, made once per translation (new-expander): the built-ins
 ;; (read-builtins); how a macro file is loaded (`load-file`: its path, the Expander, and
@@ -76,78 +89,198 @@
         ((imports ex) (import-file form bare empty-list (get bare prelude))))
     (assoc ex prelude imports)))
 
-;; The program's forms with its defmacros and macro imports taken out and its macro calls
-;; expanded, its macros, and `ex` with the macro files it loaded.
-(sig expand-program
-  (Fn ((List Form) Expander) (Tup (List Form) (Map String Macro) Expander)))
-(defn expand-program (forms ex)
-  (let (((done ex1) (expand-file forms ex empty-list)))
-    (Tup (get done forms) (get done macros) ex1)))
+;; --- reading a program: include and expand as one loop ---
 
-(sig MACRO_HEADS (List String))
-(def MACRO_HEADS (List "defmacro" "import-macros"))
+;; The program whose top file is at `path`, read and expanded, each module after those it
+;; imports, the top module last; and `ex` with the macro files it loaded.
+(sig read-program (Fn (String Expander) (Tup (List Ready) Expander)))
+(defn read-program (path ex)
+  (finished (expand-module path (path-resolve path) (read-source path (slurp path)) (path-dir path) empty-list (Reading empty-list map.empty ex))))
 
-;; `forms`, a file of the program, expanded, and `ex` with the macro files it loaded.
-;; `loading` holds the macro files being loaded, to catch a cycle.
-(sig expand-file (Fn ((List Form) Expander (List String)) (Tup Expanded Expander)))
-(defn expand-file (forms ex loading)
-  (let (((imports ex1) (import-all (pick-forms forms (List "import-macros") true) ex loading (get ex prelude)))
-        (imported (macro-map (get imports macros) map.empty))
-        (defs (expand-defs (pick-forms forms (List "defmacro") true) imported))
-        (own (if (= (len defs) 0) empty-list (load-own-defs defs (get imports files) ex1)))
-        (macros (macro-map own imported)))
-    (Tup (Expanded (splice-dos (expand-all (pick-forms forms MACRO_HEADS false) macros)) macros) ex1)))
+;; The program `text`, as read-program reads a file; its imports are found in the current
+;; directory.
+(sig read-text (Fn (String Expander) (Tup (List Ready) Expander)))
+(defn read-text (text ex)
+  (finished (expand-module "" "" (read-source "" text) "." empty-list (Reading empty-list map.empty ex))))
 
-;; The forms of a macro file, expanded: its helpers with the macros it imports, its
-;; defmacros as defns; with the macro files it imports loaded (`loading` as for
-;; expand-file), and `ex` with them. cdyc.cdy's load-file analyses and loads them as the
-;; file's module.
-(sig expand-macro-file (Fn ((List Form) Expander (List String)) (Tup MacroForms Expander)))
-(defn expand-macro-file (forms ex loading)
-  (let ((builtins (get ex builtins))
-        ((imports ex1) (import-all (pick-forms forms (List "import-macros") true) ex loading (get ex prelude)))
-        (imported (macro-map (get imports macros) map.empty))
-        (defs (expand-defs (pick-forms forms (List "defmacro") true) imported))
-        (checked (unique-names defs builtins map.empty))
-        (helpers (splice-dos (expand-all (pick-forms forms MACRO_HEADS false) imported))))
-    (Tup (MacroForms (++ helpers (macro-program defs builtins)) defs imported (get imports files)) ex1)))
+;; The modules read, after checking that no two imported modules share a stem, which
+;; their names' prefix comes from (the top module's names have none); and the Expander.
+(sig finished (Fn (Reading) (Tup (List Ready) Expander)))
+(defn finished (r)
+  (let ((done (get r done))
+        (checked (unique-stems (map (fn (d) (get d module)) (take (- (len done) 1) done)) map.empty)))
+    (Tup done (get r ex))))
 
-;; `forms`, a file's top level after expansion, with each `(do form*)` replaced by its
-;; forms, spliced in, a `do` among them too (programs.top-do): so a macro can define
-;; several things, `(do (sig f T) (defn f ...))`. A defmacro, import or import-macros
-;; can't be one of them, since those are read before macros are expanded.
-(sig splice-dos (Fn ((List Form)) (List Form)))
-(defn splice-dos (forms)
-  (concat
-    (map
-      (fn (form)
-        (let ((items (list-items form)))
-          (if (and (> (len items) 0) (= (sym-name (at items 0)) "do"))
-            (splice-dos (map spliceable (rest items)))
-            (List form))))
-      forms)))
+;; `r` with the module at `path` (its key `key`, its `forms` read from directory `dir`)
+;; read and expanded, after the modules it imports; `stack` holds the keys of the modules
+;; importing it, to catch a cycle. A declaration module expands its definitions only,
+;; and exports its declarations too (doc/hl_rqmt/stdlib.md, Question 2).
+(sig expand-module (Fn (String String (List Form) String (List String) Reading) Reading))
+(defn expand-module (path key forms dir stack r)
+  (let ((declaring (is-declaration key))
+        (p (run-module key (if declaring (definitions forms) forms) dir stack false empty-list r))
+        (kept (get p kept))
+        (macros (get p macros))
+        (checked (no-stray-calls kept macros))
+        (stem (path-stem path))
+        (own (module-exports kept stem))
+        (exports (if declaring (with-declared own forms stem) own))
+        (module (Module path key stem kept (get p imports)))
+        (r1 (get p r)))
+    (assoc r1 done (++ (get r1 done) (List (Ready module kept macros exports))))))
 
-;; `form`, a top-level do's, unless it is read before expansion: an error.
-(sig spliceable (Fn (Form) Form))
-(defn spliceable (form)
-  (let ((items (list-items form))
-        (head (if (> (len items) 0) (sym-name (at items 0)) "")))
-    (if (contains head (List "defmacro" "import" "import-macros"))
-      (fail (format "{(pos-text (form-pos form))}{head} can't be in a top-level do: it is read before macros are expanded"))
+;; The module `key`'s `forms` read one at a time, as a program's (`macro-file` false) or a
+;; macro file's (true: its defmacros are collected, not loaded, and its forms see only
+;; the macros it imports); `loading` holds the macro files being loaded, to catch a
+;; cycle. Every file but the prelude itself imports the prelude first, and starts with
+;; the prelude's macros.
+(sig run-module (Fn (String (List Form) String (List String) Bool (List String) Reading) Pass))
+(defn run-module (key forms dir stack macro-file loading r)
+  (let ((ex (get r ex))
+        (prelude (get ex prelude))
+        (start
+          (Pass forms empty-list empty-list prelude empty-list (macro-map (get prelude macros) map.empty)
+            empty-list false (assoc r seen (map.set (get r seen) key true))))
+        (inside (++ stack (List key)))
+        (p (fold (fn (acc i) (let (((path imp) i)) (with-import acc path imp inside))) start (prelude-module key))))
+    (if macro-file (run-pass p dir inside true loading) (load-own (run-pass p dir inside false loading)))))
+
+;; `p` with its forms read, one top-level form at a time (a loop: no closure here).
+(sig run-pass (Fn (Pass String (List String) Bool (List String)) Pass))
+(defn run-pass (p dir inside macro-file loading)
+  (if (= (len (get p queue)) 0)
+    p
+    (run-pass (step p dir inside macro-file loading) dir inside macro-file loading)))
+
+;; `p` with its next form read: a defmacro collected; any other form's head expanded while
+;; it is a macro, with the macros so far (a program's own loaded first, if one came
+;; since),
+;; and then taken by what it is (top-form).
+(sig step (Fn (Pass String (List String) Bool (List String)) Pass))
+(defn step (p dir inside macro-file loading)
+  (let ((form (at (get p queue) 0))
+        (p0 (assoc p queue (rest (get p queue)))))
+    (if (= (head-of form) "defmacro")
+      (add-def p0 form)
+      (let ((p1 (if macro-file p0 (load-own p0))))
+        (top-form p1 (expand-top form (get p1 macros)) dir inside loading)))))
+
+;; `p` with the top-level `form`, its head not a macro, taken: a defmacro (a macro's) is
+;; collected, a do's forms read next (programs.top-do), an import read at that point and
+;; an import-macros loaded, each for the forms after it; any other form expanded and kept.
+(sig top-form (Fn (Pass Form String (List String) (List String)) Pass))
+(defn top-form (p form dir inside loading)
+  (let ((head (head-of form)))
+    (cond
+      ((= head "defmacro") (add-def p form))
+      ((= head "do") (assoc p queue (++ (rest (list-items form)) (get p queue))))
+      ((= head "import") (add-import p form dir inside))
+      ((= head "import-macros") (add-macro-file p (macro-import form dir) loading))
+      (else (assoc p kept (++ (get p kept) (List (expand-form form (get p macros)))))))))
+
+;; The head of `form`, a list starting with a symbol, or "".
+(sig head-of (Fn (Form) String))
+(defn head-of (form) (let ((items (list-items form))) (if (= (len items) 0) "" (sym-name (at items 0)))))
+
+;; `form` while its head is a macro, replaced by the macro's expansion.
+(sig expand-top (Fn (Form (Map String Macro)) Form))
+(defn expand-top (form macros)
+  (let ((head (head-of form)))
+    (if (map.has macros head)
+      (expand-top (expand-call (map.at macros head) (rest (list-items form)) (form-pos form)) macros)
       form)))
 
-;; The forms whose heads are in `heads` (or, if `keep` is false, the others).
-(sig pick-forms (Fn ((List Form) (List String) Bool) (List Form)))
-(defn pick-forms (forms heads keep)
-  (filter
-    (fn (form)
-      (let ((items (list-items form)))
-        (= (and (> (len items) 0) (contains (sym-name (at items 0)) heads)) keep)))
-    forms))
+;; `p` with the defmacro `form` collected, its body expanded with the macros the module
+;; imports (not its own).
+(sig add-def (Fn (Pass Form) Pass))
+(defn add-def (p form)
+  (let ((d (expand-form form (macro-map (get (get p imported) macros) map.empty))))
+    (assoc (assoc p defs (++ (get p defs) (List d))) fresh true)))
 
-;; Each defmacro in `defs` with the macro calls in its body expanded.
-(sig expand-defs (Fn ((List Form) (Map String Macro)) (List Form)))
-(defn expand-defs (defs macros) (expand-all defs macros))
+;; `p` with its own defmacros loaded, if one came since they last were, as one macro
+;; program with the macro files imported so far (whose helpers they can call).
+(sig load-own (Fn (Pass) Pass))
+(defn load-own (p)
+  (if (get p fresh)
+    (let ((own (load-own-defs (get p defs) (get (get p imported) files) (get (get p r) ex))))
+      (assoc (assoc (assoc p own own) fresh false) macros (macro-map own (macro-map (get (get p imported) macros) map.empty))))
+    p))
+
+;; `p` with the import `form` read: its module read and expanded now, unless it was
+;; already, its names visible to the whole module (analysed after it is read).
+(sig add-import (Fn (Pass Form String (List String)) Pass))
+(defn add-import (p form dir inside)
+  (let (((name only) (import-parts (import-shape nil) form))
+        (pos (form-pos form))
+        (path (import-path "import" dir name pos)))
+    (with-import p path (Imp (path-resolve path) pos only) inside)))
+
+;; `p` with the import `imp` of the module at `path`, read unless it was already.
+(sig with-import (Fn (Pass String Imp (List String)) Pass))
+(defn with-import (p path imp inside)
+  (let ((key (get imp key))
+        (r (get p r))
+        (r1
+          (cond
+            ((contains key inside) (fail (format "{(pos-text (get imp pos))}import: cycle {(cycle-text inside key)}")))
+            ((map.has (get r seen) key) r)
+            (else (expand-module path key (read-source path (slurp path)) (path-dir path) inside r)))))
+    (assoc (assoc p imports (++ (get p imports) (List imp))) r r1)))
+
+;; `p` with the macro file of the (import-macros "path") `form` loaded, its macros for the
+;; forms after it.
+(sig add-macro-file (Fn (Pass Form (List String)) Pass))
+(defn add-macro-file (p form loading)
+  (let ((r (get p r))
+        ((imported ex1) (import-file form (get r ex) loading (get p imported))))
+    (assoc (assoc (assoc p imported imported) r (assoc r ex ex1))
+      macros (macro-map (get p own) (macro-map (get imported macros) map.empty)))))
+
+;; True, unless a macro of `macros` is called among `forms`, a module's, where an
+;; expression is: a call above the defmacro or import-macros that makes it a macro, since
+;; every call below one is expanded (Question 2).
+(sig no-stray-calls (Fn ((List Form) (Map String Macro)) Bool))
+(defn no-stray-calls (forms macros)
+  (let ((stray (concat (map (fn (f) (stray-calls f macros)) forms))))
+    (if (= (len stray) 0)
+      true
+      (let ((call (at stray 0)) (name (head-of call)))
+        (fail (format "{(pos-text (form-pos call))}{name}: a macro is used only below the defmacro or import-macros that makes it one"))))))
+
+;; The calls of a macro in `form` where an expression is, by the shapes as expand-form
+;; reads them.
+(sig stray-calls (Fn (Form (Map String Macro)) (List Form)))
+(defn stray-calls (form macros)
+  (match form
+    ((Lst items _)
+      (let ((head (head-of form)))
+        (cond
+          ((map.has macros head) (List form))
+          ((map.has SHAPES head) (stray-by (map.at SHAPES head) (rest items) macros))
+          (else (concat (map (fn (f) (stray-calls f macros)) items))))))
+    (else empty-list)))
+
+(sig stray-by (Fn ((List Syntax) (List Form) (Map String Macro)) (List Form)))
+(defn stray-by (shape args macros)
+  (cond
+    ((= (len args) 0) empty-list)
+    ((= (len shape) 0) (concat (map (fn (a) (stray-calls a macros)) args)))
+    (else
+      (match (at shape 0)
+        ((SynOpt item) (stray-by (++ (List item) (rest shape)) args macros))
+        ((SynRest item) (concat (map (fn (a) (stray-as item a macros)) args)))
+        (else (++ (stray-as (at shape 0) (at args 0) macros) (stray-by (rest shape) (rest args) macros)))))))
+
+(sig stray-as (Fn (Syntax Form (Map String Macro)) (List Form)))
+(defn stray-as (c form macros)
+  (match c
+    ((SynExpr) (stray-calls form macros))
+    ((SynList item)
+      (match form ((Lst items _) (concat (map (fn (f) (stray-as item f macros)) items))) (else (stray-calls form macros))))
+    ((SynTup cats) (match form ((Lst items _) (stray-by cats items macros)) (else (stray-calls form macros))))
+    ((SynOpt item) (stray-as item form macros))
+    ((SynRest item) (stray-as item form macros))
+    (else empty-list)))
 
 ;; `macros` added to the map `start`; two macros with one name are an error.
 (sig macro-map (Fn ((List Macro) (Map String Macro)) (Map String Macro)))
@@ -162,12 +295,6 @@
     macros))
 
 ;; --- macro files ---
-
-;; `start` with the macro files of the (import-macros "path") forms `forms` loaded, and
-;; `ex` with them.
-(sig import-all (Fn ((List Form) Expander (List String) Imports) (Tup Imports Expander)))
-(defn import-all (forms ex loading start)
-  (fold (fn (acc form) (let (((imports e) acc)) (import-file form e loading imports))) (Tup start ex) forms))
 
 ;; `acc` with the macro file of `form` added, unless it was already, and `ex` with it: from
 ;; `ex` if it was loaded before in this translation, or else loaded now.

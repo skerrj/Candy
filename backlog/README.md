@@ -35,7 +35,7 @@ By kind, then priority.
 | [B46](B46-templates-not-hygienic.md) | Macro templates aren't hygienic across modules | leak | open | normal |
 | [B49](B49-opaque-host-types.md) | Host objects have no Candy type | leak | open | normal |
 | [B43](B43-gensym-impure.md) | `gensym` is impure | leak | review | low |
-| [B44](B44-macro-cant-make-import.md) | A macro can't expand into `import`, `import-macros` or `defmacro` | leak | open | low |
+| [B44](B44-macro-cant-make-import.md) | A macro can't expand into `import`, `import-macros` or `defmacro` | leak | review | low |
 | [B113](B113-field-leading-underscore.md) | A field can't start with `_`, because Python's `NamedTuple` can't | leak | open | low |
 | [B114](B114-field-tuple-method.md) | A field named like a tuple method fails mypy | leak | open | low |
 | [B134](B134-one-type-error-at-a-time.md) | Translation stops at the first type error | leak | open | low |
@@ -70,7 +70,7 @@ By kind, then priority.
 |---|---|---|---|---|
 | [B248](B248-macros-2-shapes.md) | macros-2 step 1: shapes | task | review | normal |
 | [B249](B249-macros-2-gensym.md) | macros-2 step 2: gensym's count once per translation | task | review | normal |
-| [B250](B250-macros-2-one-loop.md) | macros-2 step 3: one loop, include and expand | task | open | normal |
+| [B250](B250-macros-2-one-loop.md) | macros-2 step 3: one loop, include and expand | task | review | normal |
 | [B251](B251-macros-2-hygiene.md) | macros-2 step 4: hygiene for module names | task | open | normal |
 | [B252](B252-macros-2-docs.md) | macros-2 step 5: docs | task | open | normal |
 | [B1](B1-markdown-injection.md) | Highlight `candy` fences in Markdown, in the VS Code extension | task | open | low |
@@ -101,7 +101,7 @@ By kind, then priority.
 | [B176](B176-host-records.md) | Host records: a built-in type with fields | idea | open | low |
 | [B215](B215-test-registry.md) | `deftest` doesn't register its tests | idea | open | low |
 | [B217](B217-translator-parts-on-the-interpreter.md) | Parts of the translator on the interpreter | idea | open | low |
-| [B224](B224-expand-and-include-one-loop.md) | Expand and include as one loop | idea | open | low |
+| [B224](B224-expand-and-include-one-loop.md) | Expand and include as one loop | idea | review | low |
 | [B232](B232-template-shapes-checked.md) | A `quasi` template's special forms checked against their shapes | idea | open | low |
 | [B238](B238-wrapping-arithmetic.md) | Wrapping and saturating arithmetic | idea | open | low |
 | [B239](B239-big-integers.md) | Arbitrary-size integers | idea | open | low |

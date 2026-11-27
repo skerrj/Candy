@@ -58,6 +58,29 @@ parts of a special form are expressions is declared by its shape, in `special.cd
 (defmacro twice (e) (quasi (* 2 (unq e)))) (put (match (Some 1) ((twice k) k) (else 0))) => twice is not a variant of a sum type
 ```
 
+A file's top-level forms are read in order, one at a time (since `macros-2`;
+`doc/hl_rqmt/macros_2.md`, "One loop"): each is expanded until its head isn't a macro,
+and then a `defmacro` or an `import-macros` makes its macros for the forms after it, an
+`import` is read where it is ([[programs.import]]; its names are the whole module's), and
+a top-level `do`'s forms are read in its place ([[programs.top-do]]). So a macro can
+expand into a `defmacro`, an `import` or an `import-macros`, and a macro is used only
+below what makes it one.
+
+```candy run
+(defmacro defconst (name v) (quasi (defmacro (unq name) () (quo (unq v)))))
+(defconst seven 7)
+(defmacro use-math () (quasi (do (import math ()) (import string ()))))
+(use-math)
+(put (seven) (math.abs -2) (string.len "abc"))
+```
+```expect
+7 2 3
+```
+
+```candy errors
+(put (twice 3)) (defmacro twice (x) (quasi (* 2 (unq x)))) => twice: a macro is used only below the defmacro or import-macros that makes it one
+```
+
 <a id="macros.macro-code"></a>
 A macro's body is **macro code**: it can use the built-ins, the prelude (`rest`, `Maybe`,
 `find`; since `host-macros`), `Form` with its helpers (`form.cdy`: `sym-name`,

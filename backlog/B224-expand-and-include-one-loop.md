@@ -1,10 +1,10 @@
 # B224: Expand and include as one loop
 
 kind: idea
-state: open
+state: review
 priority: low
 found: host-macros, 2026-11-22
-fixed:
+fixed: macros-2, 2026-11-26
 where: `src/cdy/include.cdy`, `src/cdy/expand.cdy`, `src/cdy/cdyc.cdy`
 refs: [[B44]], [[programs.import]], [[macros.import-macros]], [[macros.defmacro]]
 
@@ -36,3 +36,6 @@ whose module reading it would reuse. Then a macro can set up its user's imports:
 - 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `macros-2`
   (`python_complete.md`, "The branches").
 - 2026-11-26, Claude: planned in `macros-2` (`doc/hl_rqmt/macros_2.md`, accepted).
+- 2026-11-26, Claude: done in `macros-2` step 3 ([[B250]], [[macros.defmacro]]): include and
+  expand one loop; a macro above its defmacro an error (the HLD's Question 2), an import's
+  names the whole module's (Question 3).

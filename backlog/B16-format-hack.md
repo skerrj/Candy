@@ -21,3 +21,9 @@ From `doc/archive/leaks_imvp_py_translator.md` ("`format` (from smz)").
 
 - 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `patterns`
   (`python_complete.md`, "The branches").
+- 2026-11-26, Claude: since `macros-2` step 3 (include and expand one loop), a file's
+  forms are expanded in order, but a hole is read in analyse, after the whole module, so
+  a macro called in a hole above its `defmacro` isn't the order error the rest of the
+  file gets. `format` as a macro closes this with no rule of its own: it would read its
+  holes when it is expanded, in order. It needs macro code to read forms from text, the
+  reader being the translator's today (`read.cdy`), perhaps through `translator.cdy`.

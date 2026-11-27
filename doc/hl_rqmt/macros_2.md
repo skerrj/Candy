@@ -224,6 +224,23 @@ before its first form, so the one loop changes nothing for it.
    error; a macro that expands into `import`, `import-macros` or `defmacro`, with
    examples in [[macros.defmacro]] and [[programs.import]]; [[programs.top-do]]'s
    exception gone.
+   *Done (2026-11-26). As built:* `expand.cdy`'s `read-program` and `read-text`
+   (`expand-module`, `run-module`, and a `run-pass` loop over a `Pass`, the module's
+   state: its forms left and kept, its imports, macro imports, own macros, macros,
+   defmacros, and the program's `Reading`); `include.cdy` keeps only finding what an
+   import names (its `read-modules`, `add-module` and the rest are gone), and `cdyc.cdy`
+   reads a program with it (`translate-ready`, `interpret-ready`), a macro file too
+   (`load-macro-file` runs `run-module` as a macro file's: its defmacros collected, not
+   loaded, the modules macro code always has read already). A program's own defmacros are
+   loaded as a group before the next other form, again when another has come since. A
+   macro used above its `defmacro` or `import-macros` is an error, found once the module
+   is read (`no-stray-calls`, by the shapes): `twice: a macro is used only below the
+   defmacro or import-macros that makes it one`; one spec example did, none of the test
+   programs. Examples: a macro that defines a macro, one that imports (`use-math`), and
+   B224's `(use-tests)`. The translator's time is unchanged (1.44 to 1.46 s); the spec's,
+   about 7% more (12.9 s for six files, against 12.1 s on `boot/113`). A `format` hole is
+   still expanded with the module's final macros, above its `defmacro` too (holes are read
+   in analyse, *for now*: [[B16]]).
 4. **Hygiene for module names** ([[B46]]): `hygienic`'s new case, the implicit import,
    the error for a helper in a template; `test_macros.cdy` written so; [[macros.hygiene]]
    and [[library.test]].
