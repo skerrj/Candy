@@ -9438,6 +9438,7 @@ def translate_modules(modules: tuple[include__Module, ...], parse: _cdy_Callable
     return python_of(check__type_check(program_tops(modules, parse, builtins), builtins), cdy_rt.primitives.at(modules, cdy_rt.primitives.int_sub(len(modules), 1)).stem)
 
 def expander(builtins: _cdy_Mapping[str, core__Builtin]) -> expand__Expander:
+    cdy_rt.primitives.restart_fresh_names(None)
     base = macro_base(builtins)
     return expand__new_expander(builtins, load_macro_file(builtins, base), load_own_macros(builtins, base))
 
@@ -9508,9 +9509,7 @@ def load_own_macros(builtins: _cdy_Mapping[str, core__Builtin], base: MacroBase)
     return _cdy_t454
 
 def load_macro_tops(builtins: _cdy_Mapping[str, core__Builtin], loaded: tuple[expand__Loaded, ...], tops: tuple[core__Top, ...]) -> _cdy_Callable[[str], _cdy_Callable[[tuple[form__Form, ...]], form__Form]]:
-    all_ = check__type_check((cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map((lambda l: l.tops), loaded)) + tops), builtins)
-    cdy_rt.primitives.restart_fresh_names(None)
-    return interp_macros__macro_runner(all_)
+    return interp_macros__macro_runner(check__type_check((cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map((lambda l: l.tops), loaded)) + tops), builtins))
 
 def add_loaded(loaded: tuple[expand__Loaded, ...], start: tuple[expand__Loaded, ...]) -> tuple[expand__Loaded, ...]:
     def _cdy_t455(acc: tuple[expand__Loaded, ...], l: expand__Loaded) -> tuple[expand__Loaded, ...]:
@@ -9548,10 +9547,10 @@ def expand_modules(modules: tuple[include__Module, ...], ex: expand__Expander) -
         e = _tup[1]
         declaring = include__is_declaration(m.key)
         all_ = m.forms
-        _cdy__tup_106 = expand__expand_program((core__definitions(all_) if declaring else all_), e)
-        forms = _cdy__tup_106[0]
-        macros = _cdy__tup_106[1]
-        e1 = _cdy__tup_106[2]
+        _cdy__tup_105 = expand__expand_program((core__definitions(all_) if declaring else all_), e)
+        forms = _cdy__tup_105[0]
+        macros = _cdy__tup_105[1]
+        e1 = _cdy__tup_105[2]
         own = core__module_exports(forms, m.stem)
         return ((done + (Ready(m, forms, macros, (core__with_declared(own, all_, m.stem) if declaring else own)),)), e1)
     return cdy_rt.primitives.list_fold(_cdy_t457, (NO_READY, ex), modules)
@@ -9572,9 +9571,9 @@ def analyse_modules(ready: tuple[Ready, ...], by_key: _cdy_Mapping[str, core__Ex
 def imported(imps: tuple[include__Imp, ...], by_key: _cdy_Mapping[str, core__Exports]) -> tuple[core__Import, ...]:
     return cdy_rt.primitives.list_map((lambda imp: core__Import(cdy_rt.primitives.map_get(by_key, imp.key, 'String'), imp.pos, imp.only)), imps)
 
-def load_macro_code(_cdy_path_128: str) -> None:
+def load_macro_code(_cdy_path_127: str) -> None:
     ex = expander(expand__library_builtins(None))
-    _file = ex.load_file(_cdy_path_128, ex, ())
+    _file = ex.load_file(_cdy_path_127, ex, ())
 
 def python_of(tops: tuple[core__Top, ...], top: str) -> str:
     stmts = lower__lower_program(tops, 0)
@@ -9585,11 +9584,11 @@ def python_of(tops: tuple[core__Top, ...], top: str) -> str:
 def translate_text(text: str) -> str:
     return translate_modules(include__text_modules(text), read__read_hole)
 
-def translate_file(_cdy_path_137: str) -> str:
-    return translate_modules(include__read_modules(_cdy_path_137), read__read_hole)
+def translate_file(_cdy_path_136: str) -> str:
+    return translate_modules(include__read_modules(_cdy_path_136), read__read_hole)
 
-def interpret_file(_cdy_path_138: str, args: tuple[str, ...]) -> int:
-    return interpret_modules(include__read_modules(_cdy_path_138), args)
+def interpret_file(_cdy_path_137: str, args: tuple[str, ...]) -> int:
+    return interpret_modules(include__read_modules(_cdy_path_137), args)
 
 def interpret_text(text: str, args: tuple[str, ...]) -> int:
     return interpret_modules(include__text_modules(text), args)

@@ -210,7 +210,10 @@ the way.
 
 `(gensym "x")` returns a new symbol, such as `x__1`, which no program can write, since
 the reader rejects `__` in a name (`00-syntax.md`). So a name a macro introduces can't
-capture the program's:
+capture the program's. Each is new in its translation: the count starts again with each
+translation, not each macro file, so a program's names come from it alone, the same each
+time it is translated, *lasting* (since `macros-2`; a translation's one state besides
+reading files, as Common Lisp's and Clojure's `gensym` count too):
 
 ```candy run
 (defmacro twice (e)

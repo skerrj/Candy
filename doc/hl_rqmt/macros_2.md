@@ -212,6 +212,14 @@ before its first form, so the one loop changes nothing for it.
    each category, as a tuple type is one of each type.
 2. **gensym's count once per translation** ([[B43]]): the restart moved to the
    translation's entry points; [[macros.gensym]] says so, *lasting*.
+   *Done (2026-11-26). As built:* `cdyc.cdy`'s `expander`, made once per translation
+   (`program-tops`, for the translator and the interpreter alike, and
+   `load-macro-code`), restarts the count first; `load-macro-tops` no longer does.
+   [[macros.gensym]] says the count is the translation's, *lasting*. Checked: a program
+   whose own `defmacro` and imported macro file both call `gensym` gets `x__1` to
+   `x__4`, the same on both implementations, and the same output translated twice in
+   one process. The step's commit carries step 1's `STAGING` entry
+   (`script/bootstrap.py`).
 3. **One loop** ([[B224]], [[B44]]): `expand-module`; a macro above its `defmacro` an
    error; a macro that expands into `import`, `import-macros` or `defmacro`, with
    examples in [[macros.defmacro]] and [[programs.import]]; [[programs.top-do]]'s

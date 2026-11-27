@@ -34,7 +34,7 @@ By kind, then priority.
 | [B37](B37-self-tail-calls-only.md) | Only self tail calls are loops | leak | open | normal |
 | [B46](B46-templates-not-hygienic.md) | Macro templates aren't hygienic across modules | leak | open | normal |
 | [B49](B49-opaque-host-types.md) | Host objects have no Candy type | leak | open | normal |
-| [B43](B43-gensym-impure.md) | `gensym` is impure | leak | open | low |
+| [B43](B43-gensym-impure.md) | `gensym` is impure | leak | review | low |
 | [B44](B44-macro-cant-make-import.md) | A macro can't expand into `import`, `import-macros` or `defmacro` | leak | open | low |
 | [B113](B113-field-leading-underscore.md) | A field can't start with `_`, because Python's `NamedTuple` can't | leak | open | low |
 | [B114](B114-field-tuple-method.md) | A field named like a tuple method fails mypy | leak | open | low |
@@ -69,7 +69,7 @@ By kind, then priority.
 | Item | | Kind | State | Priority |
 |---|---|---|---|---|
 | [B248](B248-macros-2-shapes.md) | macros-2 step 1: shapes | task | review | normal |
-| [B249](B249-macros-2-gensym.md) | macros-2 step 2: gensym's count once per translation | task | open | normal |
+| [B249](B249-macros-2-gensym.md) | macros-2 step 2: gensym's count once per translation | task | review | normal |
 | [B250](B250-macros-2-one-loop.md) | macros-2 step 3: one loop, include and expand | task | open | normal |
 | [B251](B251-macros-2-hygiene.md) | macros-2 step 4: hygiene for module names | task | open | normal |
 | [B252](B252-macros-2-docs.md) | macros-2 step 5: docs | task | open | normal |
