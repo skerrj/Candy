@@ -244,6 +244,19 @@ before its first form, so the one loop changes nothing for it.
 4. **Hygiene for module names** ([[B46]]): `hygienic`'s new case, the implicit import,
    the error for a helper in a template; `test_macros.cdy` written so; [[macros.hygiene]]
    and [[library.test]].
+   *Done (2026-11-27). As built:* in macro code, `hygienic` writes a name of a module the
+   macro's module imports by name (or of its own, a program module's) marked,
+   `__test.Test`, which no program can write (`Scope`'s `marks`, `marks-of`;
+   `module-name`); expand.cdy writes a kept form's marked names plain (`kept-form`,
+   `unmarked`) and imports each module they name, with no names unqualified, unless the
+   module imports it already (`with-use`, through `MacroFile`'s new `uses`, the program
+   modules a macro file reads). A macro file's own function in a template is an error
+   where the macro is defined: `helper: a helper of bad, which runs only while
+   translating, can't be in a template; unquote its result` (`test_self_host.py`'s
+   `test_macro_file_errors`). `test_macros.cdy` imports `test (Test Pass Fail)` and writes
+   them plain; [[library.test]] has an example with no `(import test ())`. A type's and a
+   variant's names are now qualified as a value's are, which the HLD's text implied. The
+   translator's time: 1.49 s (1.45 before).
 5. **Docs:** the library beside the translator decided ([[B64]], `bin/README.md`);
    CLAUDE.md, the epic's tenth branch *done*; "Looking back".
 

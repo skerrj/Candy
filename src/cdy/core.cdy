@@ -93,7 +93,13 @@
    (names (Map String Entry))
    (qualifiers (Map String Bool))
    ;; The built-ins, from special.cdy and system.cdy (see read-builtins).
-   (builtins (Map String Builtin))))
+   (builtins (Map String Builtin))
+   ;; In macro code, the modules whose names a template writes marked, `__m.name`, for the
+   ;; expansion to import (hygienic; doc/hl_rqmt/macros_2.md, "Hygiene for module
+   ;; names"); and the macro file's stem, whose names (its helpers, which run only while
+   ;; translating) can't be in a template, or "".
+   (marks (Map String Bool))
+   (helpers String)))
 
 ;; `scope` analysing a form at `pos` (unless that's NOWHERE).
 (sig at-pos (Fn (Scope Pos) Scope))
@@ -922,16 +928,20 @@
 ;; The symbol `form` in a template, qualified if it names a built-in value every file sees
 ;; or a prelude value, as the macro's own module sees it: `text` as `system.text`, so the
 ;; expansion means the same wherever it is used, a file's own `text` not changing `put`
-;; (doc/hl_rqmt/host_macros.md, "Hygiene for built-ins"; programs.shadowing). A name the
-;; macro's module defines or imports otherwise, a special form's, a macro's, a type's, a
-;; variant's and a local's stay as written; any other form is itself.
+;; (doc/hl_rqmt/host_macros.md, "Hygiene for built-ins"; programs.shadowing). A name of a
+;; module the macro's module imports by name (or of its own, if it is a program's module)
+;; is written marked, `__test.Test`, which no program can write: expand.cdy writes it
+;; `test.Test` and imports `test` where the expansion lands, with no names unqualified
+;; (doc/hl_rqmt/macros_2.md, "Hygiene for module names"). A macro file's own name, a
+;; helper, which runs only while translating, is an error. A special form's, a macro's
+;; and a local's names stay as written; any other form is itself.
 (sig hygienic (Fn (Form Scope) Form))
 (defn hygienic (form scope)
   (match form
     ((Sym name pos)
       (let ((names (get scope names)))
         (cond
-          ((names-own name names) (if (is-prelude-value (map.at names name)) (Sym (++ "prelude." name) pos) form))
+          ((names-own name names) (module-name form (map.at names name) scope))
           ((and (is-everyones name (get scope builtins)) (not (map.has (get scope macros) name)))
             (Sym (++ "system." name) pos))
           (else form))))
@@ -944,6 +954,21 @@
 (defn names-own (name names)
   (and (map.has names name)
        (match (map.at names name) ((Unlisted _) false) ((Elsewhere _) false) (else true))))
+
+;; The template's symbol `form`, which names `e`, an entry of its module's table: as
+;; hygienic says.
+(sig module-name (Fn (Form Entry Scope) Form))
+(defn module-name (form e scope)
+  (let ((m (entry-module e))
+        (name (sym-name form))
+        (pos (form-pos form)))
+    (cond
+      ((is-prelude-value e) (Sym (++ "prelude." name) pos))
+      ((and (!= (get scope helpers) "") (= m (get scope helpers)))
+        (fail
+          (format "{(pos-text pos)}{name}: a helper of {m}, which runs only while translating, can't be in a template; unquote its result")))
+      ((map.has (get scope marks) m) (Sym (++ "__" (++ m (++ "." (entry-name e)))) pos))
+      (else form))))
 
 ;; Whether `e` is a value the prelude defines.
 (sig is-prelude-value (Fn (Entry) Bool))
@@ -1435,7 +1460,7 @@
 (sig analyse-program
   (Fn ((List Form) (List Import) (Map String Builtin) (Fn (String Pos) (List Form)) (Map String Macro) Bool) (List Top)))
 (defn analyse-program (forms imports builtins parse macros quoting)
-  (analyse-module forms (module-exports forms "") imports map.empty builtins parse macros quoting))
+  (analyse-module forms (module-exports forms "") imports map.empty builtins parse macros quoting ""))
 
 ;; An import, as analysis sees it: the imported module's exports, where the import is, and
 ;; the names it lists, if it lists any (include.cdy's Imp).
@@ -1444,14 +1469,26 @@
 ;; The module `forms`, which exports `own`. It imports `imports`; `elsewhere` has the names
 ;; the program's other modules define.
 (sig analyse-module
-  (Fn ((List Form) Exports (List Import) (Map String String) (Map String Builtin) (Fn (String Pos) (List Form)) (Map String Macro) Bool)
+  (Fn ((List Form) Exports (List Import) (Map String String) (Map String Builtin) (Fn (String Pos) (List Form)) (Map String Macro) Bool String)
       (List Top)))
-(defn analyse-module (forms own imports elsewhere builtins parse macros quoting)
+(defn analyse-module (forms own imports elsewhere builtins parse macros quoting helpers)
   (let ((names (with-own (with-imports imports (with-system builtins (elsewhere-entries elsewhere))) own))
         (qualifiers (qualifiers-of imports (map.set map.empty SYSTEM true)))
-        (scope (Scope map.empty parse NOWHERE macros quoting names qualifiers builtins))
+        (scope (Scope map.empty parse NOWHERE macros quoting names qualifiers builtins (marks-of quoting own imports helpers) helpers))
         (prog (analyse-tops forms scope (Prog empty-list map.empty 0 (def-names forms) map.empty))))
     (rename-tops (get prog out) names)))
+
+;; In macro code (`quoting`), the modules a template's names are marked for: those it
+;; imports by name (an import written, not an implicit one, which is at NOWHERE), and its
+;; own, unless it is a macro file (`helpers`) or a file's own defmacros (module "").
+(sig marks-of (Fn (Bool Exports (List Import) String) (Map String Bool)))
+(defn marks-of (quoting own imports helpers)
+  (if quoting
+    (let ((stem (get own stem))
+          (written (filter (fn (imp) (!= (get (get imp pos) line) 0)) imports))
+          (start (if (and (= helpers "") (!= stem "")) (map.set map.empty stem true) map.empty)))
+      (qualifiers-of written start))
+    map.empty))
 
 ;; `start` with the qualifiers of `imports`, their stems. (A parameter, not a literal
 ;; empty-map: mypy types a fold's start by its shape, [[B184]].)

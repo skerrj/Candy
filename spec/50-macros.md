@@ -205,11 +205,17 @@ reserved for later, as a reader macro (`00-syntax.md`).
 every file sees (an operator too) or a prelude value, as the macro's own module sees
 it, is written qualified, `system.text` or `prelude.rest`, so the expansion means the
 same wherever it is used: a file's own `text` doesn't change `put` (since
-`host-macros`; [[programs.shadowing]]). A name the macro's module defines or imports,
-a special form's, a macro's, a type's and a variant's stay as written, so an expansion
-that calls a macro file's helper needs it where it is used (*for now*: [[B46]]); and a
-template that binds a built-in's name binds a qualified name, an error: `gensym` is
-the way.
+`host-macros`; [[programs.shadowing]]). A name (a value's, a type's or a variant's) that
+the macro's module imports from a module by name, `(import test (Test))`, is written
+qualified too, `test.Test`, and the module is imported where the expansion lands, with no
+names unqualified, as `(import test ())` does, unless that module imports it already
+(since `macros-2`; `doc/hl_rqmt/macros_2.md`, "Hygiene for module names"): so a user of
+`deftest` needn't import `test` ([[library.test]]). A macro file's own function, a
+helper, runs only while translating, so a template that names one is an error where the
+macro is defined: `helper: a helper of m, which runs only while translating, can't be in
+a template; unquote its result`. A special form's, a macro's and a local's names stay as
+written; and a template that binds a built-in's name binds a qualified name, an error:
+`gensym` is the way.
 
 ```candy run
 (defmacro size (e) (quasi (len (unq e))))

@@ -74,7 +74,7 @@
         (Loaded
           (path-resolve prelude-path)
           prelude-exports
-          (analyse-module prelude-forms prelude-exports empty-list map.empty builtins read-hole map.empty false))
+          (analyse-module prelude-forms prelude-exports empty-list map.empty builtins read-hole map.empty false ""))
         (Loaded
           (path-resolve form-path)
           form-exports
@@ -82,7 +82,7 @@
             form-forms
             form-exports
             (List (Import prelude-exports NOWHERE None) (Import translator NOWHERE None))
-            map.empty builtins read-hole map.empty false))))))
+            map.empty builtins read-hole map.empty false ""))))))
 
 ;; What the library's declaration module `name` declares, its built-ins.
 (sig declaration-exports (Fn (String) Exports))
@@ -139,10 +139,18 @@
                    exports
                    (analyse-module
                      forms exports own-imports map.empty builtins
-                     (fn (text where) (expand-all (read-hole text where) macros)) macros true)))))
+                     (fn (text where) (expand-all (read-hole text where) macros)) macros true stem)))))
           (all (add-loaded mine deps))
           (run (load-macro-tops builtins (++ (get base modules) all) empty-list)))
-      (Tup (MacroFile key (macro-list (get p defs) (fn (name) (run (global-key stem name)))) all) ex2))))
+      (Tup
+        (MacroFile key (macro-list (get p defs) (fn (name) (run (global-key stem name)))) all (module-uses ready))
+        ex2))))
+
+;; The program modules `ready`, a macro file's, each as its stem and path (MacroFile's
+;; `uses`).
+(sig module-uses (Fn ((List Ready)) (List (Tup String String))))
+(defn module-uses (ready)
+  (map (fn (r) (let ((m (get r module))) (Tup (get m stem) (get m path)))) ready))
 
 ;; `start` with the keys of the modules `loaded`, as read already. (A parameter, not a
 ;; literal empty map: mypy types a fold's start by its shape, [[B184]].)
@@ -167,7 +175,8 @@
         builtins
         (fn (text where) (expand-all (read-hole text where) macros))
         macros
-        true))))
+        true
+        ""))))
 
 ;; How a file's own defmacros are loaded (expand.cdy's Expander, `load-own`): their defns
 ;; analysed as macro code of no module (""), as a top module's names have none, importing
@@ -184,7 +193,7 @@
       (load-macro-tops
         builtins
         (++ (get base modules) deps)
-        (analyse-module forms (module-exports forms "") imports map.empty builtins read-hole map.empty true)))))
+        (analyse-module forms (module-exports forms "") imports map.empty builtins read-hole map.empty true "")))))
 
 ;; The macro program of the modules `loaded` and the definitions `tops`, type-checked as a
 ;; program is (check.cdy; doc/hl_rqmt/host_macros.md, "What checking macro code checks")
@@ -248,7 +257,8 @@
             builtins
             (fn (text where) (expand-all (parse text where) macros))
             macros
-            false)))
+            false
+            "")))
       ready)))
 
 ;; Each import, with its module's exports.

@@ -29,14 +29,16 @@
 (import emit)
 (import translator)
 (import map ())
+(import string ())
 
 ;; A module of the macro world, analysed: its key, what it exports, its definitions.
 (deft Loaded ((key String) (exports Exports) (tops (List Top))))
 
-;; A macro file, loaded: its key, its macros, and the modules its macro code is, each after
+;; A macro file, loaded: its key, its macros, the modules its macro code is, each after
 ;; those it imports, itself last (not the prelude and form, which every macro program
-;; has: cdyc.cdy, MacroBase).
-(deft MacroFile ((key String) (macros (List Macro)) (modules (List Loaded))))
+;; has: cdyc.cdy, MacroBase), and the program modules it reads (`uses`, each a stem and a
+;; path), whose names its templates write marked (core.cdy, hygienic).
+(deft MacroFile ((key String) (macros (List Macro)) (modules (List Loaded)) (uses (List (Tup String String)))))
 
 ;; What a file's macro imports bring it: their macros, the macro files (each once), and
 ;; the files loaded so far.
@@ -176,7 +178,51 @@
       ((= head "do") (assoc p queue (++ (rest (list-items form)) (get p queue))))
       ((= head "import") (add-import p form dir inside))
       ((= head "import-macros") (add-macro-file p (macro-import form dir) loading))
-      (else (assoc p kept (++ (get p kept) (List (expand-form form (get p macros)))))))))
+      (else (kept-form p (expand-form form (get p macros)) inside)))))
+
+;; `p` with `form`, expanded, kept: a template's marked names (`__test.Test`, core.cdy's
+;; hygienic) written as names (`test.Test`), and each module they name imported, with no
+;; names unqualified, unless the module imports it already (doc/hl_rqmt/macros_2.md,
+;; "Hygiene for module names").
+(sig kept-form (Fn (Pass Form (List String)) Pass))
+(defn kept-form (p form inside)
+  (let ((stems (marked-stems form))
+        (p1 (fold (fn (acc stem) (with-use acc stem inside)) p stems)))
+    (assoc p1 kept (++ (get p1 kept) (List (if (= (len stems) 0) form (unmarked form)))))))
+
+;; The modules `form`'s marked names name, by stem.
+(sig marked-stems (Fn (Form) (List String)))
+(defn marked-stems (form)
+  (match form
+    ((Sym name _) (if (is-marked name) (List (at (string.split (string.slice name 2 (string.len name)) ".") 0)) empty-list))
+    ((Lst items _) (concat (map marked-stems items)))
+    (else empty-list)))
+
+;; `form` with each marked name written as a name: `__test.Test` as `test.Test`.
+(sig unmarked (Fn (Form) Form))
+(defn unmarked (form)
+  (match form
+    ((Sym name pos) (if (is-marked name) (Sym (string.slice name 2 (string.len name)) pos) form))
+    ((Lst items pos) (Lst (map unmarked items) pos))
+    (else form)))
+
+;; Whether `name` is marked, `__m.name`: a gensym's names have `__` inside, not first.
+(sig is-marked (Fn (String) Bool))
+(defn is-marked (name) (and (string.starts-with name "__") (string.contains "." name)))
+
+;; `p` importing the module `stem`, which a macro file it imports reads (MacroFile's
+;; `uses`), with no names unqualified, unless it imports it already.
+(sig with-use (Fn (Pass String (List String)) Pass))
+(defn with-use (p stem inside)
+  (let ((uses (concat (map (fn (f) (get f uses)) (get (get p imported) files))))
+        (found (filter (fn (u) (let (((s _path) u)) (= s stem))) uses)))
+    (if (= (len found) 0)
+      (fail (format "internal error: expand: no module {stem} for a template's name"))
+      (let (((_s path) (at found 0))
+            (key (path-resolve path)))
+        (if (any (fn (imp) (= (get imp key) key)) (get p imports))
+          p
+          (with-import p path (Imp key NOWHERE (Some empty-list)) inside))))))
 
 ;; The head of `form`, a list starting with a symbol, or "".
 (sig head-of (Fn (Form) String))

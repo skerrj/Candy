@@ -1,10 +1,10 @@
 # B251: macros-2 step 4: hygiene for module names
 
 kind: task
-state: open
+state: review
 priority: normal
 found: macros-2, 2026-11-26
-fixed:
+fixed: macros-2, 2026-11-27
 where: `src/cdy/core.cdy`, `src/cdy/test_macros.cdy`
 refs: [[B46]], [[macros.hygiene]]
 
@@ -16,3 +16,4 @@ so; [[macros.hygiene]] and [[library.test]].
 ## Notes
 
 - 2026-11-26, Claude: filed on the HLD's acceptance (the owner, 2026-11-26).
+- 2026-11-27, Claude: built (the HLD's step 4, "Done").
