@@ -438,6 +438,12 @@ brackets:
     names qualified, their module imported where it lands; `gensym`'s count once per
     translation and the library beside the translator, both *lasting*; every special
     form's shape in `special.cdy`, read by the expander.
+    *Done (tag `macros-2`, 2026-11-28; `macros_2.md`):* as planned, in five steps: the
+    shapes ([[B61]]); `gensym`'s count ([[B43]]); one loop ([[B224]], [[B44]]); hygiene
+    for module names ([[B46]]); the docs, with the library decided ([[B64]]) and terms
+    and types in `spec/README.md` ([[B253]]). Filed: [[B254]] (a template's prelude
+    variants unqualified) and [[B255]] (a file's defmacro calling its own function, the
+    error), defects; [[B256]] (macro file or module), an idea.
 11. **`patterns`:** a pattern node in Core, patterns everywhere, parameters too
     ([[B17]]); `format`'s holes real syntax ([[B16]]); a variadic `fn` ([[B169]]);
     `List` a value ([[B171]]); the defects near names and arguments ([[B4]], [[B7]],
@@ -675,8 +681,8 @@ added, marked *(2026-11-25)*.)
 | [[B52]] macro code has no prelude | L | `host-macros` (done) |
 | [[B41]] macros run with `exec` | M | `host-macros` (done: the interpreter) |
 | [[B70]] `load-macros` finds names by Python name | M | `host-macros` (done) |
-| [[B64]] `form.cdy` copied next to every translator | M | `host-macros` (left: the library is read from there); *now* `macros-2` (2026-11-25) |
-| [[B224]] expand and include as one loop *(2026-11-25)* | M | `macros-2` |
+| [[B64]] `form.cdy` copied next to every translator | M | `host-macros` (left: the library is read from there); *now* `macros-2` (2026-11-25; done) |
+| [[B224]] expand and include as one loop *(2026-11-25)* | M | `macros-2` (done) |
 | [[B158]] infinity, not-a-number, `/` by zero *(2026-11-25)* | S | `numbers` |
 | [[B159]] a negative index from the end *(2026-11-25)* | S | `numbers` |
 | [[B160]] Python's errors aren't panics *(2026-11-25)* | S | `numbers` |
@@ -685,10 +691,10 @@ added, marked *(2026-11-25)*.)
 | [[B216]] a number type variable has no zero *(2026-11-25)* | T | `interfaces` |
 | [[B42]] a macro's result unchecked | M | `host-macros` (done) |
 | [[B45]] macro files use inclusion | M | `host-macros` (done) |
-| [[B46]] templates not hygienic across modules | M | `host-macros` (narrowed: built-ins done, helpers later); *now* `macros-2` (2026-11-25) |
-| [[B43]] `gensym` is impure | M | `host-macros` (left out, low); *now* `macros-2` (2026-11-25) |
-| [[B44]] a macro can't expand into `import` | M | `host-macros` (left out: [[B224]], later); *now* `macros-2` (2026-11-25) |
-| [[B61]] `expand.cdy` knows special forms' shapes | M | `host-macros` (left: later); *now* `macros-2` (2026-11-25) |
+| [[B46]] templates not hygienic across modules | M | `host-macros` (narrowed: built-ins done, helpers later); *now* `macros-2` (2026-11-25; done) |
+| [[B43]] `gensym` is impure | M | `host-macros` (left out, low); *now* `macros-2` (2026-11-25; done) |
+| [[B44]] a macro can't expand into `import` | M | `host-macros` (left out: [[B224]], later); *now* `macros-2` (2026-11-25; done) |
+| [[B61]] `expand.cdy` knows special forms' shapes | M | `host-macros` (left: later); *now* `macros-2` (2026-11-25; done) |
 | [[B63]] a macro file compiled per importer | M | `host-macros` (done) |
 | [[B29]] records are `NamedTuple`s | P | stays (the `tup` part: `collections`) |
 | [[B113]] a field can't start with `_` | P | stays, or `porting-surface` |

@@ -60,7 +60,7 @@ By kind, then priority.
 | [B57](B57-plain-output.md) | The translator's Python is plainer than it could be | tech-debt | open | low |
 | [B58](B58-reader-appends.md) | The reader builds strings and lists one item at a time | tech-debt | open | low |
 | [B60](B60-three-test-dirs.md) | Three directories of test programs | tech-debt | open | low |
-| [B64](B64-form-cdy-copied.md) | `form.cdy` is copied next to every translator | tech-debt | open | low |
+| [B64](B64-form-cdy-copied.md) | `form.cdy` is copied next to every translator | tech-debt | review | low |
 | [B74](B74-py-str-not-repr.md) | `py-str` is close to `repr`, not equal | tech-debt | open | low |
 | [B76](B76-py-reserved-314.md) | `PY_RESERVED` is Python 3.14's | tech-debt | open | low |
 | [B79](B79-read-sexpr-any.md) | `tst/cdy/read_sexpr.cdy` types forms as `Any` | tech-debt | open | low |
@@ -74,7 +74,7 @@ By kind, then priority.
 | [B249](B249-macros-2-gensym.md) | macros-2 step 2: gensym's count once per translation | task | review | normal |
 | [B250](B250-macros-2-one-loop.md) | macros-2 step 3: one loop, include and expand | task | review | normal |
 | [B251](B251-macros-2-hygiene.md) | macros-2 step 4: hygiene for module names | task | review | normal |
-| [B252](B252-macros-2-docs.md) | macros-2 step 5: docs | task | open | normal |
+| [B252](B252-macros-2-docs.md) | macros-2 step 5: docs | task | review | normal |
 | [B1](B1-markdown-injection.md) | Highlight `candy` fences in Markdown, in the VS Code extension | task | open | low |
 
 ### idea
@@ -86,7 +86,7 @@ By kind, then priority.
 | [B136](B136-patterns-without-every-field.md) | A `match` pattern names every field | idea | open | normal |
 | [B187](B187-alias.md) | `alias`, a renaming at translation time, for modules, types and values | idea | open | normal |
 | [B195](B195-field-syntax-dot.md) | Field syntax with `.`, and a local with the same name as a qualifier | idea | open | normal |
-| [B253](B253-words-at-several-levels.md) | One word at several levels: say what each level means | idea | open | normal |
+| [B253](B253-words-at-several-levels.md) | One word at several levels: say what each level means | idea | review | normal |
 | [B94](B94-doc-strings.md) | Doc strings and other metadata | idea | open | low |
 | [B96](B96-no-code-commits.md) | "No code changes" commits | idea | open | low |
 | [B97](B97-library-per-target.md) | Build a host and its targets from their own library files | idea | open | low |

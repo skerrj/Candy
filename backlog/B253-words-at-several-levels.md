@@ -1,10 +1,10 @@
 # B253: One word at several levels: say what each level means
 
 kind: idea
-state: open
+state: review
 priority: normal
 found: macros-2 step 1, 2026-11-26
-fixed:
+fixed: macros-2, 2026-11-28
 where: `spec/README.md`, `src/cdy/special.cdy`, `src/cdy/syntax.cdy`
 refs: [[B17]], [[B34]], [[types.constructors]], [[match.tup]], [[macros.defmacro]]
 
@@ -57,3 +57,5 @@ between a term and a type.
 ## Notes
 
 - 2026-11-26, Claude: filed at the owner's request in `macros-2` step 1.
+- 2026-11-28, Claude: done in `macros-2` step 5 ([[B252]]), with the owner's go: `spec/README.md`,
+  "Terms and types".

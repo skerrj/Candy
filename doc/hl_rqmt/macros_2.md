@@ -259,6 +259,35 @@ before its first form, so the one loop changes nothing for it.
    translator's time: 1.49 s (1.45 before).
 5. **Docs:** the library beside the translator decided ([[B64]], `bin/README.md`);
    CLAUDE.md, the epic's tenth branch *done*; "Looking back".
+   *Done (2026-11-28). As built:* `bin/README.md` lists the 13 library files by what
+   reads them, and says a translator is its directory, *lasting*; CLAUDE.md's history,
+   macros and `bin`; the epic's tenth branch *done*, its six items done in its table;
+   "Looking back", below. With the owner's go, [[B253]] too: `spec/README.md`, "Terms
+   and types", the flattened table, a word a term or a type in two worlds.
+
+## Looking back
+
+What the branch taught, and what a later one will meet again:
+
+- **Reading in order makes a macro a definition with a place.** A function can be used
+  above its `defn`, a macro now only below its `defmacro`: the loop that lets a macro
+  write an `import` is the one that reads forms in order. Only one spec example broke,
+  and no test program; `format`'s holes, read in analyse, still see the whole module's
+  macros ([[B16]]), which `format` as a macro would mend.
+- **A name that crosses worlds needs to say which one.** A template is written in the
+  macro file's world and lands in its user's; the mark, `__test.Test`, carries the
+  module through expansion, which no program can write, and the import comes with it.
+  The cost was small: 1.45 to 1.49 s translating the translator.
+- **A file's functions live on one side of translation.** A macro file's `defn`s run
+  only while translating, a program file's only at run time, so each is an error on the
+  other side: a mirror the owner's questions found, with where hygiene's line falls
+  ([[B254]], [[B255]], [[B256]]). Asking where a rule's line is finds its edges, as an
+  example on both implementations did in `numbers`.
+- **One word at two levels is a thing to explain once.** `Tup` for a shape's fixed group
+  made `List`, `Tup` and `Rest` mean one arrangement as terms and as types, over a
+  program's values and over forms ([[B253]]); `spec/README.md` says it, once.
+- **mypy types a fold's start by its shape** ([[B184]]), again: a literal `map.empty`
+  failed T2's `mypy --strict`, mended with a typed parameter, as before.
 
 ## Questions
 

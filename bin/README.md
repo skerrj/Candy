@@ -12,12 +12,22 @@ targets get their own, see `doc/hl_rqmt/multi_target.md`).
   ...]` (or `main.py FILE.cdy --interpret`) it runs `FILE.cdy` on its interpreter
   instead. It needs only the
   runtime `cdy_rt` (it has its own reader), and it rebuilds itself (both tested).
-- `py/form.cdy`, `py/prelude_macros.cdy`, `py/special.cdy`, `py/system.cdy`,
-  `py/translator.cdy` and `py/prelude.cdy`: copies of the files in `src/cdy/`, which the
-  translator reads while translating: macro code uses `Form` and its helpers, every file
-  gets the prelude's macros (`cond`) and the prelude (`rest`), and `special.cdy`,
-  `system.cdy` and `translator.cdy` declare the built-ins. `self_host.py` copies them next to every
-  translator it builds; don't edit them.
+- The library, 13 `.cdy` files beside the translator, copies of those in `src/cdy/`, which
+  the translator reads while translating; `self_host.py` copies them next to every
+  translator it builds; don't edit them:
+  - what the translator reads itself: `special.cdy` (the special forms and their shapes)
+    and `prelude_macros.cdy` (every file's macros: `cond`, `put`);
+  - the modules every file imports implicitly: `system.cdy` (the built-ins) and
+    `prelude.cdy` (`rest`, `Maybe`, `Result`);
+  - the modules macro code imports: `form.cdy` (`Form` and its helpers) and
+    `translator.cdy` (the built-ins only tools need);
+  - the standard library, which a program imports by name: `math.cdy`, `string.cdy`,
+    `map.cdy`, `list.cdy`, `test.cdy` and the macro file `test_macros.cdy`.
+
+  A translator is its directory, *lasting* (since `macros-2`, [[B64]]): the translated
+  Python and its library beside it, as Python's standard library is beside its
+  interpreter. A translator copied elsewhere on its own says which file it needs, and
+  where (`the translator needs special.cdy next to it, in DIR`).
 
 **Rebuilding.** After changing `src/cdy/`, run `python src/py_cdy/self_host.py`:
 
