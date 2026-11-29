@@ -1,7 +1,7 @@
 # B46: Macro templates aren't hygienic across modules
 
 kind: leak
-state: review
+state: done
 priority: normal
 found: modules, 2026-10-19
 fixed: macros-2, 2026-11-27
@@ -31,3 +31,4 @@ does, once qualified names exist. From `doc/archive/leaks_modules.md`.
 - 2026-11-27, Claude: done in `macros-2` step 4 ([[B251]], [[macros.hygiene]]): a template's name
   from an imported module is written qualified and its module imported where the
   expansion lands; a helper in a template is an error.
+- 2026-11-28, the owner: ticked in review.

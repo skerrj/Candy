@@ -1,7 +1,7 @@
 # B248: macros-2 step 1: shapes
 
 kind: task
-state: review
+state: done
 priority: normal
 found: macros-2, 2026-11-26
 fixed: macros-2, 2026-11-26
@@ -16,3 +16,4 @@ Step 1 of `doc/hl_rqmt/macros_2.md`. `syntax.cdy`'s new categories (`Type`, `Pat
 
 - 2026-11-26, Claude: filed on the HLD's acceptance (the owner, 2026-11-26).
 - 2026-11-26, Claude: built (the HLD's step 1, "Done").
+- 2026-11-28, the owner: ticked in review.

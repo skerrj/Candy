@@ -1,7 +1,7 @@
 # B224: Expand and include as one loop
 
 kind: idea
-state: review
+state: done
 priority: low
 found: host-macros, 2026-11-22
 fixed: macros-2, 2026-11-26
@@ -39,3 +39,4 @@ whose module reading it would reuse. Then a macro can set up its user's imports:
 - 2026-11-26, Claude: done in `macros-2` step 3 ([[B250]], [[macros.defmacro]]): include and
   expand one loop; a macro above its defmacro an error (the HLD's Question 2), an import's
   names the whole module's (Question 3).
+- 2026-11-28, the owner: ticked in review.

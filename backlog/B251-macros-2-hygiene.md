@@ -1,7 +1,7 @@
 # B251: macros-2 step 4: hygiene for module names
 
 kind: task
-state: review
+state: done
 priority: normal
 found: macros-2, 2026-11-26
 fixed: macros-2, 2026-11-27
@@ -17,3 +17,4 @@ so; [[macros.hygiene]] and [[library.test]].
 
 - 2026-11-26, Claude: filed on the HLD's acceptance (the owner, 2026-11-26).
 - 2026-11-27, Claude: built (the HLD's step 4, "Done").
+- 2026-11-28, the owner: ticked in review.

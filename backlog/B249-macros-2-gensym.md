@@ -1,7 +1,7 @@
 # B249: macros-2 step 2: gensym's count once per translation
 
 kind: task
-state: review
+state: done
 priority: normal
 found: macros-2, 2026-11-26
 fixed: macros-2, 2026-11-26
@@ -16,3 +16,4 @@ translation's, *lasting* (Question 4); [[B43]] closed as decided.
 
 - 2026-11-26, Claude: filed on the HLD's acceptance (the owner, 2026-11-26).
 - 2026-11-26, Claude: built (the HLD's step 2, "Done").
+- 2026-11-28, the owner: ticked in review.

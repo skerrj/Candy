@@ -15,6 +15,48 @@ status: stable, since: macros
 (import-macros name)
 ```
 
+<a id="macros.times"></a>
+## Two times: translating and running
+
+A program's code runs at one of two times (since `macros-2`, gathered here; each rule's
+own section has its detail): **while translating**, on the translator's interpreter,
+which is **macro code**, or **at run time**, as the translated program. Each function
+belongs to one time, and is an error at the other.
+
+| Code | Where it is written | When it runs | It can call | Named in a template |
+|---|---|---|---|---|
+| a `defn` or `def` | a program file (one brought in by `import`) | at run time | the program's names | lands in the program: works ([[macros.hygiene]]) |
+| a `defmacro`'s body | a program file, or a macro file | while translating | macro code's base, the helpers of the macro files the file imports, and in a macro file its own helpers and imports ([[macros.macro-code]]); not a program file's own `defn`s ([[B255]]) | |
+| a helper, a macro file's `defn` | a macro file (one brought in by `import-macros`) | while translating | as a macro file's `defmacro` | an error: it doesn't exist at run time ([[macros.hygiene]]) |
+| a template, `(quasi ...)` | in a `defmacro`'s body | written while translating, run where it lands | its names mean what they do in the macro's file ([[macros.hygiene]]) | |
+| a hole, `(unq ...)` | in a template | while translating | as the `defmacro`'s body | |
+
+- **Macro code's base:** the built-ins, the prelude, `form` (`Form` and its helpers),
+  `string` and `translator`, which every piece of macro code imports implicitly.
+- **A file's kind is how it is brought in:** `(import name)` reads `name.cdy` as a
+  module, run-time code ([[programs.import]]); `(import-macros name)` as a macro file,
+  macro code ([[macros.import-macros]]). Nothing in the file says which (the `_macros`
+  suffix is a convention; [[B256]]).
+- **In order:** a macro is used only below the `defmacro` or `import-macros` that makes
+  it one, and a macro can expand into either, or an `import` ([[macros.defmacro]]).
+- **A template crosses from one time to the other:** what it writes is run-time code in
+  the user's file, so its names are qualified there ([[macros.hygiene]]), and a value
+  computed while translating goes in through a hole.
+
+```candy run
+(sig inc (Fn (Int) Int))
+(defn inc (n) (+ n 1))
+(defmacro bump (x) (quasi (inc (unq x))))
+(put (bump 3))
+```
+```expect
+4
+```
+
+```candy errors
+(sig dbl (Fn (Int) Int)) (defn dbl (n) (* 2 n)) (defmacro m (x) (dbl x)) (put (m 3)) => unknown name dbl
+```
+
 <a id="macros.defmacro"></a>
 ## defmacro
 

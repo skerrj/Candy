@@ -1,7 +1,7 @@
 # B44: A macro can't expand into `import`, `import-macros` or `defmacro`
 
 kind: leak
-state: review
+state: done
 priority: low
 found: modules, 2026-10-19
 fixed: macros-2, 2026-11-26
@@ -26,3 +26,4 @@ Racket and Clojure do; [[B224]]); until then, a better error. From
 - 2026-11-26, Claude: planned in `macros-2` (`doc/hl_rqmt/macros_2.md`, accepted).
 - 2026-11-26, Claude: done in `macros-2` step 3 ([[B250]]): a macro can expand into `import`,
   `import-macros` or `defmacro` ([[programs.top-do]], [[macros.defmacro]]).
+- 2026-11-28, the owner: ticked in review.

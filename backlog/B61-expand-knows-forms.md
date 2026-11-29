@@ -1,7 +1,7 @@
 # B61: `expand.cdy` knows the shape of some special forms
 
 kind: tech-debt
-state: review
+state: done
 priority: normal
 found: macros, 2026-10-18
 fixed: macros-2, 2026-11-26
@@ -20,3 +20,4 @@ From `doc/tech_debt.md`.
 - 2026-11-26, Claude: planned in `macros-2` (`doc/hl_rqmt/macros_2.md`, accepted).
 - 2026-11-26, Claude: done in `macros-2` step 1 ([[B248]]): every special form's shape in
   `special.cdy`, and the expander driven by them.
+- 2026-11-28, the owner: ticked in review.

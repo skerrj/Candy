@@ -1,7 +1,7 @@
 # B253: One word at several levels: say what each level means
 
 kind: idea
-state: review
+state: done
 priority: normal
 found: macros-2 step 1, 2026-11-26
 fixed: macros-2, 2026-11-28
@@ -59,3 +59,4 @@ between a term and a type.
 - 2026-11-26, Claude: filed at the owner's request in `macros-2` step 1.
 - 2026-11-28, Claude: done in `macros-2` step 5 ([[B252]]), with the owner's go: `spec/README.md`,
   "Terms and types".
+- 2026-11-28, the owner: ticked in review.
