@@ -1,7 +1,8 @@
 # Patterns, and the front end's leftovers (HLD)
 
-**Status: draft (2026-11-28), for branch `patterns`. Epic: `python_complete.md` (its
-eleventh branch). After tag `macros-2`.** One pattern language, a node of Core, used
+**Status: accepted (2026-11-28), with the answers to its questions, as proposed (tasks
+[[B258]] to [[B265]]); for branch `patterns`. Epic: `python_complete.md` (its eleventh
+branch). After tag `macros-2`.** One pattern language, a node of Core, used
 wherever a name is bound: a `match` clause, a `let` binding and a parameter, with nested
 patterns, records and literals ([[B17]]); `format`'s holes read as forms, in order, and
 `format` out of Core ([[B16]]); a `fn` that takes a rest parameter, through a way to
@@ -240,32 +241,42 @@ step 1 was.
 1. **Scope:** all seven items in one branch (proposed); or two, `patterns` (steps 1 to
    4) and `functions` (`the`, `List`, `format`), smaller each but with the epic one
    branch longer.
+   *Answer (2026-11-28, the owner): as proposed.*
 2. **The pattern language:** names, `_`, `Tup`, records, variants, nested, and literals
    (proposed); or without literals for now (a `match` on a number stays an `if` or a
    `cond`).
+   *Answer (2026-11-28, the owner): as proposed.*
 3. **Exhaustiveness with nesting:** a variant covered only by a clause whose fields'
    patterns are irrefutable, literals never covering, an unreachable clause an error
    (proposed, conservative: a `match` it accepts is exhaustive, though it may ask for an
    `else` it doesn't need); or a full usefulness check (OCaml's, Rust's), exact but more
    code.
+   *Answer (2026-11-28, the owner): as proposed.*
 4. **`let`'s tuple binding:** `((Tup a b) init)` only, `((a b) init)` an error that
    says so, the translator's 241 rewritten (proposed: one pattern language, as `match`
    writes it); or both kept, `((a b) init)` a shorthand, *lasting*.
+   *Answer (2026-11-28, the owner): as proposed.*
 5. **A refutable pattern in a `let` or a parameter:** an error (proposed; Elm's, and
    Rust's without `let ... else`); or allowed, a panic when it doesn't match (Erlang's,
    Clojure's destructuring).
+   *Answer (2026-11-28, the owner): as proposed.*
 6. **`format`:** expanded by the translator's expander, in order, into joined `text`s
    (proposed: no new built-in, positions known); or a prelude macro, which needs a
    reader in macro code (`read.cdy` in the library, and the reader run on the
    interpreter for each of the translator's 226); or a special form still, with only
    the hole scanner mended.
+   *Answer (2026-11-28, the owner): as proposed.*
 7. **A `fn`'s type:** `(the Type expr)`, a general ascription (proposed); or a type
    written in the `fn`, `(fn (a more) : (Fn ...) body)`, for a `fn` only.
+   *Answer (2026-11-28, the owner): as proposed.*
 8. **`List` a value:** with the value rule by the expected type (proposed); or a value
    with today's rule (an `(Fn () (List a))`, of little use); or [[B171]] decided
    *lasting*, `List` a constructor only.
+   *Answer (2026-11-28, the owner): as proposed.*
 9. **[[B4]]:** every special form checked against its shape, messages the shape's
    (`def: expected (def Name Expr)`; proposed, one rule, the shapes being the truth); or
    a check in `def` and `defn` only.
+   *Answer (2026-11-28, the owner): as proposed.*
 10. **[[B136]]** (a pattern names every field): left an idea (proposed); or a rest
     wildcard in this branch, `(Call callee ..)`, small once patterns are a node.
+    *Answer (2026-11-28, the owner): as proposed.*

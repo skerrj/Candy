@@ -448,6 +448,12 @@ brackets:
     ([[B17]]); `format`'s holes real syntax ([[B16]]); a variadic `fn` ([[B169]]);
     `List` a value ([[B171]]); the defects near names and arguments ([[B4]], [[B7]],
     [[B8]]). (T, D, M to L size)
+    *Planned (`patterns.md`, accepted 2026-11-28):* one pattern language, a node of Core
+    (names, `_`, literals, `Tup`, records, variants, nested), in `match`, `let` and
+    parameters, irrefutable outside `match`, `((a b) init)` gone for `((Tup a b) init)`;
+    `format` expanded in order by the expander, `Fmt` out of Core; `(the Type expr)`, so
+    a `fn` takes a rest parameter; `List` a value, by the expected type; every special
+    form checked against its shape.
 12. **`interfaces`:** a `Collection` interface, one name for each collection's
     operations ([[B34]]); a constraint's syntax in a `sig` (`where`); a number type's
     zero ([[B216]]); opaque host types ([[B49]]). Generic number code is passed its

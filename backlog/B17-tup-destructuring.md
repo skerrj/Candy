@@ -38,3 +38,4 @@ checker, and patterns everywhere. From `doc/archive/leaks_imvp_py_translator.md`
   patterns (a `match` clause's, a `let` binding's, a parameter's); this branch makes
   them one. A point for its HLD: a pattern `(Tup q r)` has `Tup` as its head, a shape's
   `(Tup c ...)` has none ([[B253]]).
+- 2026-11-28, Claude: planned in `patterns` (`doc/hl_rqmt/patterns.md`, accepted).

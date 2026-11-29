@@ -1,0 +1,17 @@
+# B261: patterns step 4: patterns everywhere
+
+kind: task
+state: open
+priority: normal
+found: patterns, 2026-11-28
+fixed:
+where: `src/cdy/core.cdy`, `src/cdy/*.cdy` (the rewrite)
+refs: [[B17]], [[expr.let]], [[expr.functions]]
+
+Step 4 of `doc/hl_rqmt/patterns.md`. `let` and parameters take irrefutable patterns, a
+refutable one an error (Question 5); `((a b) init)` an error, `((Tup a b) init)` the way
+(Question 4), the translator's 241 rewritten, in two bootstrap steps.
+
+## Notes
+
+- 2026-11-28, Claude: filed on the HLD's acceptance (the owner, 2026-11-28).

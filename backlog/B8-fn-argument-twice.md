@@ -23,3 +23,7 @@ The translator should fail:
 ```expect-error
 must be different
 ```
+
+## Notes
+
+- 2026-11-28, Claude: planned in `patterns` (`doc/hl_rqmt/patterns.md`, accepted).

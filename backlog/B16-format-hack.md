@@ -27,3 +27,4 @@ From `doc/archive/leaks_imvp_py_translator.md` ("`format` (from smz)").
   file gets. `format` as a macro closes this with no rule of its own: it would read its
   holes when it is expanded, in order. It needs macro code to read forms from text, the
   reader being the translator's today (`read.cdy`), perhaps through `translator.cdy`.
+- 2026-11-28, Claude: planned in `patterns` (`doc/hl_rqmt/patterns.md`, accepted).

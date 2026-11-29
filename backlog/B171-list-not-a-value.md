@@ -34,3 +34,4 @@ and a value, with a spelling for each, and the call kept a Python tuple literal.
   rule makes it an `(Fn () (List a))`. Not filed as its own item yet.
 - 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `patterns`
   (`python_complete.md`, "The branches").
+- 2026-11-28, Claude: planned in `patterns` (`doc/hl_rqmt/patterns.md`, accepted).

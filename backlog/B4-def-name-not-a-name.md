@@ -23,3 +23,7 @@ The translator should say what a `def` looks like, as `(def)` does:
 ```expect-error
 def: expected (def name init)
 ```
+
+## Notes
+
+- 2026-11-28, Claude: planned in `patterns` (`doc/hl_rqmt/patterns.md`, accepted).
