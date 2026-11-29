@@ -30,3 +30,14 @@ modules a macro file imports. What a refactoring would take up:
 
 - 2026-11-28, Claude: filed at the owner's request; the model written down as
   [[macros.times]] in `macros-2`.
+- 2026-11-28, the owner, reading the `patterns` HLD: "Making me wonder if we'd need
+  macros (in current form) at all with this?" Claude: patterns don't replace macros
+  (`cond`'s laziness, `put`'s mixed types, `deftest`'s definitions and captured text,
+  macros that write definitions all need code, not values), but they change how macros
+  are written: forms are values of a sum, so a macro's body can take them apart with
+  nested patterns, not `list-items` and `sym-name`. Beyond that, an option for this
+  refactoring once `patterns` is done: **pattern macros**, as Scheme's `syntax-rules`
+  and Rust's `macro_rules!`, a macro a list of form patterns and templates with no code
+  run while translating, so no macro file, helper, interpreter run or helper hygiene for
+  most macros (`cond` would be one); procedural macros, as today's, kept for the rest
+  (`deftest`). To decide after `patterns`, as the owner agreed.
