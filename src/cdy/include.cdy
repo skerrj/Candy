@@ -1,10 +1,11 @@
-;;; Include: reading a program's files. A program is modules (doc/hl_rqmt/modules.md):
+;;; Include: finding a program's files. A program is modules (doc/hl_rqmt/modules.md):
 ;;; `(import name)` at top level imports `name.cdy`, found in the importing file's
-;;; directory, or else in the library's, next to the translator (`(import name (a b))` too, its names listed; its shape is special.cdy's), and read-modules returns each module after those it imports. A cycle is an
-;;; error. Every file but the prelude itself also imports the prelude (prelude.cdy, next to
-;;; the translator). `(import-macros name)` stays, with `name.cdy`'s path in place of the name, for
-;;; expand.cdy to load. A macro file is read as modules too (cdyc.cdy, load-macro-file;
-;;; doc/hl_rqmt/host_macros.md, step 4).
+;;; directory, or else in the library's, next to the translator (`(import name (a b))`
+;;; too, its names listed; its shape is special.cdy's). Every file but the prelude itself
+;;; also imports the prelude (prelude.cdy, next to the translator). `(import-macros name)`
+;;; is found the same way. expand.cdy reads a program, one top-level form at a time,
+;;; expanding and including as one loop (read-program; doc/hl_rqmt/macros_2.md, "One
+;;; loop"); this file finds what an import names, and the library.
 
 (import form)
 (import read)
@@ -23,30 +24,6 @@
 ;; An import: the imported module's key, where the import is, and the names it lists, if
 ;; it lists any (`(import m (a b))`), to make only those unqualified.
 (deft Imp ((key String) (pos Pos) (only (Maybe (List Form)))))
-
-;; The modules read so far, each after those it imports, and the keys read or being read.
-(deft Mods ((done (List Module)) (seen (Map String Bool))))
-
-;; The modules of the program whose top file is at `path`; the top module is last.
-(sig read-modules (Fn (String) (List Module)))
-(defn read-modules (path)
-  (checked-stems (add-module path (path-resolve path) (read-source path (slurp path)) (path-dir path) empty-list (Mods empty-list map.empty))))
-
-;; The modules of the program `text`, whose imports are found in the current directory.
-(sig text-modules (Fn (String) (List Module)))
-(defn text-modules (text)
-  (checked-stems (add-module "" "" (read-source "" text) "." empty-list (Mods empty-list map.empty))))
-
-;; `acc` with the module at `path` (whose key is `key`) and its imports added; `stack` holds
-;; the keys of the modules importing it, to catch a cycle.
-(sig add-module (Fn (String String (List Form) String (List String) Mods) Mods))
-(defn add-module (path key forms dir stack acc)
-  (let ((imports (++ (prelude-module key) (module-imports forms dir)))
-        (inner
-          (load-imports imports (++ stack (List key)) (assoc acc seen (map.set (get acc seen) key true)))))
-    (assoc inner done
-      (++ (get inner done)
-         (List (Module path key (path-stem path) (other-forms forms dir) (imp-list imports)))))))
 
 ;; The prelude, as an import of the module `key`, unless it is the prelude or a declaration
 ;; module.
@@ -71,54 +48,14 @@
       path
       (fail (format "the translator needs {name} next to it, in {dir}")))))
 
-;; The imports among `forms`: each imported file's path, with its Imp.
-(sig module-imports (Fn ((List Form) String) (List (Tup String Imp))))
-(defn module-imports (forms dir)
-  (let ((shape (import-shape nil)))
-    (map
-      (fn (form)
-        (let (((name only) (import-parts shape form))
-              (path (import-path "import" dir name (form-pos form))))
-          (Tup path (Imp (path-resolve path) (form-pos form) only))))
-      (filter is-import forms))))
-
-(sig imp-list (Fn ((List (Tup String Imp))) (List Imp)))
-(defn imp-list (imports) (map (fn (i) (let (((_name imp) i)) imp)) imports))
-
-;; `start` with the modules `imports` names read, unless they were already.
-(sig load-imports (Fn ((List (Tup String Imp)) (List String) Mods) Mods))
-(defn load-imports (imports stack start)
-  (fold
-    (fn (acc i)
-      (let (((path imp) i)
-            (key (get imp key)))
-        (cond
-          ((contains key stack)
-            (fail (format "{(pos-text (get imp pos))}import: cycle {(cycle-text stack key)}")))
-          ((map.has (get acc seen) key) acc)
-          (else (add-module path key (read-source path (slurp path)) (path-dir path) stack acc)))))
-    start
-    imports))
-
 ;; The cycle that importing `key` again closes, by stem: a -> b -> a.
 (sig cycle-text (Fn ((List String) String) String))
 (defn cycle-text (stack key)
   (let ((cycle (drop (find-index (fn (k) (= k key)) stack) stack)))
     (++ (string.join (map path-stem cycle) " -> ") " -> " (path-stem key))))
 
-;; `forms` without their imports; (import-macros name) as (import-macros "path").
-(sig other-forms (Fn ((List Form) String) (List Form)))
-(defn other-forms (forms dir)
-  (map (fn (form) (macro-import form dir)) (filter (fn (form) (not (is-import form))) forms)))
-
-;; The modules read, after checking that no two imported modules share a stem, which their
-;; names' prefix comes from (the top module's names have none).
-(sig checked-stems (Fn (Mods) (List Module)))
-(defn checked-stems (mods)
-  (let ((modules (get mods done))
-        (checked (unique-stems (slice modules 0 (- (len modules) 1)) map.empty)))
-    modules))
-
+;; True, unless two of `modules` (a program's but its top module) share a stem, which
+;; their names' prefix comes from.
 (sig unique-stems (Fn ((List Module) (Map String String)) Bool))
 (defn unique-stems (modules start)
   (let ((_seen
@@ -150,11 +87,13 @@
   (let ((items (list-items form)))
     (and (> (len items) 0) (= (sym-name (at items 0)) "import"))))
 
-;; import's shape, as special.cdy declares it (syntax.cdy).
+;; Each special form's shape, as special.cdy declares it (syntax.cdy), read once.
+(sig SHAPES (Map String (List Syntax)))
+(def SHAPES (let ((path (library-path "special.cdy"))) (declared-shapes (read-source path (slurp path)))))
+
+;; import's shape.
 (sig import-shape (Fn (Unit) (List Syntax)))
-(defn import-shape (_)
-  (let ((path (library-path "special.cdy")))
-    (declared-shape (read-source path (slurp path)) "import")))
+(defn import-shape (_) (map.at SHAPES "import"))
 
 ;; The import `form`'s module and the names it lists, if any, checked against `shape`.
 (sig import-parts (Fn ((List Syntax) Form) (Tup String (Maybe (List Form)))))

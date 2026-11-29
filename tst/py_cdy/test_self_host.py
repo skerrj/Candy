@@ -351,6 +351,11 @@ MACRO_FILE = """(defmacro twice (e) (quasi (+ (unq e) (unq e))))
         ("(import-macros mac)\n(put (helper 1))", "p.cdy:2:7: unknown name helper"),
         ("(import-macros mac)\n(defmacro twice (a) a)", "p.cdy:2:1: defmacro: twice is already a"),
         ("(import-macros cycle)", "cycle.cdy:1:1: import-macros: cycle.cdy imports itself"),
+        # ... so a template can't name one (macros-2 step 4, B251).
+        (
+            "(import-macros bad)\n(put (wrap 1))",
+            "bad.cdy:4:28: helper: a helper of bad, which runs only while translating",
+        ),
     ],
 )
 def test_macro_file_errors(
@@ -359,6 +364,9 @@ def test_macro_file_errors(
     monkeypatch.chdir(tmp_path)
     Path("mac.cdy").write_text(MACRO_FILE, encoding="utf-8")
     Path("cycle.cdy").write_text("(import-macros cycle)\n", encoding="utf-8")
+    Path("bad.cdy").write_text(
+        MACRO_FILE + "(defmacro wrap (e) (quasi (helper (unq e))))\n", encoding="utf-8"
+    )
     Path("p.cdy").write_text(src, encoding="utf-8")
     with pytest.raises(CandyFail, match=re.escape(message)):
         translate_file_with(t1, Path("p.cdy"))
@@ -581,9 +589,9 @@ def core_nodes(t1: ModuleType, value: object, found: list[Any]) -> list[Any]:
 def typed_core(t1: ModuleType, path: Path) -> list[Any]:
     """The Core nodes of the program at ``path``, as the checker typed them."""
     library = candy(t1, "expand.library-builtins")(None)
-    modules = candy(t1, "include.read-modules")(str(path))
+    ready = candy(t1, "expand.read-program")(str(path), candy(t1, "expander")(library))[0]
     tops = candy(t1, "check.type-check")(
-        candy(t1, "program-tops")(modules, candy(t1, "read.read-hole"), library), library
+        candy(t1, "program-tops")(ready, candy(t1, "read.read-hole"), library), library
     )
     return core_nodes(t1, tops, [])
 

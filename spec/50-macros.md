@@ -15,6 +15,48 @@ status: stable, since: macros
 (import-macros name)
 ```
 
+<a id="macros.times"></a>
+## Two times: translating and running
+
+A program's code runs at one of two times (since `macros-2`, gathered here; each rule's
+own section has its detail): **while translating**, on the translator's interpreter,
+which is **macro code**, or **at run time**, as the translated program. Each function
+belongs to one time, and is an error at the other.
+
+| Code | Where it is written | When it runs | It can call | Named in a template |
+|---|---|---|---|---|
+| a `defn` or `def` | a program file (one brought in by `import`) | at run time | the program's names | lands in the program: works ([[macros.hygiene]]) |
+| a `defmacro`'s body | a program file, or a macro file | while translating | macro code's base, the helpers of the macro files the file imports, and in a macro file its own helpers and imports ([[macros.macro-code]]); not a program file's own `defn`s ([[B255]]) | |
+| a helper, a macro file's `defn` | a macro file (one brought in by `import-macros`) | while translating | as a macro file's `defmacro` | an error: it doesn't exist at run time ([[macros.hygiene]]) |
+| a template, `(quasi ...)` | in a `defmacro`'s body | written while translating, run where it lands | its names mean what they do in the macro's file ([[macros.hygiene]]) | |
+| a hole, `(unq ...)` | in a template | while translating | as the `defmacro`'s body | |
+
+- **Macro code's base:** the built-ins, the prelude, `form` (`Form` and its helpers),
+  `string` and `translator`, which every piece of macro code imports implicitly.
+- **A file's kind is how it is brought in:** `(import name)` reads `name.cdy` as a
+  module, run-time code ([[programs.import]]); `(import-macros name)` as a macro file,
+  macro code ([[macros.import-macros]]). Nothing in the file says which (the `_macros`
+  suffix is a convention; [[B256]]).
+- **In order:** a macro is used only below the `defmacro` or `import-macros` that makes
+  it one, and a macro can expand into either, or an `import` ([[macros.defmacro]]).
+- **A template crosses from one time to the other:** what it writes is run-time code in
+  the user's file, so its names are qualified there ([[macros.hygiene]]), and a value
+  computed while translating goes in through a hole.
+
+```candy run
+(sig inc (Fn (Int) Int))
+(defn inc (n) (+ n 1))
+(defmacro bump (x) (quasi (inc (unq x))))
+(put (bump 3))
+```
+```expect
+4
+```
+
+```candy errors
+(sig dbl (Fn (Int) Int)) (defn dbl (n) (* 2 n)) (defmacro m (x) (dbl x)) (put (m 3)) => unknown name dbl
+```
+
 <a id="macros.defmacro"></a>
 ## defmacro
 
@@ -35,6 +77,50 @@ list (Scheme style), the macro gets all the arguments as one `(List Form)`.
 ```expect
 unless: yes
 10 42
+```
+
+A macro call is expanded wherever an expression can be: in a function's body, a `let`'s
+values and body, a `match`'s subject and clauses, a call's arguments. Not where a name
+is bound or defined (a parameter, a `let`'s name, a pattern), in a type, or in a quoted
+form: a macro's name there is left as written, and analysed as what it is there. Which
+parts of a special form are expressions is declared by its shape, in `special.cdy`
+(since `macros-2`: `(special let ((List (Tup Pattern Expr)) Expr))`).
+
+```candy run
+(defmacro twice (e) (quasi (* 2 (unq e))))
+(sig f (Fn (Int) Int))
+(defn f (n) (let ((m (twice n))) (match (Some m) ((Some k) (twice k)) ((None) 0))))
+(put (f 3) (fold (fn (acc x) (twice (+ acc x))) 0 (List 1 2)))
+```
+```expect
+12 8
+```
+
+```candy errors
+(defmacro twice (e) (quasi (* 2 (unq e)))) (put (match (Some 1) ((twice k) k) (else 0))) => twice is not a variant of a sum type
+```
+
+A file's top-level forms are read in order, one at a time (since `macros-2`;
+`doc/hl_rqmt/macros_2.md`, "One loop"): each is expanded until its head isn't a macro,
+and then a `defmacro` or an `import-macros` makes its macros for the forms after it, an
+`import` is read where it is ([[programs.import]]; its names are the whole module's), and
+a top-level `do`'s forms are read in its place ([[programs.top-do]]). So a macro can
+expand into a `defmacro`, an `import` or an `import-macros`, and a macro is used only
+below what makes it one.
+
+```candy run
+(defmacro defconst (name v) (quasi (defmacro (unq name) () (quo (unq v)))))
+(defconst seven 7)
+(defmacro use-math () (quasi (do (import math ()) (import string ()))))
+(use-math)
+(put (seven) (math.abs -2) (string.len "abc"))
+```
+```expect
+7 2 3
+```
+
+```candy errors
+(put (twice 3)) (defmacro twice (x) (quasi (* 2 (unq x)))) => twice: a macro is used only below the defmacro or import-macros that makes it one
 ```
 
 <a id="macros.macro-code"></a>
@@ -161,11 +247,17 @@ reserved for later, as a reader macro (`00-syntax.md`).
 every file sees (an operator too) or a prelude value, as the macro's own module sees
 it, is written qualified, `system.text` or `prelude.rest`, so the expansion means the
 same wherever it is used: a file's own `text` doesn't change `put` (since
-`host-macros`; [[programs.shadowing]]). A name the macro's module defines or imports,
-a special form's, a macro's, a type's and a variant's stay as written, so an expansion
-that calls a macro file's helper needs it where it is used (*for now*: [[B46]]); and a
-template that binds a built-in's name binds a qualified name, an error: `gensym` is
-the way.
+`host-macros`; [[programs.shadowing]]). A name (a value's, a type's or a variant's) that
+the macro's module imports from a module by name, `(import test (Test))`, is written
+qualified too, `test.Test`, and the module is imported where the expansion lands, with no
+names unqualified, as `(import test ())` does, unless that module imports it already
+(since `macros-2`; `doc/hl_rqmt/macros_2.md`, "Hygiene for module names"): so a user of
+`deftest` needn't import `test` ([[library.test]]). A macro file's own function, a
+helper, runs only while translating, so a template that names one is an error where the
+macro is defined: `helper: a helper of m, which runs only while translating, can't be in
+a template; unquote its result`. A special form's, a macro's and a local's names stay as
+written; and a template that binds a built-in's name binds a qualified name, an error:
+`gensym` is the way.
 
 ```candy run
 (defmacro size (e) (quasi (len (unq e))))
@@ -189,7 +281,10 @@ the way.
 
 `(gensym "x")` returns a new symbol, such as `x__1`, which no program can write, since
 the reader rejects `__` in a name (`00-syntax.md`). So a name a macro introduces can't
-capture the program's:
+capture the program's. Each is new in its translation: the count starts again with each
+translation, not each macro file, so a program's names come from it alone, the same each
+time it is translated, *lasting* (since `macros-2`; a translation's one state besides
+reading files, as Common Lisp's and Clojure's `gensym` count too):
 
 ```candy run
 (defmacro twice (e)

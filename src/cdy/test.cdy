@@ -2,7 +2,7 @@
 ;;; A test is a name and a function giving its checks, each a Check; test_macros.cdy's
 ;;; `deftest` and `check` write them. A program names its tests to `run`, from its `main`:
 ;;;
-;;;   (import test ())
+;;;   (import test ())           ; only to call test.run
 ;;;   (import-macros test_macros)
 ;;;   (deftest adds (check (= (+ 1 2) 3)))
 ;;;   (sig main (Fn ((List String)) Int))

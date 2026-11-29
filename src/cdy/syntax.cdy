@@ -1,20 +1,35 @@
 ;;; Syntax: a special form's shape, declared in special.cdy (doc/hl_rqmt/namespaces.md,
-;;; "import's shape, declared"). `(special import (ModName (Opt (List Name))))` says what
-;;; each of import's arguments is, as written: its syntax categories, capitalised as types
-;;; are but describing forms, not values. A form is checked against its shape, and the
-;;; error is written from it: `expected (import ModName [(Name*)])`. A special form
-;;; declared with no shape keeps its own rule (core.cdy).
+;;; "import's shape, declared"; doc/hl_rqmt/macros_2.md, "Shapes"). `(special import
+;;; (ModName (Opt (List Name))))` says what each of import's arguments is, as written: its
+;;; syntax categories, capitalised as types are but describing forms, not values. The
+;;; expander reads every special form's shape, for which parts are expressions
+;;; (expand.cdy, expand-by); `import` is checked against its shape too, and its error
+;;; written from it: `expected (import ModName [(Name*)])`. Every other special form keeps
+;;; its own rule in analyse (core.cdy).
 
 (import form)
 (import string ())
+(import map ())
 
-;; A syntax category: `Name` (a symbol), `ModName` (a module path, `lib/util`, a symbol),
-;; `(List c)` (a parenthesised list of c's) and `(Opt c)` (c, or nothing; only at the end).
+;; A syntax category: `Name` (a symbol being defined or bound), `ModName` (a module path,
+;; `lib/util`, a symbol), `Type` (a type), `Pattern` (a name or a pattern), `Expr` (an
+;; expression, the only category the expander expands), `Form` (a form taken as it is),
+;; `(List c)` (a parenthesised list of c's), `(Tup c ...)` (a parenthesised group, one
+;; of each: a let binding's `(Pattern Expr)`), and, only at the end, `(Opt c)` (c, or
+;; nothing) and `(Rest c)` (the rest of the form, each a c). `List`, `Tup` and `Rest` mean
+;; what they do in a type, of forms: any number of one category, one of each, and the rest
+;; (as a sig's `(Rest t)`); in a shape they have no head, `((x 1) (y 2))`.
 (deft Syntax
   (SynName)
   (SynModName)
+  (SynType)
+  (SynPattern)
+  (SynExpr)
+  (SynForm)
   (SynList ((item Syntax)))
-  (SynOpt ((item Syntax))))
+  (SynTup ((items (List Syntax))))
+  (SynOpt ((item Syntax)))
+  (SynRest ((item Syntax))))
 
 ;; The shape `form`, from special.cdy (`(ModName (Opt (List Name)))`), each argument's
 ;; category; `where` starts its error.
@@ -25,12 +40,12 @@
       (let ((shape (map (fn (item) (read-syntax item where)) items))
             (last (- (len shape) 1)))
         (if (any (fn (i) (and (is-opt (at shape i)) (< i last))) (range 0 (len shape)))
-          (fail (++ where "special.cdy: (Opt c) may only be last"))
+          (fail (++ where "special.cdy: (Opt c) and (Rest c) may only be last"))
           shape)))
     (else (fail (++ where "special.cdy: a shape is a list of syntax categories, (ModName (Opt (List Name)))")))))
 
 (sig is-opt (Fn (Syntax) Bool))
-(defn is-opt (c) (match c ((SynOpt _) true) (else false)))
+(defn is-opt (c) (match c ((SynOpt _) true) ((SynRest _) true) (else false)))
 
 ;; The syntax category `form` (Name, ModName, (List c), (Opt c)).
 (sig read-syntax (Fn (Form String) Syntax))
@@ -40,9 +55,17 @@
     (cond
       ((= (sym-name form) "Name") SynName)
       ((= (sym-name form) "ModName") SynModName)
+      ((= (sym-name form) "Type") SynType)
+      ((= (sym-name form) "Pattern") SynPattern)
+      ((= (sym-name form) "Expr") SynExpr)
+      ((= (sym-name form) "Form") SynForm)
       ((and (= head "List") (= (len items) 2)) (SynList (read-syntax (at items 1) where)))
+      ((and (= head "Tup") (> (len items) 1)) (SynTup (map (fn (i) (read-syntax i where)) (rest items))))
       ((and (= head "Opt") (= (len items) 2)) (SynOpt (read-syntax (at items 1) where)))
-      (else (fail (++ where "special.cdy: a syntax category is Name, ModName, (List c) or (Opt c)"))))))
+      ((and (= head "Rest") (= (len items) 2)) (SynRest (read-syntax (at items 1) where)))
+      (else
+        (fail
+          (++ where "special.cdy: a syntax category is Name, ModName, Type, Pattern, Expr, Form, (List c), (Tup c ...), (Opt c) or (Rest c)"))))))
 
 ;; Whether `args`, a special form's arguments, fit `shape`.
 (sig fits-shape (Fn ((List Syntax) (List Form)) Bool))
@@ -51,6 +74,7 @@
     (= (len args) 0)
     (match (at shape 0)
       ((SynOpt item) (or (= (len args) 0) (fits-shape (++ (List item) (rest shape)) args)))
+      ((SynRest item) (all (fn (f) (fits-syntax item f)) args))
       (else
         (and (> (len args) 0) (fits-syntax (at shape 0) (at args 0)) (fits-shape (rest shape) (rest args)))))))
 
@@ -64,7 +88,10 @@
       (match form
         ((Lst items _) (all (fn (f) (fits-syntax item f)) items))
         (else false)))
-    ((SynOpt item) (fits-syntax item form))))
+    ((SynTup items) (match form ((Lst parts _) (fits-shape items parts)) (else false)))
+    ((SynOpt item) (fits-syntax item form))
+    ((SynRest item) (fits-syntax item form))
+    (else true)))
 
 ;; The special form `name` with `shape`, as its error writes it: (import ModName [(Name*)]).
 (sig shape-text (Fn (String (List Syntax)) String))
@@ -76,19 +103,24 @@
   (match c
     ((SynName) "Name")
     ((SynModName) "ModName")
+    ((SynType) "Type")
+    ((SynPattern) "Pattern")
+    ((SynExpr) "Expr")
+    ((SynForm) "Form")
     ((SynList item) (format "({(syntax-text item)}*)"))
-    ((SynOpt item) (format "[{(syntax-text item)}]"))))
+    ((SynTup items) (++ "(" (string.join (map syntax-text items) " ") ")"))
+    ((SynOpt item) (format "[{(syntax-text item)}]"))
+    ((SynRest item) (format "{(syntax-text item)}*"))))
 
-;; The shape special.cdy (its forms, `decls`) declares for the special form `name`, or an
-;; empty list if it declares none.
-(sig declared-shape (Fn ((List Form) String) (List Syntax)))
-(defn declared-shape (decls name)
-  (let ((found (filter
-                 (fn (form)
-                   (let ((items (list-items form)))
-                     (and (= (len items) 3) (= (sym-name (at items 0)) "special") (= (sym-name (at items 1)) name))))
-                 decls)))
-    (if (= (len found) 0)
-      empty-list
-      (let ((form (at found 0)))
-        (read-shape (at (list-items form) 2) (pos-text (form-pos form)))))))
+;; Each special form's shape, as special.cdy (its forms, `decls`) declares it, by name; a
+;; special form declared with no shape has none.
+(sig declared-shapes (Fn ((List Form)) (Map String (List Syntax))))
+(defn declared-shapes (decls)
+  (fold
+    (fn (acc form)
+      (let ((items (list-items form)))
+        (if (and (= (len items) 3) (= (sym-name (at items 0)) "special"))
+          (map.set acc (sym-name (at items 1)) (read-shape (at items 2) (pos-text (form-pos form))))
+          acc)))
+    map.empty
+    decls))

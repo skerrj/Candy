@@ -1,10 +1,10 @@
 # B46: Macro templates aren't hygienic across modules
 
 kind: leak
-state: open
+state: done
 priority: normal
 found: modules, 2026-10-19
-fixed:
+fixed: macros-2, 2026-11-27
 where: `src/cdy/expand.cdy`
 refs: [[macros.quoting]]
 
@@ -27,3 +27,8 @@ does, once qualified names exist. From `doc/archive/leaks_modules.md`.
   `host_macros.md`'s Question 2).
 - 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `macros-2`
   (`python_complete.md`, "The branches").
+- 2026-11-26, Claude: planned in `macros-2` (`doc/hl_rqmt/macros_2.md`, accepted).
+- 2026-11-27, Claude: done in `macros-2` step 4 ([[B251]], [[macros.hygiene]]): a template's name
+  from an imported module is written qualified and its module imported where the
+  expansion lands; a helper in a template is an error.
+- 2026-11-28, the owner: ticked in review.

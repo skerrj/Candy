@@ -1,7 +1,8 @@
 # Macros, the second pass (HLD)
 
-**Status: draft (2026-11-26), for branch `macros-2`. Epic: `python_complete.md` (its
-tenth branch, re-planned 2026-11-25). After tag `numbers`.** What `host-macros` left of
+**Status: accepted (2026-11-26), with the answers to its questions, as proposed (tasks
+[[B248]] to [[B252]]); for branch `macros-2`. Epic: `python_complete.md` (its tenth
+branch, re-planned 2026-11-25). After tag `numbers`.** What `host-macros` left of
 the macro system: a macro that can expand into `import`, `import-macros` or `defmacro`,
 by expanding and including a module's forms as one loop, in order ([[B224]], [[B44]]);
 a template that can call the functions its macro file imports, wherever it is used
@@ -156,11 +157,11 @@ Common Lisp's `gensym` and Clojure's are counters too. The item closes as decide
 | `(List c)` | a parenthesised list of c's | its items, by `c` |
 | `(Opt c)` | c, or nothing (only last) | by `c` |
 | `(Rest c)` | the rest of the form, each a c (only last) | by `c` |
-| `(Group c ...)` | a parenthesised group, one of each (`(name init)`) | by each |
+| `(Tup c ...)` | a parenthesised group, one of each (`(name init)`), as a tuple type | by each |
 
 `special.cdy` declares each special form with its shape (`(special defn (Name (List
-Name) Expr))`, `(special let ((List (Group Pattern Expr)) Expr))`, `(special match (Expr
-(Rest (Group Pattern Expr))))`), and `expand-form` expands a special form's parts by
+Name) Expr))`, `(special let ((List (Tup Pattern Expr)) Expr))`, `(special match (Expr
+(Rest (Tup Pattern Expr))))`), and `expand-form` expands a special form's parts by
 it: no list of its own. `analyse` keeps its own rules (and errors) for every form but
 `import`, as now; a shape that a form doesn't fit is left to `analyse` to reject, so
 the expander never gives a worse error than today. The shapes are *lasting*: the
@@ -195,39 +196,127 @@ before its first form, so the one loop changes nothing for it.
    `special.cdy`; `expand-form` driven by them; [[macros.defmacro]] saying what is
    expanded (not a binding's name, a type or a quoted form), unchanged in effect; the
    editor grammar's test still passing.
+   *Done (2026-11-26). As built:* `syntax.cdy`'s categories grow by `Type`, `Pattern`,
+   `Expr`, `Form`, `(Tup c ...)` and `(Rest c)`; `special.cdy` declares all 20 special
+   forms' shapes, read once into `include.cdy`'s `SHAPES` (`declared-shapes`), which
+   `import`'s check uses too, instead of rereading `special.cdy` at each import.
+   `expand-form` expands a special form's parts by its shape (`expand-by`,
+   `expand-as`): `expand-after`, `expand-clauses` and its list of forms left whole are
+   gone; where a form doesn't fit, the parts left over are expanded as expressions, as
+   the old rules did with a malformed `let`. Unchanged in effect: the new `bin` translates
+   `boot/111`'s source to `boot/111`'s `bin`, byte for byte. [[macros.defmacro]] says what
+   is expanded, with an example of each. The step needs `old-library` staging, since
+   the translator before can't read the new categories in `special.cdy` (as
+   `collections` step 2 did with `system.cdy`). The group is named `Tup` (the owner, at
+   step 1; proposed as `Group`), as `List` and `Rest` are named for their types: one of
+   each category, as a tuple type is one of each type.
 2. **gensym's count once per translation** ([[B43]]): the restart moved to the
    translation's entry points; [[macros.gensym]] says so, *lasting*.
+   *Done (2026-11-26). As built:* `cdyc.cdy`'s `expander`, made once per translation
+   (`program-tops`, for the translator and the interpreter alike, and
+   `load-macro-code`), restarts the count first; `load-macro-tops` no longer does.
+   [[macros.gensym]] says the count is the translation's, *lasting*. Checked: a program
+   whose own `defmacro` and imported macro file both call `gensym` gets `x__1` to
+   `x__4`, the same on both implementations, and the same output translated twice in
+   one process. The step's commit carries step 1's `STAGING` entry
+   (`script/bootstrap.py`).
 3. **One loop** ([[B224]], [[B44]]): `expand-module`; a macro above its `defmacro` an
    error; a macro that expands into `import`, `import-macros` or `defmacro`, with
    examples in [[macros.defmacro]] and [[programs.import]]; [[programs.top-do]]'s
    exception gone.
+   *Done (2026-11-26). As built:* `expand.cdy`'s `read-program` and `read-text`
+   (`expand-module`, `run-module`, and a `run-pass` loop over a `Pass`, the module's
+   state: its forms left and kept, its imports, macro imports, own macros, macros,
+   defmacros, and the program's `Reading`); `include.cdy` keeps only finding what an
+   import names (its `read-modules`, `add-module` and the rest are gone), and `cdyc.cdy`
+   reads a program with it (`translate-ready`, `interpret-ready`), a macro file too
+   (`load-macro-file` runs `run-module` as a macro file's: its defmacros collected, not
+   loaded, the modules macro code always has read already). A program's own defmacros are
+   loaded as a group before the next other form, again when another has come since. A
+   macro used above its `defmacro` or `import-macros` is an error, found once the module
+   is read (`no-stray-calls`, by the shapes): `twice: a macro is used only below the
+   defmacro or import-macros that makes it one`; one spec example did, none of the test
+   programs. Examples: a macro that defines a macro, one that imports (`use-math`), and
+   B224's `(use-tests)`. The translator's time is unchanged (1.44 to 1.46 s); the spec's,
+   about 7% more (12.9 s for six files, against 12.1 s on `boot/113`). A `format` hole is
+   still expanded with the module's final macros, above its `defmacro` too (holes are read
+   in analyse, *for now*: [[B16]]).
 4. **Hygiene for module names** ([[B46]]): `hygienic`'s new case, the implicit import,
    the error for a helper in a template; `test_macros.cdy` written so; [[macros.hygiene]]
    and [[library.test]].
+   *Done (2026-11-27). As built:* in macro code, `hygienic` writes a name of a module the
+   macro's module imports by name (or of its own, a program module's) marked,
+   `__test.Test`, which no program can write (`Scope`'s `marks`, `marks-of`;
+   `module-name`); expand.cdy writes a kept form's marked names plain (`kept-form`,
+   `unmarked`) and imports each module they name, with no names unqualified, unless the
+   module imports it already (`with-use`, through `MacroFile`'s new `uses`, the program
+   modules a macro file reads). A macro file's own function in a template is an error
+   where the macro is defined: `helper: a helper of bad, which runs only while
+   translating, can't be in a template; unquote its result` (`test_self_host.py`'s
+   `test_macro_file_errors`). `test_macros.cdy` imports `test (Test Pass Fail)` and writes
+   them plain; [[library.test]] has an example with no `(import test ())`. A type's and a
+   variant's names are now qualified as a value's are, which the HLD's text implied. The
+   translator's time: 1.49 s (1.45 before).
 5. **Docs:** the library beside the translator decided ([[B64]], `bin/README.md`);
    CLAUDE.md, the epic's tenth branch *done*; "Looking back".
+   *Done (2026-11-28). As built:* `bin/README.md` lists the 13 library files by what
+   reads them, and says a translator is its directory, *lasting*; CLAUDE.md's history,
+   macros and `bin`; the epic's tenth branch *done*, its six items done in its table;
+   "Looking back", below. With the owner's go, [[B253]] too: `spec/README.md`, "Terms
+   and types", the flattened table, a word a term or a type in two worlds.
+
+## Looking back
+
+What the branch taught, and what a later one will meet again:
+
+- **Reading in order makes a macro a definition with a place.** A function can be used
+  above its `defn`, a macro now only below its `defmacro`: the loop that lets a macro
+  write an `import` is the one that reads forms in order. Only one spec example broke,
+  and no test program; `format`'s holes, read in analyse, still see the whole module's
+  macros ([[B16]]), which `format` as a macro would mend.
+- **A name that crosses worlds needs to say which one.** A template is written in the
+  macro file's world and lands in its user's; the mark, `__test.Test`, carries the
+  module through expansion, which no program can write, and the import comes with it.
+  The cost was small: 1.45 to 1.49 s translating the translator.
+- **A file's functions live on one side of translation.** A macro file's `defn`s run
+  only while translating, a program file's only at run time, so each is an error on the
+  other side: a mirror the owner's questions found, with where hygiene's line falls
+  ([[B254]], [[B255]], [[B256]]). Asking where a rule's line is finds its edges, as an
+  example on both implementations did in `numbers`.
+- **One word at two levels is a thing to explain once.** `Tup` for a shape's fixed group
+  made `List`, `Tup` and `Rest` mean one arrangement as terms and as types, over a
+  program's values and over forms ([[B253]]); `spec/README.md` says it, once.
+- **mypy types a fold's start by its shape** ([[B184]]), again: a literal `map.empty`
+  failed T2's `mypy --strict`, mended with a typed parameter, as before.
 
 ## Questions
 
 1. **Scope:** the six items, with the one loop (proposed); or the one loop left for
    later and [[B44]] a better error only (smaller, but [[B46]]'s implicit import needs
    the loop).
+   *Answer (2026-11-26, the owner): as proposed.*
 2. **A macro above its `defmacro`:** an error, as in Racket and Clojure (proposed); or
    still allowed, by collecting a file's `defmacro`s first (keeps today's rule, but a
    returned `defmacro` would then be the only one that is positional).
+   *Answer (2026-11-26, the owner): as proposed.*
 3. **An import's names:** visible to the whole module, as now (proposed); or only to the
    forms below the import (Racket's rule for macros, not for names in Candy, whose
    analysis is after expansion).
+   *Answer (2026-11-26, the owner): as proposed.*
 4. **`gensym`:** a counter restarted once per translation, decided *lasting* (proposed);
    or a supply passed through the interpreter to each macro call (pure, but every call
    of macro code would carry and return it).
+   *Answer (2026-11-26, the owner): as proposed.*
 5. **Hygiene for module names:** a template's imported names qualified, their module
    imported where the expansion lands, a macro-time helper in a template an error
    (proposed); or macro files' helpers emitted into the program too, so a template can
    call them (they would then have to be ordinary code, checked twice).
+   *Answer (2026-11-26, the owner): as proposed.*
 6. **The library:** beside the translator, *lasting* (proposed); or embedded in the
    translated translator as text, so one file is a whole translator (a 13-file string
    table in `cdy_translator.py`, rebuilt with it).
+   *Answer (2026-11-26, the owner): as proposed.*
 7. **Shapes:** the categories in the table, declared for every special form, read by
    the expander only (proposed); or read by `analyse` too, its errors written from them
    (as `import`'s are), a larger change to `core.cdy`.
+   *Answer (2026-11-26, the owner): as proposed.*

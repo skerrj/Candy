@@ -894,8 +894,8 @@ def capture_output[A](f: Callable[[None], A]) -> tuple[A, str]:
 
 
 def restart_fresh_names(_: None) -> None:
-    """Restart the count of ``fresh_name``, as the translator does each time it loads macro
-    code, so a program's translation doesn't depend on what was translated before it."""
+    """Restart the count of ``fresh_name``, as the translator does once per translation, so a
+    program's translation depends on it alone (spec/50-macros.md, macros.gensym)."""
     _FRESH[0] = itertools.count(1)
 
 

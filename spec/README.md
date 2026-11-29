@@ -36,6 +36,30 @@ examples use features a later file specifies (`00-syntax.md` uses `defn`, `if` a
 | `50-macros.md` | `defmacro`, quoting, `gensym`, macro files (`import-macros`), `cond` as a macro |
 | `60-library.md` | the built-ins, the prelude, `format`, and errors (panics and `Result`) |
 
+## Terms and types
+
+Some words name a thing at more than one level (since `macros-2`, [[B253]]): `List`,
+`Tup` and `Rest`, and `Form` and `Expr`. A word is a **term**, which builds a value (and,
+in a pattern, takes one apart), or a **type**, which describes values; and there are two
+worlds of values, a program's and forms, which macro code and `special.cdy` work on.
+
+| | Term (builds; in a pattern, takes apart) | Type (describes) |
+|---|---|---|
+| a program's values | `(List 1 2)`, `(Tup q r)`, `(Some x)` | `(List Int)`, `(Tup Int String)`, `(Maybe a)` |
+| forms (macro code, `special.cdy`) | `(Lst ...)`, a written `((x 1))` | `(List (Tup Pattern Expr))` |
+
+- **A pattern is a term read backwards:** the form that builds a value takes it apart,
+  `(Tup 1 2)` and `(Tup q r)` ([[match.tup]]).
+- **A shape is a type whose values are forms** ([[macros.defmacro]]): `Name`, `Expr`,
+  `Pattern` and `Type` are kinds of `Form`, and `List`, `Tup` and `Rest` mean one
+  arrangement at both levels: any number of one kind, one of each, the rest.
+- **A form doesn't carry its meaning,** as a value doesn't: its shape gives it one, as a
+  type gives a value one. `((x 1))` is a `let`'s bindings by `let`'s shape, a call
+  anywhere else.
+
+`Opt` (a shape's part that may be left off) and `Maybe` (a value that may be missing)
+are the one pair named apart at the two levels, since a part left off isn't a value.
+
 ## Writing a spec file
 
 A spec file starts with a title and a status line:

@@ -23,25 +23,31 @@
 
 ;; --- the whole translator: forms in, Python source out ---
 
-;; A module with its macros expanded: its forms, its macros (format holes are expanded with
-;; them), and what it exports.
-(deft Ready ((module Module) (forms (List Form)) (macros (Map String Macro)) (exports Exports)))
+;; The program `ready` (doc/hl_rqmt/modules.md), read and expanded (expand.cdy,
+;; read-program), the top module last, as one Python module. Each module is analysed on
+;; its own, seeing what it imports; then their definitions are type-checked (check.cdy),
+;; lowered and emitted together. `parse` reads the forms in `format` holes, at the hole's
+;; position: read-hole (see translate-text).
+(sig translate-ready (Fn ((List Ready) (Fn (String Pos) (List Form)) (Map String Builtin)) String))
+(defn translate-ready (ready parse builtins)
+  (python-of (type-check (program-tops ready parse builtins) builtins) (top-stem ready)))
 
-;; The program `modules` (doc/hl_rqmt/modules.md), the top module last, as one Python
-;; module. Each module is expanded and analysed on its own, seeing what it imports; then
-;; their definitions are type-checked (check.cdy), lowered and emitted together. `parse`
-;; reads the forms in `format` holes, at the hole's position: read-hole (see translate-text).
-(sig translate-modules (Fn ((List Module) (Fn (String Pos) (List Form))) String))
-(defn translate-modules (modules parse)
-  (let ((builtins (library-builtins nil)))
-    (python-of (type-check (program-tops modules parse builtins) builtins) (get (at modules (- (len modules) 1)) stem))))
+;; The top module's stem, whose names have no prefix.
+(sig top-stem (Fn ((List Ready)) String))
+(defn top-stem (ready) (get (get (at ready (- (len ready) 1)) module) stem))
 
 ;; The Expander for a translation: the built-ins read once, the macro world's base analysed
-;; once, and the prelude's macros loaded once, for every module ([[B66]], [[B62]]).
+;; once, and the prelude's macros loaded once, for every module ([[B66]], [[B62]]). Made
+;; once per translation, it first restarts gensym's count (restart-fresh-names), so that a
+;; translation's names come from its program alone, not from the translations before it
+;; (macros.gensym, *lasting*): once, not at each load of macro code, since a module's
+;; loads can come between its expansions.
 (sig expander (Fn ((Map String Builtin)) Expander))
 (defn expander (builtins)
-  (let ((base (macro-base builtins)))
-    (new-expander builtins (load-macro-file builtins base) (load-own-macros builtins base))))
+  (do
+    (restart-fresh-names nil)
+    (let ((base (macro-base builtins)))
+      (new-expander builtins (load-macro-file builtins base) (load-own-macros builtins base)))))
 
 ;; --- the macro world (doc/hl_rqmt/host_macros.md) ---
 
@@ -68,7 +74,7 @@
         (Loaded
           (path-resolve prelude-path)
           prelude-exports
-          (analyse-module prelude-forms prelude-exports empty-list map.empty builtins read-hole map.empty false))
+          (analyse-module prelude-forms prelude-exports empty-list map.empty builtins read-hole map.empty false ""))
         (Loaded
           (path-resolve form-path)
           form-exports
@@ -76,7 +82,7 @@
             form-forms
             form-exports
             (List (Import prelude-exports NOWHERE None) (Import translator NOWHERE None))
-            map.empty builtins read-hole map.empty false))))))
+            map.empty builtins read-hole map.empty false ""))))))
 
 ;; What the library's declaration module `name` declares, its built-ins.
 (sig declaration-exports (Fn (String) Exports))
@@ -96,44 +102,60 @@
     (Import (declaration-exports "string") NOWHERE (Some empty-list))))
 
 ;; How a macro file is loaded (expand.cdy's Expander, `load-file`), with `builtins` and the
-;; macro world's `base`: read as modules (include.cdy, read-modules), its imports real, the
-;; modules it imports expanded as a program's (each with the macros it imports and
-;; defines) and analysed as macro code (macro-module), and the file itself expanded as a
-;; macro file (expand.cdy,
-;; expand-macro-file) and analysed as macro code, of its own module (its stem), with
-;; macro code's imports and those of the macro files it imports (whose helpers it can
-;; call); then all of it, with the base and the macro files it imports, checked and loaded
-;; on the interpreter (load-macro-tops), its macros the functions of its defmacros.
+;; macro world's `base`: read as a program is (expand.cdy, run-module), its imports real,
+;; the modules it imports read and expanded as a program's (each with the macros it
+;; imports and defines) and analysed as macro code (macro-module), and the file itself
+;; read as a macro file (its defmacros collected, not loaded, and its helpers expanded
+;; with the macros it imports) and analysed as macro code, of its own module (its stem),
+;; with macro code's imports and those of the macro files it imports (whose helpers it
+;; can call); then all of it, with the base and the macro files it imports, checked and
+;; loaded on the interpreter (load-macro-tops), its macros the functions of its
+;; defmacros.
 (sig load-macro-file
   (Fn ((Map String Builtin) MacroBase) (Fn (String Expander (List String)) (Tup MacroFile Expander))))
 (defn load-macro-file (builtins base)
   (fn (path ex loading)
-    (let ((modules (read-modules path))
-          (file (at modules (- (len modules) 1)))
-          (base-keys (map (fn (l) (get l key)) (get base modules)))
-          (others (filter (fn (m) (not (contains (get m key) base-keys))) (take (- (len modules) 1) modules)))
-          ((ready ex1) (expand-modules others ex))
-          ((expanded ex2) (expand-macro-file (get file forms) ex1 loading))
-          (files (get expanded files))
+    (let ((key (path-resolve path))
+          (base-seen (keys-seen (get base modules) map.empty))
+          (p (run-module key (read-source path (slurp path)) (path-dir path) empty-list true loading (Reading empty-list base-seen ex)))
+          (ready (get (get p r) done))
+          (ex2 (get (get p r) ex))
+          (builtins-checked (unique-names (get p defs) builtins map.empty))
+          (forms (++ (get p kept) (macro-program (get p defs) builtins)))
+          (files (get (get p imported) files))
           (deps (add-loaded (concat (map (fn (f) (get f modules)) files)) empty-list))
           (by-key (loaded-exports (++ (get base modules) deps) (exports-by-key ready)))
-          (stem (get file stem))
-          (exports (module-exports (get expanded forms) stem))
-          (macros (get expanded macros))
+          (stem (path-stem path))
+          (exports (module-exports forms stem))
+          (macros (get p macros))
+          (imports (get p imports))
           (own-imports
-            (++ (imported (get file imports) by-key) (implicit-imports base (get file imports) by-key) (file-imports files)))
+            (++ (imported imports by-key) (implicit-imports base imports by-key) (file-imports files)))
           (mine
             (++ (map (fn (r) (macro-module r base by-key builtins)) ready)
                (List
                  (Loaded
-                   (path-resolve path)
+                   key
                    exports
                    (analyse-module
-                     (get expanded forms) exports own-imports map.empty builtins
-                     (fn (text where) (expand-all (read-hole text where) macros)) macros true)))))
+                     forms exports own-imports map.empty builtins
+                     (fn (text where) (expand-all (read-hole text where) macros)) macros true stem)))))
           (all (add-loaded mine deps))
           (run (load-macro-tops builtins (++ (get base modules) all) empty-list)))
-      (Tup (MacroFile (path-resolve path) (macro-list (get expanded defs) (fn (name) (run (global-key stem name)))) all) ex2))))
+      (Tup
+        (MacroFile key (macro-list (get p defs) (fn (name) (run (global-key stem name)))) all (module-uses ready))
+        ex2))))
+
+;; The program modules `ready`, a macro file's, each as its stem and path (MacroFile's
+;; `uses`).
+(sig module-uses (Fn ((List Ready)) (List (Tup String String))))
+(defn module-uses (ready)
+  (map (fn (r) (let ((m (get r module))) (Tup (get m stem) (get m path)))) ready))
+
+;; `start` with the keys of the modules `loaded`, as read already. (A parameter, not a
+;; literal empty map: mypy types a fold's start by its shape, [[B184]].)
+(sig keys-seen (Fn ((List Loaded) (Map String Bool)) (Map String Bool)))
+(defn keys-seen (loaded start) (fold (fn (m l) (map.set m (get l key) true)) start loaded))
 
 ;; The module `r`, which a macro file imports, analysed as macro code, since it runs only
 ;; while translating: it can quote, and sees what macro code imports implicitly, as the
@@ -153,7 +175,8 @@
         builtins
         (fn (text where) (expand-all (read-hole text where) macros))
         macros
-        true))))
+        true
+        ""))))
 
 ;; How a file's own defmacros are loaded (expand.cdy's Expander, `load-own`): their defns
 ;; analysed as macro code of no module (""), as a top module's names have none, importing
@@ -170,17 +193,15 @@
       (load-macro-tops
         builtins
         (++ (get base modules) deps)
-        (analyse-module forms (module-exports forms "") imports map.empty builtins read-hole map.empty true)))))
+        (analyse-module forms (module-exports forms "") imports map.empty builtins read-hole map.empty true "")))))
 
 ;; The macro program of the modules `loaded` and the definitions `tops`, type-checked as a
 ;; program is (check.cdy; doc/hl_rqmt/host_macros.md, "What checking macro code checks")
 ;; and loaded on the interpreter (interp_macros.cdy): the function each of its defns is, by
-;; its key (global-key). Each load restarts gensym's count (restart-fresh-names), so a
-;; translation's names don't depend on the translations before it.
+;; its key (global-key).
 (sig load-macro-tops (Fn ((Map String Builtin) (List Loaded) (List Top)) (Fn (String) (Fn ((List Form)) Form))))
 (defn load-macro-tops (builtins loaded tops)
-  (let ((all (type-check (++ (concat (map (fn (l) (get l tops)) loaded)) tops) builtins)))
-    (do (restart-fresh-names nil) (macro-runner all))))
+  (macro-runner (type-check (++ (concat (map (fn (l) (get l tops)) loaded)) tops) builtins)))
 
 ;; `start` with the modules `loaded` added, each once, in order.
 (sig add-loaded (Fn ((List Loaded) (List Loaded)) (List Loaded)))
@@ -206,36 +227,11 @@
     (fn (f) (let ((modules (get f modules))) (Import (get (at modules (- (len modules) 1)) exports) NOWHERE None)))
     files))
 
-;; The definitions of the program `modules`, analysed (see translate-modules); not yet
+;; The definitions of the program `ready`, analysed (see translate-ready); not yet
 ;; type-checked (check.cdy).
-(sig program-tops (Fn ((List Module) (Fn (String Pos) (List Form)) (Map String Builtin)) (List Top)))
-(defn program-tops (modules parse builtins)
-  (let (((ready _ex) (expand-modules modules (expander builtins)))
-        (by-key (exports-by-key ready))
-        (elsewhere (elsewhere-names (exports-of ready))))
-    (analyse-modules ready by-key elsewhere builtins parse)))
-
-;; Each of `modules` with its macros expanded. A declaration module (translator.cdy) exports
-;; what it declares, its built-ins, as well as what its definitions, ordinary Candy,
-;; define (doc/hl_rqmt/stdlib.md, Question 2). With them, `ex` with the macro files they
-;; loaded, handed on from each module to the next, so each loads once ([[B63]]).
-(sig expand-modules (Fn ((List Module) Expander) (Tup (List Ready) Expander)))
-(defn expand-modules (modules ex)
-  (fold
-    (fn (acc m)
-      (let (((done e) acc)
-            (declaring (is-declaration (get m key)))
-            (all (get m forms))
-            ((forms macros e1) (expand-program (if declaring (definitions all) all) e))
-            (own (module-exports forms (get m stem))))
-        (Tup (++ done (List (Ready m forms macros (if declaring (with-declared own all (get m stem)) own)))) e1)))
-    (Tup NO_READY ex)
-    modules))
-
-;; No modules: a typed start for expand-modules' fold, which mypy would type by its shape,
-;; an empty tuple ([[B184]]).
-(sig NO_READY (List Ready))
-(def NO_READY empty-list)
+(sig program-tops (Fn ((List Ready) (Fn (String Pos) (List Form)) (Map String Builtin)) (List Top)))
+(defn program-tops (ready parse builtins)
+  (analyse-modules ready (exports-by-key ready) (elsewhere-names (exports-of ready)) builtins parse))
 
 (sig exports-by-key (Fn ((List Ready)) (Map String Exports)))
 (defn exports-by-key (ready)
@@ -261,7 +257,8 @@
             builtins
             (fn (text where) (expand-all (parse text where) macros))
             macros
-            false)))
+            false
+            "")))
       ready)))
 
 ;; Each import, with its module's exports.
@@ -295,36 +292,42 @@
 ;; Candy text in, Python source out, read by the Candy reader (read.cdy), which also
 ;; reads the forms in `format` holes. Its imports are found in the current directory.
 (sig translate-text (Fn (String) String))
-(defn translate-text (text) (translate-modules (text-modules text) read-hole))
+(defn translate-text (text)
+  (let ((builtins (library-builtins nil))
+        ((ready _ex) (read-text text (expander builtins))))
+    (translate-ready ready read-hole builtins)))
 
 ;; The Candy file at `path` as Python source; its imports are found next to it.
 (sig translate-file (Fn (String) String))
-(defn translate-file (path) (translate-modules (read-modules path) read-hole))
-
+(defn translate-file (path)
+  (let ((builtins (library-builtins nil))
+        ((ready _ex) (read-program path (expander builtins))))
+    (translate-ready ready read-hole builtins)))
 
 ;; Runs the Candy file at `path` on the interpreter (interp.cdy), with `args` for its
 ;; `main`, after the front end has read, expanded, analysed and checked it as for a
 ;; translation; gives the exit status (doc/hl_rqmt/interpreter.md).
 (sig interpret-file (Fn (String (List String)) Int))
-(defn interpret-file (path args) (interpret-modules (read-modules path) args))
+(defn interpret-file (path args)
+  (let ((builtins (library-builtins nil))
+        ((ready _ex) (read-program path (expander builtins))))
+    (interpret-ready ready args builtins)))
 
 ;; Candy text run on the interpreter, as translate-text translates it; its imports are
 ;; found in the current directory.
 (sig interpret-text (Fn (String (List String)) Int))
-(defn interpret-text (text args) (interpret-modules (text-modules text) args))
+(defn interpret-text (text args)
+  (let ((builtins (library-builtins nil))
+        ((ready _ex) (read-text text (expander builtins))))
+    (interpret-ready ready args builtins)))
 
-;; The program `modules`, the top module last, run on the interpreter with `args`; first
+;; The program `ready`, the top module last, run on the interpreter with `args`; first
 ;; the interpreter's built-ins checked against the declared ones (interp_builtins.cdy).
-(sig interpret-modules (Fn ((List Module) (List String)) Int))
-(defn interpret-modules (modules args)
-  (let ((builtins (library-builtins nil)))
-    (do
-      (check-interp-builtins builtins)
-      (interpret
-        (type-check (program-tops modules read-hole builtins) builtins)
-        (get (at modules (- (len modules) 1)) stem)
-        args
-        BUILTINS))))
+(sig interpret-ready (Fn ((List Ready) (List String) (Map String Builtin)) Int))
+(defn interpret-ready (ready args builtins)
+  (do
+    (check-interp-builtins builtins)
+    (interpret (type-check (program-tops ready read-hole builtins) builtins) (top-stem ready) args BUILTINS)))
 
 ;; --- the driver ---
 
