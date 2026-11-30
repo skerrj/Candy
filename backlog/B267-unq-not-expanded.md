@@ -1,7 +1,7 @@
 # B267: A macro in an `unq` isn't expanded
 
 kind: defect
-state: review
+state: done
 priority: normal
 found: patterns, 2026-11-30
 fixed: patterns, 2026-11-30
@@ -18,3 +18,4 @@ Fixed: an `unq`'s and `unq-sp`'s expression is expanded as code (`expand-unqs`).
 
 - 2026-11-30, Claude: found and fixed in `patterns` step 7 (B264), which needed it for
   `format` in an `unq`; [[macros.quoting]] has the example.
+- 2026-11-30, the owner: ticked in review.

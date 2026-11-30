@@ -1,7 +1,7 @@
 # B7: A lowercase record name is accepted
 
 kind: defect
-state: review
+state: done
 priority: normal
 found: executable-spec, 2026-10-24
 fixed: patterns, 2026-11-28
@@ -17,3 +17,4 @@ checked: "deft: variant names are Capitalised, not c"). From
 - 2026-11-28, Claude: planned in `patterns` (`doc/hl_rqmt/patterns.md`, accepted).
 - 2026-11-28, Claude: fixed in `patterns` step 1 ([[B258]]); the repro is now a row of
   `types.records`' errors (`spec/20-types.md`), with a sum's name too.
+- 2026-11-30, the owner: ticked in review.

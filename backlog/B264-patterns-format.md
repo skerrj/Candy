@@ -1,7 +1,7 @@
 # B264: patterns step 7: format
 
 kind: task
-state: review
+state: done
 priority: normal
 found: patterns, 2026-11-28
 fixed: patterns, 2026-11-30
@@ -15,3 +15,4 @@ joined `text`s, its holes read as forms (Question 6); `Fmt` out of Core.
 
 - 2026-11-28, Claude: filed on the HLD's acceptance (the owner, 2026-11-28).
 - 2026-11-30, Claude: built (the HLD's step 7, "Done"); B267 found and fixed with it.
+- 2026-11-30, the owner: ticked in review.

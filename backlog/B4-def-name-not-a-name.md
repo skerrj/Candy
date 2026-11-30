@@ -1,7 +1,7 @@
 # B4: `(def (x) 1)` says " needs a (sig  Type)", with no name
 
 kind: defect
-state: review
+state: done
 priority: normal
 found: executable-spec, 2026-10-24
 fixed: patterns, 2026-11-28
@@ -19,3 +19,4 @@ the audit's defect 3 (`doc/hl_rqmt/tracking.md`).
 - 2026-11-28, Claude: fixed in `patterns` step 1 ([[B258]]); the repro is now a row of
   `types.sig`'s errors (`spec/20-types.md`), as `def: expected (def Name Expr)`: every special
   form is checked against its shape now.
+- 2026-11-30, the owner: ticked in review.

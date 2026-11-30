@@ -1,7 +1,7 @@
 # B169: A `fn` can't be variadic
 
 kind: leak
-state: review
+state: done
 priority: low
 found: collections, 2026-11-07
 fixed: patterns, 2026-11-30
@@ -22,3 +22,4 @@ then can say `(Rest t)`.
   (`python_complete.md`, "The branches").
 - 2026-11-28, Claude: planned in `patterns` (`doc/hl_rqmt/patterns.md`, accepted).
 - 2026-11-30, Claude: fixed by `the` (`patterns` step 5, B262): `expr.the`.
+- 2026-11-30, the owner: ticked in review.

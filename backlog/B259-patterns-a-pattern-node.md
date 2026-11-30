@@ -1,7 +1,7 @@
 # B259: patterns step 2: a pattern node
 
 kind: task
-state: review
+state: done
 priority: normal
 found: patterns, 2026-11-28
 fixed: patterns, 2026-11-29
@@ -16,3 +16,4 @@ Step 2 of `doc/hl_rqmt/patterns.md`. `Pat` in Core, `Clause` a pattern and a bod
 
 - 2026-11-28, Claude: filed on the HLD's acceptance (the owner, 2026-11-28).
 - 2026-11-29, Claude: built (the HLD's step 2, "Done").
+- 2026-11-30, the owner: ticked in review.

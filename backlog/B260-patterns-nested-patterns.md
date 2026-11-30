@@ -1,7 +1,7 @@
 # B260: patterns step 3: nested patterns
 
 kind: task
-state: review
+state: done
 priority: normal
 found: patterns, 2026-11-28
 fixed: patterns, 2026-11-29
@@ -16,3 +16,4 @@ clause an error (Question 3); `match.patterns`, new.
 
 - 2026-11-28, Claude: filed on the HLD's acceptance (the owner, 2026-11-28).
 - 2026-11-29, Claude: built (the HLD's step 3, "Done").
+- 2026-11-30, the owner: ticked in review.

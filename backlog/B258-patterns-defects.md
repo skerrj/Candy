@@ -1,7 +1,7 @@
 # B258: patterns step 1: defects
 
 kind: task
-state: review
+state: done
 priority: normal
 found: patterns, 2026-11-28
 fixed: patterns, 2026-11-28
@@ -16,3 +16,4 @@ their repros pass.
 
 - 2026-11-28, Claude: filed on the HLD's acceptance (the owner, 2026-11-28).
 - 2026-11-28, Claude: built (the HLD's step 1, "Done").
+- 2026-11-30, the owner: ticked in review.

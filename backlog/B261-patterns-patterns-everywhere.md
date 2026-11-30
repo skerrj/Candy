@@ -1,7 +1,7 @@
 # B261: patterns step 4: patterns everywhere
 
 kind: task
-state: review
+state: done
 priority: normal
 found: patterns, 2026-11-28
 fixed: patterns, 2026-11-29
@@ -19,3 +19,4 @@ refutable one an error (Question 5); `((a b) init)` an error, `((Tup a b) init)`
   `((a b) init)` kept for the translator until 4b rewrites it.
 - 2026-11-29, Claude: 4b built: the 244 old bindings rewritten, `((a b) init)` an error
   (the HLD's step 4, "Done").
+- 2026-11-30, the owner: ticked in review.

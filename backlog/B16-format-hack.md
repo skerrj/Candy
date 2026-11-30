@@ -1,7 +1,7 @@
 # B16: `format` is an f-string hack, from smz
 
 kind: leak
-state: review
+state: done
 priority: normal
 found: py-py-translator, 2026-10-15
 fixed: patterns, 2026-11-30
@@ -30,3 +30,4 @@ From `doc/archive/leaks_imvp_py_translator.md` ("`format` (from smz)").
 - 2026-11-28, Claude: planned in `patterns` (`doc/hl_rqmt/patterns.md`, accepted).
 - 2026-11-30, Claude: fixed by `patterns` step 7 (B264): `format` expanded by the
   expander, its holes scanned as forms and expanded in order; [[library.format]].
+- 2026-11-30, the owner: ticked in review.

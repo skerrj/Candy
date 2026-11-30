@@ -1,7 +1,7 @@
 # B171: `List` isn't a value
 
 kind: leak
-state: review
+state: done
 priority: low
 found: collections step 1, 2026-11-08
 fixed: patterns, 2026-11-30
@@ -37,3 +37,4 @@ and a value, with a spelling for each, and the call kept a Python tuple literal.
 - 2026-11-28, Claude: planned in `patterns` (`doc/hl_rqmt/patterns.md`, accepted).
 - 2026-11-30, Claude: fixed by `patterns` step 6 (B263): `List` a value, by the expected
   type's arity.
+- 2026-11-30, the owner: ticked in review.
