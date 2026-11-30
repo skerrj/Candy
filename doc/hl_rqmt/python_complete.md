@@ -454,6 +454,15 @@ brackets:
     `format` expanded in order by the expander, `Fmt` out of Core; `(the Type expr)`, so
     a `fn` takes a rest parameter; `List` a value, by the expected type; every special
     form checked against its shape.
+    *Done (tag `patterns`, 2026-11-30; `patterns.md`):* as planned, in eight steps: the
+    defects ([[B4]], [[B7]], [[B8]]); the pattern node; nested patterns, records and
+    literals, with conservative exhaustiveness ([[B17]]); patterns in `let` and
+    parameters, the translator's 244 bindings rewritten; `the` ([[B169]]); `List` a value
+    ([[B171]]), a `the` around a `fn`, not a built-in beside the type; `format` by the
+    expander ([[B16]]); the docs. Patterns are compiled in `emit`, not `lower`. Filed:
+    [[B266]] (an operator as a value takes only two), a leak; [[B267]] (a macro in an
+    `unq` not expanded), a defect found and fixed; [[B268]] (define a translator), an
+    idea.
 12. **`interfaces`:** a `Collection` interface, one name for each collection's
     operations ([[B34]]); a constraint's syntax in a `sig` (`where`); a number type's
     zero ([[B216]]); opaque host types ([[B49]]). Generic number code is passed its
@@ -656,8 +665,8 @@ added, marked *(2026-11-25)*.)
 | [[B39]] `fail` stands in for errors | S | `semantics` |
 | [[B71]] `at` and `slice_` helpers | P | `semantics` (with B35) |
 | [[B38]] operators aren't values | S | `collections` |
-| [[B16]] `format` is an f-string hack | T | `collections`; *now* `patterns` (2026-11-25) |
-| [[B17]] taking a `tup` apart | T | `collections`; *now* `patterns` (2026-11-25) |
+| [[B16]] `format` is an f-string hack | T | `collections`; *now* `patterns` (2026-11-25; done) |
+| [[B17]] taking a `tup` apart | T | `collections`; *now* `patterns` (2026-11-25; done) |
 | [[B48]] operators, `tup`, `put` untyped | T | `collections` |
 | [[B123]] the translator's loops by hand | X | `collections` (done in `collections-2`) |
 | [[B99]] variadic types | I → taken up | `collections` |
@@ -692,8 +701,8 @@ added, marked *(2026-11-25)*.)
 | [[B158]] infinity, not-a-number, `/` by zero *(2026-11-25)* | S | `numbers` |
 | [[B159]] a negative index from the end *(2026-11-25)* | S | `numbers` |
 | [[B160]] Python's errors aren't panics *(2026-11-25)* | S | `numbers` |
-| [[B169]] a `fn` can't be variadic *(2026-11-25)* | T | `patterns` |
-| [[B171]] `List` isn't a value *(2026-11-25)* | T | `patterns` |
+| [[B169]] a `fn` can't be variadic *(2026-11-25)* | T | `patterns` (done) |
+| [[B171]] `List` isn't a value *(2026-11-25)* | T | `patterns` (done) |
 | [[B216]] a number type variable has no zero *(2026-11-25)* | T | `interfaces` |
 | [[B42]] a macro's result unchecked | M | `host-macros` (done) |
 | [[B45]] macro files use inclusion | M | `host-macros` (done) |

@@ -30,7 +30,7 @@ By kind, then priority.
 | Item | | Kind | State | Priority |
 |---|---|---|---|---|
 | [B16](B16-format-hack.md) | `format` is an f-string hack, from smz | leak | review | normal |
-| [B17](B17-tup-destructuring.md) | Taking a `tup` apart is a stopgap | leak | open | normal |
+| [B17](B17-tup-destructuring.md) | Taking a `tup` apart is a stopgap | leak | review | normal |
 | [B18](B18-any-escape-hatch.md) | `Any` turns checking off | leak | open | normal |
 | [B29](B29-records-are-tuples.md) | Records and variants are `NamedTuple`s | leak | open | normal |
 | [B34](B34-no-collection.md) | No `Collection` interface | leak | open | normal |
@@ -74,7 +74,7 @@ By kind, then priority.
 | [B262](B262-patterns-the.md) | patterns step 5: the | task | review | normal |
 | [B263](B263-patterns-list-a-value.md) | patterns step 6: List a value | task | review | normal |
 | [B264](B264-patterns-format.md) | patterns step 7: format | task | review | normal |
-| [B265](B265-patterns-docs.md) | patterns step 8: docs | task | open | normal |
+| [B265](B265-patterns-docs.md) | patterns step 8: docs | task | review | normal |
 | [B1](B1-markdown-injection.md) | Highlight `candy` fences in Markdown, in the VS Code extension | task | open | low |
 
 ### idea

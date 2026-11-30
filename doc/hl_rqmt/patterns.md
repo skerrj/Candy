@@ -1,13 +1,13 @@
 # Patterns, and the front end's leftovers (HLD)
 
-**Status: accepted (2026-11-28), with the answers to its questions, as proposed (tasks
-[[B258]] to [[B265]]); for branch `patterns`. Epic: `python_complete.md` (its eleventh
-branch). After tag `macros-2`.** One pattern language, a node of Core, used
+**Status: done (2026-11-30), accepted (2026-11-28) with the answers to its questions, as
+proposed (tasks [[B258]] to [[B265]]); branch `patterns`. Epic: `python_complete.md` (its
+eleventh branch). After tag `macros-2`.** One pattern language, a node of Core, used
 wherever a name is bound: a `match` clause, a `let` binding and a parameter, with nested
 patterns, records and literals ([[B17]]); `format`'s holes read as forms, in order, and
-`format` out of Core ([[B16]]); a `fn` that takes a rest parameter, through a way to
-write an expression's type ([[B169]]); `List` a value ([[B171]]); and three defects near
-names and arguments ([[B4]], [[B7]], [[B8]]).
+`format` out of Core ([[B16]]); a `fn` that takes a rest parameter, through a way to write
+an expression's type ([[B169]]); `List` a value ([[B171]]); and three defects near names
+and arguments ([[B4]], [[B7]], [[B8]]).
 
 ## Where things stand
 
@@ -325,6 +325,40 @@ step 1 was.
    time: 1.57 s, from 1.53 s (each `format` now an `appendable` `++` call to check,
    where `Fmt` was a `String`); `bin` 5 KB smaller.
 8. **Docs:** CLAUDE.md, the epic's eleventh branch *done*; "Looking back".
+   *Done (2026-11-30):* CLAUDE.md (the history, the Macros and Sum types bullets, `let`,
+   `Tup` and `the` in the decisions), the epic's eleventh branch *done*, [[B17]] to
+   review, and "Looking back" below.
+
+## Looking back
+
+What the branch taught, and what a later one will meet again:
+
+- **One node for one idea took three bits of code out.** The `Tup` pattern's `at`s,
+  the flat variant clause and the `let` tuple were three ways to take a value apart;
+  `Pat` is one, and nesting, records and literals came with it almost for free: the
+  interpreter's matcher was recursive from the start. A `let` binding and a parameter
+  became one-clause `match`es, so the checker, `emit` and the interpreter needed
+  nothing for them.
+- **Where a pass lives follows what it needs.** Patterns were planned for `lower`, and
+  went into `emit`: `lower`'s `Case` already held the pattern, and the tests are
+  Python's (`isinstance`, `:=` so mypy narrows a nested value, `==`). `List` as a value
+  was planned as a built-in beside the type, three tables checked against each other,
+  and is a `the` around a `fn`, step 5's work reused.
+- **A rewrite of the translator's own code is a bootstrap step of its own.** 244
+  bindings moved to `((Tup a b) init)` by a script that read forms, not text, with the
+  old form allowed for one step and an error the next; the script still met a
+  template's `((unq x) ...)`, which looks like a binding and isn't, and a `let` in a
+  `format` hole, which it skipped as a string.
+- **Moving a form exposes what leaned on it.** `format` out of the analyser found that
+  an `unq`'s expression was never expanded ([[B267]]), and that the prelude and `form`,
+  loaded for macro code, were never expanded at all. And `format` is now a macro written
+  into the translator, a kind with no name yet ([[B268]]).
+- **Conservative exhaustiveness is cheap to have.** No program in the translator or the
+  spec had an unreachable `else`; a literal covering nothing asks for an `else` a
+  `match` on numbers needs anyway.
+- **A checker's cost moves with its forms.** `format` as `++` calls costs the translator
+  3% (1.53 to 1.57 s), the checker typing an `appendable` call where `Fmt` was a
+  `String`; the translator's own nested patterns, none yet, are mypy's to measure.
 
 ## Questions
 

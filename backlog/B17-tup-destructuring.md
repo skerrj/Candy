@@ -1,10 +1,10 @@
 # B17: Taking a `tup` apart is a stopgap
 
 kind: leak
-state: open
+state: review
 priority: normal
 found: py-py-translator, 2026-10-17
-fixed:
+fixed: patterns, 2026-11-30
 where: `src/cdy/core.cdy`
 refs: [[match.tup]], [[types.tuples]], [[expr.let]], [[B48]]
 
@@ -39,3 +39,8 @@ checker, and patterns everywhere. From `doc/archive/leaks_imvp_py_translator.md`
   them one. A point for its HLD: a pattern `(Tup q r)` has `Tup` as its head, a shape's
   `(Tup c ...)` has none ([[B253]]).
 - 2026-11-28, Claude: planned in `patterns` (`doc/hl_rqmt/patterns.md`, accepted).
+- 2026-11-30, Claude: fixed by `patterns` steps 2 to 4 ([[B259]], [[B260]], [[B261]]):
+  a `Tup` pattern is a node of Core (`PTup`), nested, in `match`, `let` and parameters;
+  a record isn't a tuple to it (`a Tup pattern takes a tuple, not a P`); the Python
+  reads `[i]` on the match's temporary, typed. A value typed `Any` is still taken apart
+  unchecked, which is [[B18]]'s.
