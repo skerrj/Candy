@@ -272,6 +272,13 @@ step 1 was.
    them is measured only on the spec's.
 4. **Patterns everywhere:** `let` and parameters take irrefutable patterns; `((a b)
    init)` an error, the translator's rewritten; [[expr.let]], [[expr.functions]].
+   *4a done (2026-11-29). As built:* a `let` binding whose target is a pattern, `(Tup
+   ...)`, a record's or a variant's, is a one-clause `MatchE` (`let-nest`), and a
+   pattern parameter a fresh `_argK` Local whose body is one (`bind-params`,
+   `with-param-pats`), so the checker, `emit` and the interpreter needed nothing new; a
+   pattern that may not match every value is an error (`must-match-all`), and the names
+   of all the parameters are one pattern's, each once. The old `((a b) init)` stays
+   until 4b. The translator's time: 1.52 s.
 5. **`the`** ([[B169]]): the special form, its shape; a `fn` with a rest parameter;
    [[expr.rest]].
 6. **`List` a value** ([[B171]]): the built-in, the value rule by the expected type;

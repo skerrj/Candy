@@ -542,9 +542,14 @@
               (target (at items 0)))
           (match target
             ((Lst names _)
-              (let (((pats inner n2) (tup-pats names scope n1 "let"))
-                    ((more n3) (let-nest (rest bindings) body inner n2)))
-                (Tup (MatchE init (List (Clause (PTup pats) more)) empty-list pos ANY) n3)))
+              (if (is-pattern-head (if (> (len names) 0) (sym-name (at names 0)) "") scope)
+                (let (((pat inner n2 _seen) (analyse-pattern target scope n1 "let" NO_NAMES))
+                      (checked (must-match-all pat "let: the pattern" target))
+                      ((more n3) (let-nest (rest bindings) body inner n2)))
+                  (Tup (MatchE init (List (Clause pat more)) empty-list pos ANY) n3))
+                (let (((pats inner n2) (tup-pats names scope n1 "let"))
+                      ((more n3) (let-nest (rest bindings) body inner n2)))
+                  (Tup (MatchE init (List (Clause (PTup pats) more)) empty-list pos ANY) n3))))
             (else
               (let ((name (sym-name target))
                     (loc (Local name n1 (form-pos target) ANY)))
@@ -556,6 +561,19 @@
 ;; No names, typed: a fold's start (mypy types a literal one by its shape, [[B184]]).
 (sig NO_NAMES (List String))
 (def NO_NAMES empty-list)
+
+;; Whether a list form whose head is `head` is a pattern, `(Tup p ...)` or a record's or a
+;; variant's, not the old `((a b) init)`'s list of names.
+(sig is-pattern-head (Fn (String Scope) Bool))
+(defn is-pattern-head (head scope) (or (= head "Tup") (is-variant head scope) (is-record head scope)))
+
+;; Fail unless `pat` (written `form`) matches every value, as a let's or a parameter's
+;; must (`what` is it, for the error): taking a value apart that may not match is a
+;; match's.
+(sig must-match-all (Fn (Pat String Form) Bool))
+(defn must-match-all (pat what form)
+  (or (irrefutable pat)
+      (fail (++ (pos-text (form-pos form)) what " doesn't match every value: take it apart with match"))))
 
 ;; The patterns of a Tup's or a variant's names (`_` binds nothing), each name once, and
 ;; the scope with them; `what` (let, match) starts an error.
@@ -582,11 +600,11 @@
 (defn an-fn (args scope n)
   (if (!= (len args) 2)
     (fail (located scope "fn: expected (fn (args+) body), with exactly one body form"))
-    (let (((params inner n1) (bind-params (list-items (at args 0)) scope n))
+    (let (((params inner n1 wraps) (bind-params (list-items (at args 0)) scope n))
           ((body n2) (analyse-expr (at args 1) inner n1)))
       (if (= (len params) 0)
         (fail (located scope "fn arguments: at least one is needed"))
-        (Tup (Lambda params body (get scope here) ANY) n2)))))
+        (Tup (Lambda params (with-param-pats wraps body (get scope here)) (get scope here) ANY) n2)))))
 
 (sig an-tup (Fn ((List Form) Scope Int) (Tup Expr Int)))
 (defn an-tup (args scope n)
@@ -1919,8 +1937,9 @@
     (let ((name (sym-name (at items 1)))
           (t (needs-sig name prog scope))
           (arg-forms (list-items (at items 2)))
-          ((params inner n1) (bind-params arg-forms scope (get prog n)))
-          ((body n2) (analyse-expr (at items 3) inner n1)))
+          ((params inner n1 wraps) (bind-params arg-forms scope (get prog n)))
+          ((body0 n2) (analyse-expr (at items 3) inner n1))
+          (body (with-param-pats wraps body0 (get scope here))))
       (cond
         ((= (len params) 0) (fail (located scope (format "defn {name}: at least one argument is needed"))))
         ((!= (len params) (fn-arity t))
@@ -1956,29 +1975,56 @@
     ((TCon module name args) (if (and (= module SYSTEM) (= name "Rest")) args empty-list))
     (else empty-list)))
 
-;; Fresh Locals for the parameter names, and the scope that includes them. The names are
-;; one pattern list, so each but `_` is there once (B8).
-(sig bind-params (Fn ((List Form) Scope Int) (Tup (List Expr) Scope Int)))
+;; Fresh Locals for the parameters, the scope that includes their names, the next local's
+;; number, and each pattern parameter's Local with its pattern (with-param-pats). A
+;; parameter is a name or an irrefutable pattern (`(Tup a b)`, `(Vec x y)`), which takes
+;; its argument apart; all the names are one pattern list, so each but `_` is there once
+;; (B8).
+(sig bind-params (Fn ((List Form) Scope Int) (Tup (List Expr) Scope Int (List (Tup Expr Pat)))))
 (defn bind-params (forms scope n)
-  (let ((names (map sym-name forms))
-        (dup (find-index (fn (i) (and (!= (at names i) "_") (contains (at names i) (take i names)))) (range 0 (len names))))
-        ((last locs)
+  (let (((last out)
           (map-acc
             (fn (s form)
-              (let (((sc k) s)
-                    (name (sym-name form))
-                    (loc (Local name k (form-pos form) ANY)))
-                (cond
-                  ((= name "") (fail (located sc "a parameter must be a name")))
-                  ((>= dup 0)
-                    (fail
-                      (++ (pos-text (form-pos (at forms dup)))
-                         (format "names in a pattern must be different: {(at names dup)} is a parameter twice"))))
-                  (else (Tup (Tup (bind-local sc name loc) (+ k 1)) loc)))))
-            (Tup scope n)
+              (let (((sc k seen) s))
+                (match form
+                  ((Lst _ _)
+                    (let ((loc (Local (format "_arg{k}") k (form-pos form) ANY))
+                          ((p sc1 k1 seen1) (analyse-pattern form sc (+ k 1) "a parameter" seen))
+                          (checked (must-match-all p "a parameter's pattern" form)))
+                      (Tup (Tup sc1 k1 seen1) (Tup loc (List (Tup loc p))))))
+                  (else
+                    (let ((name (sym-name form))
+                          (loc (Local name k (form-pos form) ANY)))
+                      (cond
+                        ((= name "") (fail (located sc "a parameter must be a name or a pattern")))
+                        ((and (!= name "_") (contains name seen))
+                          (fail
+                            (++ (pos-text (form-pos form)) (format "names in a pattern must be different: {name} is a parameter twice"))))
+                        (else
+                          (Tup
+                            (Tup (bind-local sc name loc) (+ k 1) (if (= name "_") seen (++ seen (List name))))
+                            (Tup loc NO_PARAM_PATS)))))))))
+            (Tup scope n NO_NAMES)
             forms))
-        ((sc k) last))
-    (Tup locs sc k)))
+        ((sc k _seen) last))
+    (Tup
+      (map (fn (o) (let (((l _ps) o)) l)) out)
+      sc
+      k
+      (concat (map (fn (o) (let (((_l ps) o)) ps)) out)))))
+
+;; No pattern parameters, typed (mypy types a literal empty list by its shape, [[B184]]).
+(sig NO_PARAM_PATS (List (Tup Expr Pat)))
+(def NO_PARAM_PATS empty-list)
+
+;; `body` taking apart each pattern parameter's argument, the first outermost: a
+;; one-clause MatchE on its Local per pattern.
+(sig with-param-pats (Fn ((List (Tup Expr Pat)) Expr Pos) Expr))
+(defn with-param-pats (wraps body pos)
+  (fold
+    (fn (acc lp) (let (((loc p) lp)) (MatchE loc (List (Clause p acc)) empty-list pos ANY)))
+    body
+    (reverse wraps)))
 
 ;; --- main ---
 

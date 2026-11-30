@@ -1,7 +1,7 @@
 # B261: patterns step 4: patterns everywhere
 
 kind: task
-state: open
+state: in-progress
 priority: normal
 found: patterns, 2026-11-28
 fixed:
@@ -15,3 +15,5 @@ refutable one an error (Question 5); `((a b) init)` an error, `((Tup a b) init)`
 ## Notes
 
 - 2026-11-28, Claude: filed on the HLD's acceptance (the owner, 2026-11-28).
+- 2026-11-29, Claude: 4a built: `let` and parameters take irrefutable patterns, the old
+  `((a b) init)` kept for the translator until 4b rewrites it.

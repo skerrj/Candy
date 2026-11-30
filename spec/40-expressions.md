@@ -435,8 +435,12 @@ then zero positive
 binding shadows an outer name of the same name, *lasting*: an outer local, or a top-level
 one (a `def`, a `defn`, a built-in), which inside the `let` is the local and outside it
 is unchanged (a `def` is a constant, [[programs.top-level]]). So does a function's
-parameter, and a `match` clause's name. A binding `((a b ...) init)` takes a
-tuple apart, as a `Tup` pattern does (`30-match.md`).
+parameter, and a `match` clause's name. A binding's name can be a pattern
+([[match.patterns]]) that matches every value of its type, an irrefutable one, which
+takes the value apart: `((Tup q r) init)`, `((Vec x y) init)` (since `patterns`). One
+that may not match, a literal or a variant of a sum, is an error: that is a `match`'s.
+The old `((a b ...) init)` takes a tuple apart too, *for now*, until the translator's
+own bindings are rewritten ([[B261]]).
 
 ```candy run
 (sig x Int)
@@ -444,6 +448,8 @@ tuple apart, as a `Tup` pattern does (`30-match.md`).
 (put (let ((x 1) (y (+ x 1))) (* x y)))
 (put x)
 (put (let (((q r) (Tup 17 5))) (- q r)))
+(deft Vec ((x Int) (y Int)))
+(put (let (((Tup q (Vec a b)) (Tup 2 (Vec 3 4)))) (* q (+ a b))))
 (sig f (Fn (Int) Int))
 (defn f (x) (* x 2))
 (put (f 3) (let ((map 7) (f 1)) (+ map f)) (f 3) x)
@@ -452,6 +458,7 @@ tuple apart, as a `Tup` pattern does (`30-match.md`).
 2
 100
 12
+14
 6 8 6 100
 ```
 
@@ -460,6 +467,10 @@ tuple apart, as a `Tup` pattern does (`30-match.md`).
 (put (let (x 1) x)) => let: expected (let ((Pattern Expr)*) Expr)
 (put (let (((a b))) a)) => let: expected (let ((Pattern Expr)*) Expr)
 (put (let ((x 1)) 1 2)) => let: expected (let ((Pattern Expr)*) Expr)
+(put (let (((Some v) (Some 1))) v)) => let: the pattern doesn't match every value: take it apart with match
+(put (let (((Tup 0 b) (Tup 0 1))) b)) => let: the pattern doesn't match every value
+(put (let (((Tup a a) (Tup 0 1))) a)) => let: names in a pattern must be different
+(put (let (((Tup a b) 3)) a)) => a Tup pattern takes a tuple, not a Int
 ```
 
 <a id="expr.functions"></a>
@@ -470,7 +481,9 @@ tuple apart, as a `Tup` pattern does (`30-match.md`).
 per argument (`20-types.md`). Both take at least one argument, and their body is exactly
 one form (`do` for more). A function with no real input takes a `Unit` argument, as in
 ML: `(defn run (_) ...)`, called as `(run nil)`. `defn` may become a macro over `def` and
-`fn` (*for now*, a special form).
+`fn` (*for now*, a special form). A parameter can be an irrefutable pattern, as a `let`
+binding's name can, which takes its argument apart (since `patterns`); the names of all
+the parameters are bound once each.
 
 ```candy run
 (sig adder (Fn (Int) (Fn (Int) Int)))
@@ -486,6 +499,16 @@ ML: `(defn run (_) ...)`, called as `(run nil)`. `defn` may become a macro over 
 5
 8
 7
+```
+
+```candy run
+(deft Vec ((x Int) (y Int)))
+(sig dot (Fn (Vec Vec) Int))
+(defn dot ((Vec a b) (Vec c d)) (+ (* a c) (* b d)))
+(put (dot (Vec 1 2) (Vec 3 4)) (map (fn ((Tup k v)) (* k v)) (List (Tup 2 3) (Tup 4 5))))
+```
+```expect
+11 (List 6 20)
 ```
 
 <a id="expr.rest"></a>
@@ -547,6 +570,10 @@ A `fn` or `defn` with no argument, or a body of more than one form, is an error:
 (put (fn (x) 1 2)) => fn: expected (fn (Pattern*) Expr)
 (put ((fn (x x) x) 1 2)) => names in a pattern must be different: x is a parameter twice
 (sig f (Fn (Int Int) Int)) (defn f (x x) x) => names in a pattern must be different: x is a parameter twice
+(sig f (Fn ((Tup Int Int) Int) Int)) (defn f ((Tup a b) a) a) => names in a pattern must be different: a is a parameter twice
+(sig f (Fn (Int (Tup Int Int)) Int)) (defn f (a (Tup a b)) a) => a parameter: names in a pattern must be different
+(sig f (Fn ((Maybe Int)) Int)) (defn f ((Some v)) v) => a parameter's pattern doesn't match every value
+(put ((fn (1) 1) 1)) => a parameter must be a name or a pattern
 (sig f (Fn (Int) Int)) (defn f () 1) => defn f: at least one argument is needed
 (sig f (Fn (Int) Int)) (defn f (x) 1 2) => defn: expected (defn Name (Pattern*) Expr)
 ```
