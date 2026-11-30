@@ -200,7 +200,7 @@
     ((VMap m)
       (show-items "Map" (map (fn (k) (format "(Tup {(show-value k)} {(show-value (map.at m k))})")) (map.keys m))))
     ((VRec _ name fields)
-      (if (= (len fields) 0) name (show-items name (map (fn (f) (let (((_n x) f)) (show-value x))) fields))))
+      (if (= (len fields) 0) name (show-items name (map (fn (f) (let (((Tup _n x) f)) (show-value x))) fields))))
     (else (fail "show: a function can't be shown"))))
 
 ;; A value as `put` writes it: a string or a char as its text, anything else as shown.
@@ -339,7 +339,7 @@
       (Tup "fold" (fn (c a) (fold (fn (acc x) (c (at a 0) (List acc x))) (at a 1) (list-of (at a 2)))))
       (Tup "map-acc"
         (fn (c a)
-          (let (((s ys) (map-acc (fn (s x) (pair-of (c (at a 0) (List s x)))) (at a 1) (list-of (at a 2)))))
+          (let (((Tup s ys) (map-acc (fn (s x) (pair-of (c (at a 0) (List s x)))) (at a 1) (list-of (at a 2)))))
             (VTup (List s (VList ys))))))
       (Tup "any" (fn (c a) (VBool (any (fn (x) (test c (at a 0) x)) (list-of (at a 1))))))
       (Tup "all" (fn (c a) (VBool (all (fn (x) (test c (at a 0) x)) (list-of (at a 1))))))
@@ -350,7 +350,7 @@
       (Tup "drop" (fn (_c a) (VList (drop (int-of (at a 0)) (list-of (at a 1))))))
       (Tup "concat" (fn (_c a) (VList (concat (map list-of (list-of (at a 0)))))))
       (Tup "zip"
-        (fn (_c a) (VList (map (fn (p) (let (((x y) p)) (VTup (List x y)))) (zip (list-of (at a 0)) (list-of (at a 1)))))))
+        (fn (_c a) (VList (map (fn (p) (let (((Tup x y) p)) (VTup (List x y)))) (zip (list-of (at a 0)) (list-of (at a 1)))))))
       (Tup "contains" (fn (_c a) (VBool (any (fn (y) (= (at a 0) y)) (list-of (at a 1))))))
       ;; the program
       (Tup "fail" (fn (_c a) (fail (str-of (at a 0)))))

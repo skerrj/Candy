@@ -1,10 +1,10 @@
 # B169: A `fn` can't be variadic
 
 kind: leak
-state: open
+state: done
 priority: low
 found: collections, 2026-11-07
-fixed:
+fixed: patterns, 2026-11-30
 where: `src/cdy/core.cdy`, `src/cdy/check.cdy`
 refs: [[B161]]
 
@@ -20,3 +20,6 @@ then can say `(Rest t)`.
 - 2026-11-07, the owner: the cost accepted with Question 1's answer.
 - 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `patterns`
   (`python_complete.md`, "The branches").
+- 2026-11-28, Claude: planned in `patterns` (`doc/hl_rqmt/patterns.md`, accepted).
+- 2026-11-30, Claude: fixed by `the` (`patterns` step 5, B262): `expr.the`.
+- 2026-11-30, the owner: ticked in review.

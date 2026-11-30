@@ -176,7 +176,7 @@ a macro is defined once; a special form can't be a macro. A macro is its file's 
 ([[programs.sees]]).
 
 ```candy errors
-(defmacro m) => defmacro: expected (defmacro name (params) body) or (defmacro name args body)
+(defmacro m) => defmacro: expected (defmacro Name Form Expr)
 (defmacro m (1) a) => defmacro: a parameter must be a name
 (defmacro if (a) a) => defmacro: if is a special form
 (defmacro m (a) a) (defmacro m (a) a) => defmacro: m is defined twice
@@ -201,7 +201,7 @@ in the form it returns are all reported at the call (so these rows give the posi
 (defmacro m (a) a)
 ---
 (m 1 2) => line 2, column 1: m: expected 1 argument(s), got 2
-(defmacro bad () (quo (if))) (put 1) (bad) => line 2, column 38: if: expected (if test then else?)
+(defmacro bad () (quo (if))) (put 1) (bad) => line 2, column 38: if: expected (if Expr Expr [Expr])
 (defmacro f (a) (fail "no")) (f 1) => line 2, column 30: f: no
 (defmacro f (a) (at (list-items a) 5)) (f x) => line 2, column 40: f: at: index out of range: 5, for length 0
 ```
@@ -213,18 +213,25 @@ Quoting is only for macro code (*for now*). `(quo form)` is `form` unevaluated, 
 `Form`. `(quasi form)` is the same, except that inside it `(unq expr)` puts in the value
 of `expr` (a `Form`), and `(unq-sp expr)`, inside a list, splices in the items of `expr`
 (a `(List Form)`). `quote` is not a name (`quo` replaces it), and the `'` shorthand is
-reserved for later, as a reader macro (`00-syntax.md`).
+reserved for later, as a reader macro (`00-syntax.md`). An `unq`'s or `unq-sp`'s
+expression is code, its macros expanded as any (since `patterns`, [[B267]]); the rest of
+the template is data, expanded where the expansion lands.
 
 ```candy run
 (defmacro twice-call (f x) (quasi ((unq f) ((unq f) (unq x)))))
 (defmacro call-with fs (quasi (+ (unq-sp fs))))
+(defmacro pick (x) (quasi (put (unq (cond ((= (sym-name x) "a") (quo 1)) (else (quo 2)))))))
 
 (sig inc (Fn (Int) Int))
 (defn inc (n) (+ n 1))
 (put (twice-call inc 5) (call-with 1 2 3))
+(pick a)
+(pick b)
 ```
 ```expect
 7 6
+1
+2
 ```
 
 ```candy errors
@@ -233,8 +240,8 @@ reserved for later, as a reader macro (`00-syntax.md`).
 (put (unq x)) => unq: only inside quasi
 (put (quote x)) => unknown name quote
 (defmacro m () (quo (quo x))) (m) => quo: only in macro code
-(defmacro m () (quo)) => quo: expected (quo form)
-(defmacro m () (quo a b)) => quo: expected (quo form)
+(defmacro m () (quo)) => quo: expected (quo Form)
+(defmacro m () (quo a b)) => quo: expected (quo Form)
 (defmacro m () (quasi (f (unq)))) => unq: expected (unq expr)
 (defmacro m () (unq-sp x)) => unq-sp: only inside quasi
 (defmacro m () (quasi (unq-sp x))) => unq-sp: only inside a list in quasi

@@ -1,10 +1,10 @@
 # B171: `List` isn't a value
 
 kind: leak
-state: open
+state: done
 priority: low
 found: collections step 1, 2026-11-08
-fixed:
+fixed: patterns, 2026-11-30
 where: `src/cdy/core.cdy` (`BUILTIN_CONSTRUCTORS`), `src/cdy/system.cdy`, `src/cdy_rt/spelling.py`
 refs: [[types.constructors]], [[expr.rest]], [[B161]]
 
@@ -34,3 +34,7 @@ and a value, with a spelling for each, and the call kept a Python tuple literal.
   rule makes it an `(Fn () (List a))`. Not filed as its own item yet.
 - 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `patterns`
   (`python_complete.md`, "The branches").
+- 2026-11-28, Claude: planned in `patterns` (`doc/hl_rqmt/patterns.md`, accepted).
+- 2026-11-30, Claude: fixed by `patterns` step 6 (B263): `List` a value, by the expected
+  type's arity.
+- 2026-11-30, the owner: ticked in review.

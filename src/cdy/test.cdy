@@ -23,8 +23,8 @@
 (sig run (Fn ((List Test)) Int))
 (defn run (tests)
   (let ((results (map (fn (t) (let ((checks (get t checks))) (Tup (get t name) (checks nil)))) tests))
-        (failed (concat (map (fn (r) (let (((name checks) r)) (failures name checks))) results)))
-        (count (fold (fn (n r) (let (((_name checks) r)) (+ n (len checks)))) 0 results)))
+        (failed (concat (map (fn (r) (let (((Tup name checks) r)) (failures name checks))) results)))
+        (count (fold (fn (n r) (let (((Tup _name checks) r)) (+ n (len checks)))) 0 results)))
     (do
       (put-line (string.join (++ failed (List (format "tests: {(len tests)}, checks: {count}, failed: {(len failed)}"))) "\n"))
       (if (= (len failed) 0) 0 1))))

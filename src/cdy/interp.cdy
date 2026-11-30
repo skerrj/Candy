@@ -93,7 +93,7 @@
 ;; `Dot`, as a call with no arguments.
 (sig constructor (Fn (String String (List (Tup String CType))) Value))
 (defn constructor (module name fields)
-  (VCtor module name (map (fn (f) (let (((field _t) f)) field)) fields)))
+  (VCtor module name (map (fn (f) (let (((Tup field _t) f)) field)) fields)))
 
 (sig global (Fn (Ctx String String) Value))
 (defn global (cx module name)
@@ -117,14 +117,14 @@
     ;; Each form in order, the last one's value. (Not a fold from VUnit, which mypy would
     ;; type as that variant alone, B184.)
     ((Do body _ _) (let ((vals (map (fn (x) (eval cx env x)) body))) (at vals (- (len vals) 1))))
-    ((Lambda params body _ _) (VFn params body env "" false))
+    ((Lambda params body _ t) (VFn params body env "" (is-variadic t)))
+    ((The _ x _ _) (eval cx env x))
     ((Tuple items _ _) (VTup (map (fn (x) (eval cx env x)) items)))
     ((ListOf items _ _) (VList (map (fn (x) (eval cx env x)) items)))
-    ((Fmt parts _ _) (VStr (string.join (map (fn (p) (part-text cx env p)) parts) "")))
     ((Field obj field _ _) (field-of (eval cx env obj) field))
     ((Assoc obj fields _ _)
       (fold
-        (fn (v f) (let (((name x) f)) (with-field v name (eval cx env x))))
+        (fn (v f) (let (((Tup name x) f)) (with-field v name (eval cx env x))))
         (eval cx env obj)
         fields))
     ((MatchE subject clauses default _ _) (eval-match cx env (eval cx env subject) clauses default))
@@ -190,7 +190,7 @@
 (sig bind-params (Fn ((Map Int Value) (List Expr) (List Value) Bool) (Map Int Value)))
 (defn bind-params (env params args rest)
   (let ((fixed (if rest (- (len params) 1) (len params)))
-        (bound (fold (fn (m pv) (let (((p v) pv)) (map.set m (local-id p) v))) env (zip (take fixed params) args))))
+        (bound (fold (fn (m pv) (let (((Tup p v) pv)) (map.set m (local-id p) v))) env (zip (take fixed params) args))))
     (if rest
       (map.set bound (local-id (at params fixed)) (VList (drop fixed args)))
       bound)))
@@ -241,22 +241,15 @@
     ((Txt s _) (VStr s))
     (else (fail "internal error: interp: a literal that isn't one"))))
 
-;; A format string's part as `text` writes it.
-(sig part-text (Fn (Ctx (Map Int Value) FPart) String))
-(defn part-text (cx env p)
-  (match p
-    ((FText s) s)
-    ((FHole x) (str-of (call-builtin cx "text" (List (eval cx env x)))))))
-
 ;; A record's or variant's field.
 (sig field-of (Fn (Value String) Value))
 (defn field-of (v field)
   (match v
     ((VRec _ _ fields)
-      (let ((i (find-index (fn (f) (let (((name _v) f)) (= name field))) fields)))
+      (let ((i (find-index (fn (f) (let (((Tup name _v) f)) (= name field))) fields)))
         (if (< i 0)
           (fail (format "internal error: interp: no field {field}"))
-          (let (((_name x) (at fields i))) x))))
+          (let (((Tup _name x) (at fields i))) x))))
     (else (fail (format "internal error: interp: a field {field} of a value that isn't a record")))))
 
 ;; A record or variant with its field `field` replaced by `x`.
@@ -264,30 +257,67 @@
 (defn with-field (v field x)
   (match v
     ((VRec module name fields)
-      (VRec module name (map (fn (f) (let (((n _v) f)) (if (= n field) (Tup n x) f))) fields)))
+      (VRec module name (map (fn (f) (let (((Tup n _v) f)) (if (= n field) (Tup n x) f))) fields)))
     (else (fail (format "internal error: interp: assoc {field} on a value that isn't a record")))))
 
 ;; The value of the clause of `clauses` whose variant `v` is; else of `default`'s.
 (sig eval-match (Fn (Ctx (Map Int Value) Value (List Clause) (List Expr)) Value))
 (defn eval-match (cx env v clauses default)
-  (let (((inner body) (choose-clause env v clauses default))) (eval cx inner body)))
+  (let (((Tup inner body) (choose-clause env v clauses default))) (eval cx inner body)))
 
-;; The body of the clause of `clauses` whose variant `v` is, with `env` and its fields
-;; bound; else `default`'s, with `env`.
+;; The body of the first clause of `clauses` whose pattern `v` matches, with `env` and its
+;; names bound; else `default`'s, with `env`.
 (sig choose-clause (Fn ((Map Int Value) Value (List Clause) (List Expr)) (Tup (Map Int Value) Expr)))
 (defn choose-clause (env v clauses default)
-  (match v
-    ((VRec module name _)
-      (let ((i (find-index (fn (c) (and (= (get c module) module) (= (get c variant) name))) clauses)))
-        (cond
-          ((>= i 0)
-            (let ((c (at clauses i)))
-              (Tup
-                (fold (fn (m b) (let (((field loc) b)) (map.set m (local-id loc) (field-of v field)))) env (get c binds))
-                (get c body))))
-          ((= (len default) 1) (Tup env (at default 0)))
-          (else (fail "internal error: interp: no clause matches")))))
-    (else (fail "internal error: interp: a match on a value that isn't a variant"))))
+  (let ((i (find-index (fn (c) (pat-matches (get c pat) v)) clauses)))
+    (cond
+      ((>= i 0) (let ((c (at clauses i))) (Tup (pat-bind env (get c pat) v) (get c body))))
+      ((= (len default) 1) (Tup env (at default 0)))
+      (else (fail "internal error: interp: no clause matches")))))
+
+;; Whether the pattern `p` matches `v`.
+(sig pat-matches (Fn (Pat Value) Bool))
+(defn pat-matches (p v)
+  (match p
+    ((PTup items)
+      (match v
+        ((VTup xs) (all-match items xs))
+        (else false)))
+    ((PLit lit) (match lit ((Lit form _) (same-literal (literal form) v)) (else false)))
+    ((PCon module name _ fields args)
+      (match v
+        ((VRec m n _) (and (= m module) (= n name) (all-match args (map (fn (f) (field-of v f)) fields))))
+        (else false)))
+    (else true)))
+
+;; Whether `v` is the literal's value `lit`, by `=` (a literal's type is v's: checked).
+(sig same-literal (Fn (Value Value) Bool))
+(defn same-literal (lit v)
+  (match lit
+    ((VInt a) (match v ((VInt b) (= a b)) (else false)))
+    ((VLong a) (match v ((VLong b) (= a b)) (else false)))
+    ((VByte a) (match v ((VByte b) (= a b)) (else false)))
+    ((VFloat a) (match v ((VFloat b) (= a b)) (else false)))
+    ((VDouble a) (match v ((VDouble b) (= a b)) (else false)))
+    ((VBool a) (match v ((VBool b) (= a b)) (else false)))
+    ((VChar a) (match v ((VChar b) (= a b)) (else false)))
+    ((VStr a) (match v ((VStr b) (= a b)) (else false)))
+    (else false)))
+
+(sig all-match (Fn ((List Pat) (List Value)) Bool))
+(defn all-match (ps vs) (all (fn (pv) (let (((Tup p v) pv)) (pat-matches p v))) (zip ps vs)))
+
+;; `env` with the names `p` binds bound to the parts of `v`, which `p` matches.
+(sig pat-bind (Fn ((Map Int Value) Pat Value) (Map Int Value)))
+(defn pat-bind (env p v)
+  (match p
+    ((PBind loc) (map.set env (local-id loc) v))
+    ((PTup items) (match v ((VTup xs) (bind-all env items xs)) (else env)))
+    ((PCon _ _ _ fields args) (bind-all env args (map (fn (f) (field-of v f)) fields)))
+    (else env)))
+
+(sig bind-all (Fn ((Map Int Value) (List Pat) (List Value)) (Map Int Value)))
+(defn bind-all (env ps vs) (fold (fn (m pv) (let (((Tup p v) pv)) (pat-bind m p v))) env (zip ps vs)))
 
 ;; `e` evaluated in tail position: a call there is left to `apply`'s loop, not made; an
 ;; `if`'s branch, a `do`'s last form, an applied `fn`'s body (a let) and a clause's body
@@ -309,7 +339,7 @@
           (map (fn (x) (eval cx env x)) (take last body))
           (eval-tail cx env (at body last)))))
     ((MatchE subject clauses default _ _)
-      (let (((inner body) (choose-clause env (eval cx env subject) clauses default))) (eval-tail cx inner body)))
+      (let (((Tup inner body) (choose-clause env (eval cx env subject) clauses default))) (eval-tail cx inner body)))
     (else (Done (eval cx env e)))))
 
 ;; --- a value's host datum ---

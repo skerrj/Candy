@@ -34,7 +34,7 @@ the spec's files only), so it is a plain `candy` block, not run; once fixed, it 
 ```candy
 (sig sums (Fn ((List Int)) (Tup Int (List Int))))
 (defn sums (xs)
-  (fold (fn (acc x) (let (((n ys) acc)) (Tup (+ n x) (++ ys (List (+ n x)))))) (Tup 0 empty-list) xs))
+  (fold (fn (acc x) (let (((Tup n ys) acc)) (Tup (+ n x) (++ ys (List (+ n x)))))) (Tup 0 empty-list) xs))
 
 (put (sums (List 1 2 3)))
 ```

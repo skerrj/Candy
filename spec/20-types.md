@@ -105,18 +105,19 @@ A top-level function can call one defined after it, but a value is only there on
 
 ```candy errors
 (def x 1) => x needs a (sig x Type)
-(sig x) => sig: expected (sig name Type)
-(sig 1 Int) => sig: expected (sig name Type)
+(sig x) => sig: expected (sig Name Type)
+(sig 1 Int) => sig: expected (sig Name Type)
 (sig y Int) => sig for y, but no def or defn of y in this file
 (sig x Int) (def x 1) (sig x Int) => sig for x comes after its definition
 (sig x Int) (sig x Int) (def x 1) => more than one sig
 (sig x Int) (def x 1) (def x 2) => defined more than once: x
-(sig x Int) (def x) => the initial value is required
+(sig x Int) (def x) => def: expected (def Name Expr)
+(def (x) 1) => def: expected (def Name Expr)
 (sig x (Fn Int)) (def x 1) => bad function type: expected (Fn (Arg+) Ret)
 (sig f Int) (defn f (x) x) => its sig must be a function type with one type per argument
 (sig f (Fn (Int) Int)) (defn f (x y) x) => one type per argument
-(sig x (Rest Int)) (def x 1) => (Rest t) is only for the last argument of a sig's function type
-(deft R ((xs (Rest Int)))) => (Rest t) is only for the last argument of a sig's function type
+(sig x (Rest Int)) (def x 1) => (Rest t) is only for the last argument of a sig's or a the's function type
+(deft R ((xs (Rest Int)))) => (Rest t) is only for the last argument of a sig's or a the's function type
 ```
 
 <a id="types.records"></a>
@@ -154,6 +155,8 @@ boxed
 
 ```candy errors
 (deft V) => deft: expected (deft Name ((field Type)+))
+(deft v ((x Int))) => deft: type names are Capitalised, not v
+(deft s (A) (B)) => deft: type names are Capitalised, not s
 (deft V ((x))) => deft: field must be (name Type)
 (deft V ((x Int))) (deft V ((y Int))) => defined more than once: V
 (deft V ((x Int) (x Int))) => deft V: field names must be different (x)
@@ -164,8 +167,8 @@ boxed
 (deft V ((a-b Int) (a_b Int))) => deft V: fields a-b and a_b are one name in Python (a_b)
 (deft V ((_x Int))) => deft V: field _x can't start with _ in Python (_x)
 (deft S (A) (B ((-x Int)))) => deft S, variant B: field -x can't start with _ in Python (_x)
-(put (get 1)) => expected (get obj field)
-(put (assoc 1 x)) => expected (assoc obj field value
+(put (get 1)) => get: expected (get Expr Name)
+(put (assoc 1 x)) => assoc: expected (assoc Expr Name Expr Expr*)
 (put (assoc 1 x 2 y)) => expected (assoc obj field value
 ```
 
@@ -184,7 +187,7 @@ since a tuple item's type depends on its position, and a tuple's size is its typ
 ```candy run
 (sig p (Tup Int String Int))
 (def p (Tup 1 "two" 3))
-(put (let (((_ name _) p)) name))
+(put (let (((Tup _ name _) p)) name))
 ```
 ```expect
 two
@@ -204,10 +207,12 @@ in order ([[types.records]], [[match.sum-types]]), and the built-in types' too. 
 item*)` is a list, its items one type (`(List)` is empty, and `(List x)` the one way to
 make a list of one item: `to-list` is gone, [[B174]]), as if `List` had a rest
 parameter, `(Fn ((Rest a)) (List a))` ([[expr.rest]]), and `(Tup item+)` a tuple. A
-record's or variant's constructor is also a value; `List` and `Tup` aren't (*for now*:
-[[B171]]). A value is shown as its constructor applied to its parts ([[library.show]]). Literals for
-the collections, as sugar over these, are for later (`doc/hl_rqmt/python_complete.md`,
-`collections`).
+record's or variant's constructor is also a value, and so is `List` (since `patterns`):
+a function with a rest parameter, which as a value takes as many items as the type
+expected there asks for, `(map List xs)` one ([[expr.rest]]). `Tup` is no value,
+*lasting*: its type is its number of items. A value is shown as its constructor applied
+to its parts ([[library.show]]). Literals for the collections, as sugar over these, are
+for later (`doc/hl_rqmt/python_complete.md`, `collections`).
 
 ```candy run
 (sig xs (List Int))
@@ -222,7 +227,19 @@ the collections, as sugar over these, are for later (`doc/hl_rqmt/python_complet
 (Tup 1 "a") 3
 ```
 
+```candy run
+(put (map List (List 1 2)))
+(put (map (fn ((Tup a b)) ((the (Fn (Int Int) (List Int)) List) a b)) (zip (List 1 2) (List 3 4))))
+(let ((one List)) (put (the (List Int) (one))))
+```
+```expect
+(List (List 1) (List 2))
+(List (List 1 3) (List 2 4))
+(List)
+```
+
 ```candy errors
 (put (List 1 "a")) => List: an item: expected Int, got String
-(put List) => unknown name List
+(put List) => show: a function can't be shown
+(put (len Tup)) => unknown name Tup
 ```

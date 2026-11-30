@@ -421,8 +421,8 @@ then zero positive
 ```
 
 ```candy errors
-(put (if 1)) => if: expected (if test then else?)
-(put (if 1 2 3 4)) => if: expected (if test then else?)
+(put (if 1)) => if: expected (if Expr Expr [Expr])
+(put (if 1 2 3 4)) => if: expected (if Expr Expr [Expr])
 (put (cond)) => cond: needs at least one (test expr) clause
 (put (cond (else 1) (true 2))) => must be the last clause
 ```
@@ -435,15 +435,21 @@ then zero positive
 binding shadows an outer name of the same name, *lasting*: an outer local, or a top-level
 one (a `def`, a `defn`, a built-in), which inside the `let` is the local and outside it
 is unchanged (a `def` is a constant, [[programs.top-level]]). So does a function's
-parameter, and a `match` clause's name. A binding `((a b ...) init)` takes a
-tuple apart, as a `Tup` pattern does (`30-match.md`).
+parameter, and a `match` clause's name. A binding's name can be a pattern
+([[match.patterns]]) that matches every value of its type, an irrefutable one, which
+takes the value apart: `((Tup q r) init)`, `((Vec x y) init)` (since `patterns`). One
+that may not match, a literal or a variant of a sum, is an error: that is a `match`'s.
+The old `((a b ...) init)`, a list of names, is an error since `patterns`: a tuple's
+pattern is `(Tup a b ...)`.
 
 ```candy run
 (sig x Int)
 (def x 100)
 (put (let ((x 1) (y (+ x 1))) (* x y)))
 (put x)
-(put (let (((q r) (Tup 17 5))) (- q r)))
+(put (let (((Tup q r) (Tup 17 5))) (- q r)))
+(deft Vec ((x Int) (y Int)))
+(put (let (((Tup q (Vec a b)) (Tup 2 (Vec 3 4)))) (* q (+ a b))))
 (sig f (Fn (Int) Int))
 (defn f (x) (* x 2))
 (put (f 3) (let ((map 7) (f 1)) (+ map f)) (f 3) x)
@@ -452,14 +458,20 @@ tuple apart, as a `Tup` pattern does (`30-match.md`).
 2
 100
 12
+14
 6 8 6 100
 ```
 
 ```candy errors
-(put (let ((x)) x)) => let: binding must be (name init)
-(put (let (x 1) x)) => let: binding must be (name init)
-(put (let (((a b))) a)) => binding must be
-(put (let ((x 1)) 1 2)) => let: expected (let ((name init)*) body)
+(put (let ((x)) x)) => let: expected (let ((Pattern Expr)*) Expr)
+(put (let (x 1) x)) => let: expected (let ((Pattern Expr)*) Expr)
+(put (let (((a b))) a)) => let: expected (let ((Pattern Expr)*) Expr)
+(put (let (((q r) (Tup 17 5))) q)) => let: a tuple's pattern is (Tup q r), not a list of names
+(put (let ((x 1)) 1 2)) => let: expected (let ((Pattern Expr)*) Expr)
+(put (let (((Some v) (Some 1))) v)) => let: the pattern doesn't match every value: take it apart with match
+(put (let (((Tup 0 b) (Tup 0 1))) b)) => let: the pattern doesn't match every value
+(put (let (((Tup a a) (Tup 0 1))) a)) => let: names in a pattern must be different
+(put (let (((Tup a b) 3)) a)) => a Tup pattern takes a tuple, not a Int
 ```
 
 <a id="expr.functions"></a>
@@ -470,7 +482,9 @@ tuple apart, as a `Tup` pattern does (`30-match.md`).
 per argument (`20-types.md`). Both take at least one argument, and their body is exactly
 one form (`do` for more). A function with no real input takes a `Unit` argument, as in
 ML: `(defn run (_) ...)`, called as `(run nil)`. `defn` may become a macro over `def` and
-`fn` (*for now*, a special form).
+`fn` (*for now*, a special form). A parameter can be an irrefutable pattern, as a `let`
+binding's name can, which takes its argument apart (since `patterns`); the names of all
+the parameters are bound once each.
 
 ```candy run
 (sig adder (Fn (Int) (Fn (Int) Int)))
@@ -488,6 +502,16 @@ ML: `(defn run (_) ...)`, called as `(run nil)`. `defn` may become a macro over 
 7
 ```
 
+```candy run
+(deft Vec ((x Int) (y Int)))
+(sig dot (Fn (Vec Vec) Int))
+(defn dot ((Vec a b) (Vec c d)) (+ (* a c) (* b d)))
+(put (dot (Vec 1 2) (Vec 3 4)) (map (fn ((Tup k v)) (* k v)) (List (Tup 2 3) (Tup 4 5))))
+```
+```expect
+11 (List 6 20)
+```
+
 <a id="expr.rest"></a>
 **A rest parameter** (since `collections`): a `defn` whose `sig`'s last argument type is
 `(Rest t)` takes any number of `t`s there, zero or more, after the arguments before it,
@@ -495,9 +519,13 @@ ML: `(defn run (_) ...)`, called as `(run nil)`. `defn` may become a macro over 
 a `(List t)` of the arguments from there on; each of those is checked against `t`, and
 too few arguments is an error. A list isn't spread over it: `(sum (List 1 2))` passes one
 argument (no `apply`, *for now*). `(Rest t)` is only for the last argument of a `sig`'s
-function type, and only a `defn` takes one: a `fn` has no `sig` to say so (*for now*:
-[[B169]]). Used as a value, a function with a rest parameter is the function of its
-arguments before the rest: `sum` below is an `(Fn (Int) Int)`.
+function type, or a `the`'s, and a `fn` takes one under `the` ([[expr.the]]; since
+`patterns`). Used as a value, a function with a rest parameter is the function of as
+many arguments as the type expected there takes, if that is at least those before the
+rest, the others going into the rest (since `patterns`): `(twice sum)` below passes an
+`(Fn (Int) Int)`, `(on-pair sum)` an `(Fn (Int Int) Int)`. With no such type it is the
+function of its arguments before the rest. An operator as a value is always that, *for
+now* ([[B266]]): `(fold + 0 xs)`.
 
 ```candy run
 (sig sum (Fn (Int (Rest Int)) Int))
@@ -506,20 +534,66 @@ arguments before the rest: `sum` below is an `(Fn (Int) Int)`.
 (defn names (ns) ns)
 (sig twice (Fn ((Fn (Int) Int)) Int))
 (defn twice (f) (f (f 1)))
-(put (sum 1) (sum 1 2 3) (names) (names "a" "b") (twice sum))
+(sig on-pair (Fn ((Fn (Int Int) Int)) Int))
+(defn on-pair (f) (f 3 4))
+(put (sum 1) (sum 1 2 3) (names) (names "a" "b") (twice sum) (on-pair sum))
 ```
 ```expect
-1 6 (List) (List "a" "b") 1
+1 6 (List) (List "a" "b") 1 7
 ```
 
 ```candy errors
 (sig sum (Fn (Int (Rest Int)) Int)) (defn sum (n ns) n) (put (sum)) => (sum ...) takes at least 1 argument(s), got 0
 (sig sum (Fn (Int (Rest Int)) Int)) (defn sum (n ns) n) (put (sum 1 2 "x")) => argument 3 of sum: expected Int, got String
 (sig sum (Fn (Int (Rest Int)) Int)) (defn sum (n ns) n) (put (sum (List 1 2))) => argument 1 of sum: expected Int, got (List Int)
-(sig f (Fn ((Rest Int) Int) Int)) (defn f (ns n) n) => (Rest t) is only for the last argument of a sig's function type
-(sig f (Fn ((Fn ((Rest Int)) Int)) Int)) (defn f (g) 1) => (Rest t) is only for the last argument of a sig's function type
+(sig f (Fn ((Rest Int) Int) Int)) (defn f (ns n) n) => (Rest t) is only for the last argument of a sig's or a the's function type
+(sig f (Fn ((Fn ((Rest Int)) Int)) Int)) (defn f (g) 1) => (Rest t) is only for the last argument of a sig's or a the's function type
 (sig f (Fn ((Rest Int Int)) Int)) (defn f (ns) 1) => bad rest type: expected (Rest Type)
-(sig f (Fn ((Rest Int)) Int)) (def f (fn (n) 1)) => def f: only a defn can take a rest parameter
+(sig f (Fn ((Rest Int)) Int)) (def f 3) => def f: only a fn takes a rest parameter
+(sig sum (Fn (Int Int (Rest Int)) Int)) (defn sum (a b ns) a) (put (map sum (List 1))) => got (Fn (Int Int) Int)
+(put (map + (List 1 2))) => got (Fn (number number) number)
+```
+
+<a id="expr.the"></a>
+## the
+
+`(the Type expr)` is `expr`, checked as `Type` (Common Lisp's and Idris's `the`; since
+`patterns`). Its type is written as a `sig`'s is, and its type variables are fresh at each
+`the`, as a `sig`'s are where its name is used. Anywhere a type helps, it says one: `(the
+(List Int) empty-list)`. A `fn` under `the` whose type's last argument is `(Rest t)`
+takes a rest parameter ([[expr.rest]]), and so does a `def` whose `sig` says so, its
+value a `fn`: called by its name, or as the `the` itself, it takes any number of `t`s
+there; as a value, bound by `let` or passed on, it is the function of the arguments
+before the rest, as a `defn`'s is.
+
+```candy run
+(sig total (Fn ((Rest Int)) Int))
+(def total (the (Fn ((Rest Int)) Int) (fn (ns) (fold + 0 ns))))
+(sig count (Fn ((Rest String)) Int))
+(def count (fn (xs) (len xs)))
+(sig on-five (Fn ((Fn (Int) Int)) Int))
+(defn on-five (f) (f 5))
+
+(put (total) (total 1 2 3) (count "a" "b"))
+(put ((the (Fn (Int (Rest Int)) Int) (fn (a more) (+ a (len more)))) 10 1 1))
+(put (on-five (the (Fn (Int (Rest Int)) Int) (fn (a more) (* a 2)))))
+(put (len (the (List Int) empty-list)) (the Int 3))
+```
+```expect
+0 6 2
+12
+10
+0 3
+```
+
+```candy errors
+(put (the Int "a")) => the: the expression: expected Int, got String
+(put (the Int)) => the: expected (the Type Expr)
+(put (the Nope 1)) => unknown type Nope
+(put (the (Fn ((Rest Int)) Int) 3)) => the: only a fn takes a rest parameter, (Rest t)
+(put (the (Fn ((Rest Int) Int) Int) (fn (a b) b))) => (Rest t) is only for the last argument of a sig's or a the's function type
+(put ((the (Fn (Int (Rest Int)) Int) (fn (a m) a)) 1 "x")) => argument 2 of the function: expected Int, got String
+(put (let ((g (the (Fn (Int (Rest Int)) Int) (fn (a m) a)))) (g 1 2))) => (g ...) takes 1 argument(s), got 2
 ```
 
 <a id="expr.tail-calls"></a>
@@ -544,9 +618,15 @@ A `fn` or `defn` with no argument, or a body of more than one form, is an error:
 
 ```candy errors
 (put (fn () 1)) => at least one
-(put (fn (x) 1 2)) => fn: expected (fn (args+) body), with exactly one body form
+(put (fn (x) 1 2)) => fn: expected (fn (Pattern*) Expr)
+(put ((fn (x x) x) 1 2)) => names in a pattern must be different: x is a parameter twice
+(sig f (Fn (Int Int) Int)) (defn f (x x) x) => names in a pattern must be different: x is a parameter twice
+(sig f (Fn ((Tup Int Int) Int) Int)) (defn f ((Tup a b) a) a) => names in a pattern must be different: a is a parameter twice
+(sig f (Fn (Int (Tup Int Int)) Int)) (defn f (a (Tup a b)) a) => a parameter: names in a pattern must be different
+(sig f (Fn ((Maybe Int)) Int)) (defn f ((Some v)) v) => a parameter's pattern doesn't match every value
+(put ((fn (1) 1) 1)) => a parameter must be a name or a pattern
 (sig f (Fn (Int) Int)) (defn f () 1) => defn f: at least one argument is needed
-(sig f (Fn (Int) Int)) (defn f (x) 1 2) => with exactly one body form
+(sig f (Fn (Int) Int)) (defn f (x) 1 2) => defn: expected (defn Name (Pattern*) Expr)
 ```
 
 <a id="expr.unit"></a>

@@ -1,18 +1,19 @@
 # Patterns, and the front end's leftovers (HLD)
 
-**Status: draft (2026-11-28), for branch `patterns`. Epic: `python_complete.md` (its
+**Status: done (2026-11-30), accepted (2026-11-28) with the answers to its questions, as
+proposed (tasks [[B258]] to [[B265]]); branch `patterns`. Epic: `python_complete.md` (its
 eleventh branch). After tag `macros-2`.** One pattern language, a node of Core, used
 wherever a name is bound: a `match` clause, a `let` binding and a parameter, with nested
 patterns, records and literals ([[B17]]); `format`'s holes read as forms, in order, and
-`format` out of Core ([[B16]]); a `fn` that takes a rest parameter, through a way to
-write an expression's type ([[B169]]); `List` a value ([[B171]]); and three defects near
-names and arguments ([[B4]], [[B7]], [[B8]]).
+`format` out of Core ([[B16]]); a `fn` that takes a rest parameter, through a way to write
+an expression's type ([[B169]]); `List` a value ([[B171]]); and three defects near names
+and arguments ([[B4]], [[B7]], [[B8]]).
 
 ## Where things stand
 
 - **Three kinds of pattern, each its own code** (`core.cdy`):
   - a `match` clause's, `(Variant name ...)`, flat: a name or `_` per field, by position
-    ([[match.form]], [[match.flat-patterns]]), one clause per variant at most, the
+    ([[match.form]], `match.flat-patterns`), one clause per variant at most, the
     `Clause` record in Core binding (field, Local) pairs (`match-clauses`,
     `pattern-binds`);
   - a `Tup` pattern, `(match e ((Tup a b) body))`, the only clause of its `match`
@@ -218,54 +219,188 @@ step 1 was.
 1. **The defects** ([[B4]], [[B7]], [[B8]]): every special form checked against its
    shape in `analyse`; a record's name Capitalised; a parameter twice an error; their
    repros pass.
+   *Done (2026-11-28). As built:* the check is the expander's, not `analyse`'s: it
+   already walks every special form by its shape, at top level and nested, macro
+   expansions too, so `expand-form` fails on one that doesn't fit, `def: expected (def
+   Name Expr)`, the shape's text (`shape-text`). `assoc`'s shape grows to `(Expr Name
+   Expr (Rest Expr))`, since it takes several pairs (its own rule checks them). 18 of
+   the spec's messages became the shape's (`(if test then else?)` is `(if Expr Expr
+   [Expr])`, `let: binding must be (name init)` is `let: expected (let ((Pattern
+   Expr)*) Expr)`); `core.cdy`'s own checks for what a shape says are left, now not
+   reached. A type's name is Capitalised, a record's and a sum's (`deft: type names are
+   Capitalised, not v`); a parameter twice, `_` excepted, is `names in a pattern must be
+   different: x is a parameter twice` (`bind-params`). The three repros are spec rows.
 2. **A pattern node** ([[B17]]): `Pat` in Core, `Clause` a pattern and a body; the
    `Tup` clause and `let`'s tuple binding as one-clause `MatchE`s; `check`, `lower`,
    `emit` and the interpreter on `Pat`; the `_tup` Local gone. No change a program can
    see.
+   *Done (2026-11-29). As built:* `Pat` (`PBind`, `PWild`, `PTup`, `PCon`, which carries
+   its fields' names, since `emit`, the checker and the interpreter read fields by
+   name) and `Clause` a pattern and a body; `let` built as applied `fn`s round the rest
+   (`let-nest`), a tuple binding a one-clause `MatchE`; one helper for a `Tup`'s or a
+   variant's names (`tup-pats`). The checker types a `Tup` match itself
+   (`infer-tup-match`), and its `_tup` case and `int-lit` go; `emit` writes a `Tup`
+   case's names from the temporary, typed as the tuple; the interpreter matches a
+   pattern against a value (`pat-matches`, `pat-bind`), nested already. What a program
+   sees, beyond the HLD's "no change": a name twice in a `let`'s tuple binding is an
+   error, and a `Tup` pattern must name as many items as the tuple has, fewer too
+   (`a (Tup Int Int Int) has 3 items, not 2`, a new row of [[checking.match]]; it took
+   the first ones before, which the spec's rule didn't allow). The translator's time is
+   unchanged (1.48 to 1.50 s); `bin` grew 124 lines (9915), a `let`'s tuple binding a
+   match's temporary.
 3. **Nested patterns** (`match.patterns`, new): records, literals, nesting; several
-   clauses per variant, exhaustive and unreachable as above; [[match.flat-patterns]]
+   clauses per variant, exhaustive and unreachable as above; `match.flat-patterns`
    gone.
+   *Done (2026-11-29). As built:* `analyse-pattern` reads any pattern, recursively,
+   resolving a variant's or a record's module as it goes (so the clauses' renaming pass
+   goes); a record's `Entry` holds its fields, and `PCon` says whether it is a record's
+   (no test). `check-coverage` replaces the one-clause-per-variant check: a clause after
+   one that matches all it does is `match: this clause is never reached`, an `else`
+   after clauses that match every value `the else is never reached`, and a match with
+   neither a covering clause nor an `else`, on literals or tuples, `no clause matches
+   every value (or add else)`; neither the translator nor a spec program had an
+   unreachable `else`. The checker types every pattern with one `infer-pat`, against
+   the type of what it matches. Patterns are compiled in `emit`, not `lower`
+   (`emit-pat`: `lower`'s `Case` already holds the pattern, and the tests are Python's):
+   a nested variant's value is bound with `:=`, `isinstance((_t3_0 := _t3.l), Leaf)`, so
+   mypy narrows the name the bindings read; a match's temporary is typed `object` only
+   if every clause tests a variant. The interpreter compares a literal by its kind
+   (`same-literal`), since `Value` holds functions. `match.patterns` replaces
+   `match.flat-patterns` (kept as its alias), with an example of a generic nested sum,
+   a record, literals and tuples, on both implementations and under `mypy --strict`. The
+   translator's time: 1.52 s (1.50); it uses no nested pattern yet, so mypy's cost on
+   them is measured only on the spec's.
 4. **Patterns everywhere:** `let` and parameters take irrefutable patterns; `((a b)
    init)` an error, the translator's rewritten; [[expr.let]], [[expr.functions]].
+   *4a done (2026-11-29). As built:* a `let` binding whose target is a pattern, `(Tup
+   ...)`, a record's or a variant's, is a one-clause `MatchE` (`let-nest`), and a
+   pattern parameter a fresh `_argK` Local whose body is one (`bind-params`,
+   `with-param-pats`), so the checker, `emit` and the interpreter needed nothing new; a
+   pattern that may not match every value is an error (`must-match-all`), and the names
+   of all the parameters are one pattern's, each once. The old `((a b) init)` stays
+   until 4b. The translator's time: 1.52 s.
+   *4b done (2026-11-29). As built:* a script (reading the forms, not their text, and
+   not kept) rewrote 244 old bindings to `((Tup a b) init)`: 236 in the translator and
+   its library, 5 in the test programs and spec examples (not the `errors` tables'
+   rows), and B184's repro; it took a template's `((unq x) (unq e))`, a name spliced in,
+   for one too, set back by hand in two files, and missed one in a `format` hole, done by
+   hand. `((a b) init)` is now `let: a tuple's pattern is (Tup a b), not a list of
+   names`, and `tup-pats` is gone. The translator's time: 1.52 s.
 5. **`the`** ([[B169]]): the special form, its shape; a `fn` with a rest parameter;
    [[expr.rest]].
+   *Done (2026-11-30). As built:* `(special the (Type Expr))`; Core's `The` holds the
+   type, resolved and checked as a `sig`'s (`an-the`), and `lower` drops it, so `emit`
+   and the interpreter see only its expression. The checker checks the expression as
+   the type, its variables fresh (`infer-the`); as a value a `the` is the function of the
+   arguments before a rest, as a callee, or for a `def` whose `sig` has one, it keeps
+   it. A `fn` checked against a type with a rest parameter takes one, so `(def f (fn (ns)
+   ...))` under a variadic `sig` does too; `def`'s rule is now that its value is a `fn`.
+   A variadic `fn` is Python's `lambda a, *more:`, the interpreter's `VFn` with `rest`,
+   both read from the `Lambda`'s type; a function type with a rest parameter is spelled
+   `Callable[..., R]`, since `Callable` can't say `*args: T` (the checker has checked
+   the arguments). `expr.the` is new; the translator's time: 1.52 s.
 6. **`List` a value** ([[B171]]): the built-in, the value rule by the expected type;
    [[types.constructors]], [[expr.rest]].
+   *Done (2026-11-30). As built:* not a built-in value beside the type, as planned (one
+   name both in `Builtin`, `spelling.py` and the interpreter's table, each checked
+   against the others): `List` in value position is analysed as `(the (Fn ((Rest a))
+   (List a)) (fn (items) items))` (`list-value`), step 5's machinery, Python's `lambda
+   *items: items`, *lasting*. The value rule is `check-rest-value`, for a name and a
+   `the`: against an `(Fn (t1 ... tn) r)`, n at least the fixed arguments, the function
+   of n. An operator as a value keeps the old rule, its runtime function taking two,
+   *for now* ([[B266]], filed). The translator's time: 1.52 s.
 7. **`format`** ([[B16]]): expanded by the expander, holes read as forms, `Fmt` out of
    Core; [[library.format]].
+   *Done (2026-11-30). As built:* `expand-form` writes `(format "...")` as `(system.++
+   "text" (system.text form) ...)` before the shape check (`format-form`), a hole alone
+   as its `text` and no hole as the string; the hole's form is read at its place
+   (`read-hole`, `text-pos`), and scanned as forms are (`scan-hole`: strings and nested
+   braces), so a `}` in a string or a `format` can be in a hole. `Fmt`, `FPart`, the
+   analyser's `format` and the reader the `Scope` carried for it (`parse`) are gone,
+   with their cases in `check`, `lower`, `emit` and the interpreter. Two things it
+   needed: the prelude and `form`, loaded for macro code unexpanded, are expanded with
+   no macros; and an `unq`'s expression is expanded as code, which it never was
+   ([[B267]], filed fixed: a `cond` in an `unq` was `unknown name cond`). `emit` already
+   wrote a format as joined strings, so the Python is as it was. The translator's
+   time: 1.57 s, from 1.53 s (each `format` now an `appendable` `++` call to check,
+   where `Fmt` was a `String`); `bin` 5 KB smaller.
 8. **Docs:** CLAUDE.md, the epic's eleventh branch *done*; "Looking back".
+   *Done (2026-11-30):* CLAUDE.md (the history, the Macros and Sum types bullets, `let`,
+   `Tup` and `the` in the decisions), the epic's eleventh branch *done*, [[B17]] to
+   review, and "Looking back" below.
+
+## Looking back
+
+What the branch taught, and what a later one will meet again:
+
+- **One node for one idea took three bits of code out.** The `Tup` pattern's `at`s,
+  the flat variant clause and the `let` tuple were three ways to take a value apart;
+  `Pat` is one, and nesting, records and literals came with it almost for free: the
+  interpreter's matcher was recursive from the start. A `let` binding and a parameter
+  became one-clause `match`es, so the checker, `emit` and the interpreter needed
+  nothing for them.
+- **Where a pass lives follows what it needs.** Patterns were planned for `lower`, and
+  went into `emit`: `lower`'s `Case` already held the pattern, and the tests are
+  Python's (`isinstance`, `:=` so mypy narrows a nested value, `==`). `List` as a value
+  was planned as a built-in beside the type, three tables checked against each other,
+  and is a `the` around a `fn`, step 5's work reused.
+- **A rewrite of the translator's own code is a bootstrap step of its own.** 244
+  bindings moved to `((Tup a b) init)` by a script that read forms, not text, with the
+  old form allowed for one step and an error the next; the script still met a
+  template's `((unq x) ...)`, which looks like a binding and isn't, and a `let` in a
+  `format` hole, which it skipped as a string.
+- **Moving a form exposes what leaned on it.** `format` out of the analyser found that
+  an `unq`'s expression was never expanded ([[B267]]), and that the prelude and `form`,
+  loaded for macro code, were never expanded at all. And `format` is now a macro written
+  into the translator, a kind with no name yet ([[B268]]).
+- **Conservative exhaustiveness is cheap to have.** No program in the translator or the
+  spec had an unreachable `else`; a literal covering nothing asks for an `else` a
+  `match` on numbers needs anyway.
+- **A checker's cost moves with its forms.** `format` as `++` calls costs the translator
+  3% (1.53 to 1.57 s), the checker typing an `appendable` call where `Fmt` was a
+  `String`; the translator's own nested patterns, none yet, are mypy's to measure.
 
 ## Questions
 
 1. **Scope:** all seven items in one branch (proposed); or two, `patterns` (steps 1 to
    4) and `functions` (`the`, `List`, `format`), smaller each but with the epic one
    branch longer.
+   *Answer (2026-11-28, the owner): as proposed.*
 2. **The pattern language:** names, `_`, `Tup`, records, variants, nested, and literals
    (proposed); or without literals for now (a `match` on a number stays an `if` or a
    `cond`).
+   *Answer (2026-11-28, the owner): as proposed.*
 3. **Exhaustiveness with nesting:** a variant covered only by a clause whose fields'
    patterns are irrefutable, literals never covering, an unreachable clause an error
    (proposed, conservative: a `match` it accepts is exhaustive, though it may ask for an
    `else` it doesn't need); or a full usefulness check (OCaml's, Rust's), exact but more
    code.
+   *Answer (2026-11-28, the owner): as proposed.*
 4. **`let`'s tuple binding:** `((Tup a b) init)` only, `((a b) init)` an error that
    says so, the translator's 241 rewritten (proposed: one pattern language, as `match`
    writes it); or both kept, `((a b) init)` a shorthand, *lasting*.
+   *Answer (2026-11-28, the owner): as proposed.*
 5. **A refutable pattern in a `let` or a parameter:** an error (proposed; Elm's, and
    Rust's without `let ... else`); or allowed, a panic when it doesn't match (Erlang's,
    Clojure's destructuring).
+   *Answer (2026-11-28, the owner): as proposed.*
 6. **`format`:** expanded by the translator's expander, in order, into joined `text`s
    (proposed: no new built-in, positions known); or a prelude macro, which needs a
    reader in macro code (`read.cdy` in the library, and the reader run on the
    interpreter for each of the translator's 226); or a special form still, with only
    the hole scanner mended.
+   *Answer (2026-11-28, the owner): as proposed.*
 7. **A `fn`'s type:** `(the Type expr)`, a general ascription (proposed); or a type
    written in the `fn`, `(fn (a more) : (Fn ...) body)`, for a `fn` only.
+   *Answer (2026-11-28, the owner): as proposed.*
 8. **`List` a value:** with the value rule by the expected type (proposed); or a value
    with today's rule (an `(Fn () (List a))`, of little use); or [[B171]] decided
    *lasting*, `List` a constructor only.
+   *Answer (2026-11-28, the owner): as proposed.*
 9. **[[B4]]:** every special form checked against its shape, messages the shape's
    (`def: expected (def Name Expr)`; proposed, one rule, the shapes being the truth); or
    a check in `def` and `defn` only.
+   *Answer (2026-11-28, the owner): as proposed.*
 10. **[[B136]]** (a pattern names every field): left an idea (proposed); or a rest
     wildcard in this branch, `(Call callee ..)`, small once patterns are a node.
+    *Answer (2026-11-28, the owner): as proposed.*

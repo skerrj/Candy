@@ -1,10 +1,10 @@
 # B16: `format` is an f-string hack, from smz
 
 kind: leak
-state: open
+state: done
 priority: normal
 found: py-py-translator, 2026-10-15
-fixed:
+fixed: patterns, 2026-11-30
 where: `src/cdy/core.cdy`, `src/cdy/special.cdy`
 refs: [[library.format]], [[B36]]
 
@@ -27,3 +27,7 @@ From `doc/archive/leaks_imvp_py_translator.md` ("`format` (from smz)").
   file gets. `format` as a macro closes this with no rule of its own: it would read its
   holes when it is expanded, in order. It needs macro code to read forms from text, the
   reader being the translator's today (`read.cdy`), perhaps through `translator.cdy`.
+- 2026-11-28, Claude: planned in `patterns` (`doc/hl_rqmt/patterns.md`, accepted).
+- 2026-11-30, Claude: fixed by `patterns` step 7 (B264): `format` expanded by the
+  expander, its holes scanned as forms and expanded in order; [[library.format]].
+- 2026-11-30, the owner: ticked in review.

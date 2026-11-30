@@ -76,7 +76,7 @@
 ;; type-checks; else fail with the first type error.
 (sig type-check (Fn ((List Top) (Map String Builtin)) (List Top)))
 (defn type-check (tops builtins)
-  (let (((typed-tops errors) (check-program tops builtins))
+  (let (((Tup typed-tops errors) (check-program tops builtins))
         (order-errors (if (= (len errors) 0) (check-order tops (order-of tops) map.empty) empty-list)))
     (cond
       ((> (len errors) 0) (fail (at errors 0)))
@@ -100,7 +100,7 @@
 
 (sig check-tops (Fn ((List Top) Ctx St) (Tup (List Top) (List String))))
 (defn check-tops (tops ctx st)
-  (let (((st1 done)
+  (let (((Tup st1 done)
           (map-acc
             (fn (s top)
               (let ((named (retype-top top (fn (t k) (TVar (format "?e{k}")))))
@@ -165,7 +165,7 @@
   (fold (fn (acc v) (map.set acc (global-key module (get v name)) (TFn (fields-types (get v fields)) sum))) start variants))
 
 (sig fields-types (Fn ((List (Tup String CType))) (List CType)))
-(defn fields-types (fields) (map (fn (f) (let (((_name t) f)) t)) fields))
+(defn fields-types (fields) (map (fn (f) (let (((Tup _name t) f)) t)) fields))
 
 (sig tvar-types (Fn ((List String)) (List CType)))
 (defn tvar-types (names) (map (fn (name) (TVar name)) names))
@@ -226,12 +226,14 @@
         (match callee
           ((Lambda params body _ _)
             (if (= (len params) (len args))
-              (let (((ts st0) (infer-all args ctx st))
+              (let (((Tup ts st0) (infer-all args ctx st))
                     (st1 (typed-all params ts (typed callee (TFn ts want) (typed e want st0)))))
                 (check-expr body want what (assoc ctx env (bind-all params ts (get ctx env) 0)) st1))
               (infer-expect e want what ctx st)))
           (else (infer-expect e want what ctx st))))
       ((Lambda _ _ _ _) (check-lambda e want what ctx st))
+      ((The ty x _ _) (check-rest-value e (infer-the ty x ctx st) want what ctx))
+      ((Global _ _ _ _) (check-rest-value e (name-type e ctx st) want what ctx))
       ((MatchE subject clauses default _ _)
         (if (is-any (prune want (get st subst)))
           (get (infer e ctx st) st)
@@ -257,10 +259,10 @@
     ((Lambda _ _ pos _) pos)
     ((Tuple _ pos _) pos)
     ((ListOf _ pos _) pos)
-    ((Fmt _ pos _) pos)
     ((Field _ _ pos _) pos)
     ((Assoc _ _ pos _) pos)
     ((MatchE _ _ _ pos _) pos)
+    ((The _ _ pos _) pos)
     (else NOWHERE)))
 
 ;; Whether an if's `other` is the `nil` analysis writes for a missing else (`NIL`, at no
@@ -303,14 +305,21 @@
       ((Do body _ _) (infer-do body ctx (Res (tcon "Unit") st)))
       ((Lambda params body _ _) (infer-lambda params body ctx st))
       ((Tuple items _ _)
-        (let (((ts st1) (infer-all items ctx st)))
+        (let (((Tup ts st1) (infer-all items ctx st)))
           (Res (TCon SYSTEM "Tup" ts) st1)))
       ((ListOf items _ _) (infer-list-of items ctx st))
-      ((Fmt parts _ _) (Res (tcon "String") (infer-holes parts ctx st)))
       ((Field obj field _ _) (infer-field obj field ctx st))
       ((Assoc obj fields _ _) (infer-assoc obj fields ctx st))
       ((MatchE subject clauses default _ _) (infer-match subject clauses default ctx st))
+      ((The ty x _ _) (as-value (infer-the ty x ctx st)))
       (else (Res ANY st)))))
+
+;; (the ty x): x checked as `ty` (its type variables fresh, as a sig's at a use), and
+;; `ty`, which keeps a rest parameter, for a call (expr.the).
+(sig infer-the (Fn (CType Expr Ctx St) Res))
+(defn infer-the (ty x ctx st)
+  (let ((ri (instantiate ty st)))
+    (Res (get ri t) (check-expr x (get ri t) "the: the expression" ctx (get ri st)))))
 
 (sig literal-type (Fn (Form) CType))
 (defn literal-type (form)
@@ -359,6 +368,31 @@
     ((TCon _ _ args) (concat (map all-equatable args)))
     ((TFn params ret) (++ (concat (map all-equatable params)) (all-equatable ret)))))
 
+;; `e`, a name or a the whose type `r` may take a rest parameter, checked against `want`
+;; (expr.rest's value rule): expected to take a rest parameter too (a def's sig), it keeps
+;; its own; expected to be a function of `n` arguments, at least those before its rest, it
+;; is that function, the arguments past those going into the rest; else it is the
+;; function of the arguments before the rest (as-value). A built-in, an operator, is
+;; always that, *for now* ([[B266]]).
+(sig check-rest-value (Fn (Expr Res CType String Ctx) St))
+(defn check-rest-value (e r want what ctx)
+  (let ((full (get r t))
+        (w (prune want (get (get r st) subst))))
+    (match full
+      ((TFn params ret)
+        (cond
+          ((not (is-variadic full)) (expect want full what ctx (typed e full (get r st))))
+          ((is-variadic w) (expect want full what ctx (typed e (get (as-value r) t) (get r st))))
+          (else
+            (match w
+              ((TFn wparams _)
+                (if (>= (len wparams) (- (len params) 1))
+                  (let ((spread (TFn (spread-rest params (len wparams)) ret)))
+                    (expect want spread what ctx (typed e spread (get r st))))
+                  (expect want (get (as-value r) t) what ctx (typed e (get (as-value r) t) (get r st)))))
+              (else (expect want (get (as-value r) t) what ctx (typed e (get (as-value r) t) (get r st))))))))
+      (else (expect want full what ctx (typed e full (get r st)))))))
+
 ;; A variadic function as a value is the function of its arguments before the rest
 ;; (types.rest).
 (sig as-value (Fn (Res) Res))
@@ -375,6 +409,7 @@
   (match callee
     ((Global _ _ _ _) (callee-typed callee (name-type callee ctx st)))
     ((Prim _ _ _) (callee-typed callee (name-type callee ctx st)))
+    ((The ty x _ _) (callee-typed callee (infer-the ty x ctx st)))
     (else (infer callee ctx st))))
 
 (sig callee-typed (Fn (Expr Res) Res))
@@ -392,7 +427,7 @@
 
 (sig infer-all (Fn ((List Expr) Ctx St) (Tup (List CType) St)))
 (defn infer-all (es ctx st)
-  (let (((st1 ts) (map-acc (fn (s e) (let ((r (infer e ctx s))) (Tup (get r st) (get r t)))) st es)))
+  (let (((Tup st1 ts) (map-acc (fn (s e) (let ((r (infer e ctx s))) (Tup (get r st) (get r t)))) st es)))
     (Tup ts st1)))
 
 ;; (List item*): a (List t), each item a t (the first item's type, or a new variable).
@@ -406,20 +441,10 @@
 (defn infer-do (body ctx start)
   (fold (fn (last e) (infer e ctx (get last st))) start body))
 
-(sig infer-holes (Fn ((List FPart) Ctx St) St))
-(defn infer-holes (parts ctx start)
-  (fold
-    (fn (st p)
-      (match p
-        ((FHole e) (get (infer e ctx st) st))
-        (else st)))
-    start
-    parts))
 
-;; A fn as a value: fresh types for its parameters.
 (sig infer-lambda (Fn ((List Expr) Expr Ctx St) Res))
 (defn infer-lambda (params body ctx st)
-  (let (((ptypes st1) (fresh-types (len params) st empty-list))
+  (let (((Tup ptypes st1) (fresh-types (len params) st empty-list))
         (inner (assoc ctx env (bind-all params ptypes (get ctx env) 0)))
         (r (infer body inner (typed-all params ptypes st1))))
     (Res (TFn ptypes (get r t)) (get r st))))
@@ -444,14 +469,13 @@
         (infer-called callee args ctx st)))
     ((Prim name _ _)
       (cond
-        ((and (= name "at") (is-tup-item args)) (typed-callee callee args (infer-tup-item args ctx st)))
         (else (infer-called callee args ctx st))))
     (else (infer-called callee args ctx st))))
 
 ;; A let's binding, ((fn (x) body) init): x has init's type (no let-polymorphism).
 (sig infer-applied (Fn ((List Expr) Expr (List Expr) Ctx St) Res))
 (defn infer-applied (params body args ctx st)
-  (let (((ts st1) (infer-all args ctx st))
+  (let (((Tup ts st1) (infer-all args ctx st))
         (inner (assoc ctx env (bind-all params ts (get ctx env) 0))))
     (infer body inner (typed-all params ts st1))))
 
@@ -476,9 +500,9 @@
           (else (Res ret (check-args args params name ctx (get rc st))))))
       ((TVar v)
         (if (is-flexible v)
-          (let (((ts st1) (infer-all args ctx (get rc st)))
+          (let (((Tup ts st1) (infer-all args ctx (get rc st)))
                 (rr (fresh st1))
-                ((_ok s) (unify ct (TFn ts (get rr t)) (get (get rr st) subst))))
+                ((Tup _ok s) (unify ct (TFn ts (get rr t)) (get (get rr st) subst))))
             (Res (get rr t) (assoc (get rr st) subst s)))
           (Res ANY (report (format "expected a function, got {(show ct (get (get rc st) subst))}") ctx (get rc st)))))
       (else
@@ -489,7 +513,7 @@
 ;; The state after inferring `args`, whose types aren't needed.
 (sig args-st (Fn ((List Expr) Ctx St) St))
 (defn args-st (args ctx st)
-  (let (((_ts st1) (infer-all args ctx st))) st1))
+  (let (((Tup _ts st1) (infer-all args ctx st))) st1))
 
 ;; A variadic function's parameter types for a call of `count` arguments: those before the
 ;; rest, then the rest's item type for each argument after them.
@@ -531,7 +555,7 @@
     (else false)))
 
 ;; A fn checked against the type it is expected to have: a function type of its arity
-;; gives its parameters their types.
+;; gives its parameters their types, a rest parameter's a list (types.rest).
 (sig check-lambda (Fn (Expr CType String Ctx St) St))
 (defn check-lambda (lam expected what ctx st)
   (match lam
@@ -539,7 +563,8 @@
       (match (prune expected (get st subst))
         ((TFn ptypes ret)
           (if (= (len ptypes) (len params))
-            (check-expr body ret (format "{what}'s result") (assoc ctx env (bind-all params ptypes (get ctx env) 0)) (typed-all params ptypes (typed lam expected st)))
+            (let ((inner (body-types ptypes)))
+              (check-expr body ret (format "{what}'s result") (assoc ctx env (bind-all params inner (get ctx env) 0)) (typed-all params inner (typed lam expected st))))
             (let ((r (infer lam ctx st))) (expect expected (get r t) what ctx (get r st)))))
         (else (let ((r (infer lam ctx st))) (expect expected (get r t) what ctx (get r st))))))
     (else st)))
@@ -558,40 +583,6 @@
     ((Prim name _ _) name)
     ((Local name _ _ _) name)
     (else "the function")))
-
-;; A tup pattern's item, (at tmp i) on the pattern's _tup Local.
-(sig is-tup-item (Fn ((List Expr)) Bool))
-(defn is-tup-item (args)
-  (and (= (len args) 2) (= (tup-name (at args 0)) "_tup") (>= (int-lit (at args 1)) 0)))
-
-(sig tup-name (Fn (Expr) String))
-(defn tup-name (e)
-  (match e
-    ((Local name _ _ _) name)
-    (else "")))
-
-;; The value of an Int literal, or -1.
-(sig int-lit (Fn (Expr) Int))
-(defn int-lit (e)
-  (match e
-    ((Lit form _)
-      (match form
-        ((IntLit k _) k)
-        (else -1)))
-    (else -1)))
-
-(sig infer-tup-item (Fn ((List Expr) Ctx St) Res))
-(defn infer-tup-item (args ctx st)
-  (let ((r (infer (at args 0) ctx (typed (at args 1) (tcon "Int") st)))
-        (i (int-lit (at args 1)))
-        (tt (prune (get r t) (get (get r st) subst)))
-        (items (tup-items tt)))
-    (cond
-      ((or (is-any tt) (is-var tt)) (Res ANY (get r st)))
-      ((!= (tcon-name tt) (global-key SYSTEM "Tup"))
-        (Res ANY (if (= i 0) (report (format "a Tup pattern takes a tuple, not a {(show tt (get (get r st) subst))}") ctx (get r st)) (get r st))))
-      ((< i (len items)) (Res (at items i) (get r st)))
-      (else (Res ANY (report (format "a {(show tt (get (get r st) subst))} has {(len items)} items, not {(+ i 1)}") ctx (get r st)))))))
 
 (sig tup-items (Fn (CType) (List CType)))
 (defn tup-items (t)
@@ -634,9 +625,9 @@
 (defn fields-have-fn (name subst ctx seen)
   (cond
     ((map.has (get ctx shapes) name)
-      (any (fn (f) (let (((_name t) f)) (has-fn t subst ctx seen))) (get (map.at (get ctx shapes) name) fields)))
+      (any (fn (f) (let (((Tup _name t) f)) (has-fn t subst ctx seen))) (get (map.at (get ctx shapes) name) fields)))
     ((map.has (get ctx sums) name)
-      (any (fn (v) (let (((variant _t) v)) (has-fn (key-tcon variant empty-list) subst ctx seen))) (get (map.at (get ctx sums) name) fields)))
+      (any (fn (v) (let (((Tup variant _t) v)) (has-fn (key-tcon variant empty-list) subst ctx seen))) (get (map.at (get ctx sums) name) fields)))
     (else false)))
 
 (sig join-all (Fn ((List CType) String Ctx Res) Res))
@@ -663,11 +654,11 @@
 ;; A field of a sum: every variant has it, with one type.
 (sig sum-field (Fn (Shape (List CType) String Ctx) (Tup Bool CType)))
 (defn sum-field (sum args field ctx)
-  (let ((found (map (fn (v) (let (((variant _t) v)) (field-of (key-tcon variant args) field ctx))) (get sum fields))))
+  (let ((found (map (fn (v) (let (((Tup variant _t) v)) (field-of (key-tcon variant args) field ctx))) (get sum fields))))
     (if (= (len found) 0)
       (Tup false ANY)
-      (let (((_ok first) (at found 0)))
-        (if (all (fn (f) (let (((ok t) f)) (and ok (= t first)))) found)
+      (let (((Tup _ok first) (at found 0)))
+        (if (all (fn (f) (let (((Tup ok t) f)) (and ok (= t first)))) found)
           (at found 0)
           (Tup false ANY))))))
 
@@ -675,13 +666,13 @@
 (sig in-every-variant (Fn (String String Ctx) Bool))
 (defn in-every-variant (name field ctx)
   (and (map.has (get ctx sums) name)
-       (all (fn (v) (let (((variant _t) v) ((ok _ft) (field-of (key-tcon variant empty-list) field ctx))) ok)) (get (map.at (get ctx sums) name) fields))))
+       (all (fn (v) (let (((Tup variant _t) v) ((Tup ok _ft) (field-of (key-tcon variant empty-list) field ctx))) ok)) (get (map.at (get ctx sums) name) fields))))
 
 (sig find-field (Fn ((List (Tup String CType)) String (Map String CType)) (Tup Bool CType)))
 (defn find-field (fields field vars)
   (if (= (len fields) 0)
     (Tup false ANY)
-    (let (((name t) (at fields 0)))
+    (let (((Tup name t) (at fields 0)))
       (if (= name field) (Tup true (put-vars t vars)) (find-field (rest fields) field vars)))))
 
 (sig zip-map (Fn ((List String) (List CType) (Map String CType)) (Map String CType)))
@@ -717,7 +708,7 @@
           (Res (get r t) (assoc (get r st) pending (++ (get (get r st) pending) (List p)))))
         (Res ANY (report (format "{what}: {v} has no fields") ctx st))))
     (else
-      (let (((found ft) (field-of ot field ctx)))
+      (let (((Tup found ft) (field-of ot field ctx)))
         (cond
           ((is-any ot) (Res ANY st))
           (found (Res ft st))
@@ -751,7 +742,7 @@
 (sig solve-pending (Fn (Ctx St) St))
 (defn solve-pending (ctx st)
   (let ((ps (get st pending))
-        ((st1 left) (solve-each ps ctx (assoc st pending empty-list) empty-list)))
+        ((Tup st1 left) (solve-each ps ctx (assoc st pending empty-list) empty-list)))
     (cond
       ((= (len left) 0) st1)
       ((< (len left) (len ps)) (solve-pending ctx (assoc st1 pending (++ (get st1 pending) left))))
@@ -762,7 +753,7 @@
 (defn solve-each (ps ctx start left)
   (fold
     (fn (acc p)
-      (let (((st left) acc)
+      (let (((Tup st left) acc)
             (on (prune (get p on) (get st subst))))
         (cond
           ((map.has (get st subst) (++ "any" (tvar-name on)))
@@ -802,7 +793,7 @@
 (defn assoc-values (ot obj fields ctx start)
   (fold
     (fn (st f)
-      (let (((field val) f)
+      (let (((Tup field val) f)
             (ft (field-type ot obj field "assoc" ctx st)))
         (check-expr val (get ft t) (format "assoc: field {field} of {(show ot (get st subst))}") ctx (get ft st))))
     start
@@ -813,51 +804,88 @@
 (sig infer-match (Fn (Expr (List Clause) (List Expr) Ctx St) Res))
 (defn infer-match (subject clauses default ctx st)
   (let ((rs (infer subject ctx st))
-        (variant (clause-key (at clauses 0)))
-        (sum (if (map.has (get ctx shapes) variant) (get (map.at (get ctx shapes) variant) sum) ""))
-        (tvars (if (map.has (get ctx sums) sum) (get (map.at (get ctx sums) sum) tvars) empty-list))
-        ((ftypes st0) (fresh-types (len tvars) (get rs st) empty-list))
-        (vars (zip-map tvars ftypes map.empty))
-        (want (key-tcon sum ftypes))
-        (st1 (expect-is want (get rs t) "match: the subject" ctx st0))
-        ((ctypes st2) (infer-clauses subject clauses vars ctx st1)))
+        ((Tup ctypes st1) (infer-clauses subject (get rs t) clauses ctx (get rs st))))
     (if (= (len default) 0)
-      (join-all ctypes "match: the clauses" ctx (Res (at ctypes 0) st2))
-      (let ((rd (infer (at default 0) ctx st2)))
+      (join-all ctypes "match: the clauses" ctx (Res (at ctypes 0) st1))
+      (let ((rd (infer (at default 0) ctx st1)))
         (join-all (++ ctypes (List (get rd t))) "match: the clauses" ctx (Res (at ctypes 0) (get rd st)))))))
 
-;; Each clause's type: its names bound to their fields' types, and a local subject
-;; narrowed to the clause's variant (checking.narrowing).
-(sig infer-clauses (Fn (Expr (List Clause) (Map String CType) Ctx St) (Tup (List CType) St)))
-(defn infer-clauses (subject clauses vars ctx st)
-  (let (((st1 ts)
+;; Each clause's type: its pattern checked against the subject's type `want`, its names
+;; bound to what they match, and a local subject narrowed to the clause's variant
+;; (checking.narrowing).
+(sig infer-clauses (Fn (Expr CType (List Clause) Ctx St) (Tup (List CType) St)))
+(defn infer-clauses (subject want clauses ctx st)
+  (let (((Tup st1 ts)
           (map-acc
             (fn (s c)
-              (let ((shape (if (map.has (get ctx shapes) (clause-key c)) (map.at (get ctx shapes) (clause-key c)) (Shape empty-list empty-list "")))
-                    (bound (assoc ctx env (bind-fields (get c binds) (get shape fields) vars (get ctx env))))
+              (let (((Tup env s1) (infer-pat (get c pat) want "match: the subject" ctx s))
+                    (bound (assoc ctx env env))
                     (inner (match subject
-                             ((Local _ _ _ _) (assoc bound narrowed (map.set (get ctx narrowed) (local-key subject) (clause-key c))))
+                             ((Local _ _ _ _)
+                               (if (= (clause-variant c) "")
+                                 bound
+                                 (assoc bound narrowed (map.set (get ctx narrowed) (local-key subject) (clause-key c)))))
                              (else bound)))
-                    (r (infer (get c body) inner (typed-binds (get c binds) (get inner env) s))))
+                    (r (infer (get c body) inner s1)))
                 (Tup (get r st) (get r t))))
             st
             clauses)))
     (Tup ts st1)))
 
+;; The pattern `p` checked against `want`, the type of the value it matches (`what` is
+;; that value, for an error), and `ctx`'s locals with its names bound, each recorded. A
+;; Tup pattern on a value typed Any or not yet known takes it apart unchecked, its items
+;; Any (*for now*: [[B18]]).
+(sig infer-pat (Fn (Pat CType String Ctx St) (Tup (Map String CType) St)))
+(defn infer-pat (p want what ctx st)
+  (match p
+    ((PBind loc) (Tup (map.set (get ctx env) (local-key loc) want) (typed loc want st)))
+    ((PLit lit)
+      (let ((r (infer lit ctx st)))
+        (Tup (get ctx env) (expect-is want (get r t) "match: a literal pattern" ctx (get r st)))))
+    ((PTup items)
+      (let ((tt (prune want (get st subst)))
+            (is-tuple (= (tcon-name tt) (global-key SYSTEM "Tup")))
+            (types (if is-tuple (tup-items tt) empty-list))
+            (s1
+              (cond
+                ((or (is-any tt) (is-var tt)) st)
+                ((not is-tuple) (report (format "a Tup pattern takes a tuple, not a {(show tt (get st subst))}") ctx st))
+                ((!= (len items) (len types))
+                  (report (format "a {(show tt (get st subst))} has {(len types)} items, not {(len items)}") ctx st))
+                (else st))))
+        (infer-pats items (map (fn (i) (if (< i (len types)) (at types i) ANY)) (range 0 (len items))) ctx s1)))
+    ((PCon m v _ fields args)
+      (let ((key (global-key m v))
+            (shape (if (map.has (get ctx shapes) key) (map.at (get ctx shapes) key) (Shape empty-list empty-list "")))
+            (owner (if (= (get shape sum) "") key (get shape sum)))
+            (tvars
+              (cond
+                ((= (get shape sum) "") (get shape tvars))
+                ((map.has (get ctx sums) owner) (get (map.at (get ctx sums) owner) tvars))
+                (else empty-list)))
+            ((Tup ftypes s0) (fresh-types (len tvars) st empty-list))
+            (vars (zip-map tvars ftypes map.empty))
+            (s1 (expect-is (key-tcon owner ftypes) want what ctx s0))
+            (types (map (fn (f) (let (((Tup found ft) (find-field (get shape fields) f vars))) (if found ft ANY))) fields)))
+        (infer-pats args types ctx s1)))
+    (else (Tup (get ctx env) st))))
+
+;; Each of `ps` checked against its type in `types`, as infer-pat, the names of each bound
+;; for the next.
+(sig infer-pats (Fn ((List Pat) (List CType) Ctx St) (Tup (Map String CType) St)))
+(defn infer-pats (ps types ctx st)
+  (fold
+    (fn (acc pt)
+      (let (((Tup env s) acc)
+            ((Tup p ty) pt))
+        (infer-pat p ty "match: a field" (assoc ctx env env) s)))
+    (Tup (get ctx env) st)
+    (zip ps types)))
+
 ;; The key of a clause's variant (global-key).
 (sig clause-key (Fn (Clause) String))
-(defn clause-key (c) (global-key (get c module) (get c variant)))
-
-;; `env` with each (field, Local) of a pattern bound to the field's type.
-(sig bind-fields (Fn ((List (Tup String Expr)) (List (Tup String CType)) (Map String CType) (Map String CType)) (Map String CType)))
-(defn bind-fields (binds fields vars start)
-  (fold
-    (fn (env b)
-      (let (((field loc) b)
-            ((found ft) (find-field fields field vars)))
-        (map.set env (local-key loc) (if found ft ANY))))
-    start
-    binds))
+(defn clause-key (c) (global-key (clause-module c) (clause-variant c)))
 
 ;; --- typed Core ---
 
@@ -878,16 +906,6 @@
 (sig typed-all (Fn ((List Expr) (List CType) St) St))
 (defn typed-all (es ts st)
   (if (or (= (len es) 0) (= (len ts) 0)) st (typed-all (rest es) (rest ts) (typed (at es 0) (at ts 0) st))))
-
-;; A pattern's (field, Local) pairs, each Local recorded with its type in `env`.
-(sig typed-binds (Fn ((List (Tup String Expr)) (Map String CType) St) St))
-(defn typed-binds (binds env start)
-  (fold
-    (fn (st b)
-      (let (((_field loc) b))
-        (typed loc (if (map.has env (local-key loc)) (map.at env (local-key loc)) ANY) st)))
-    start
-    binds))
 
 ;; `r`, a call's result, with its callee recorded as the function from the arguments'
 ;; recorded types to the result's.
@@ -920,12 +938,12 @@
 (sig retype-top (Fn (Top (Fn (CType Int) CType)) Top))
 (defn retype-top (top f)
   (match top
-    ((TDef m name init t pos) (let (((e _n) (retype init f 0))) (TDef m name e t pos)))
+    ((TDef m name init t pos) (let (((Tup e _n) (retype init f 0))) (TDef m name e t pos)))
     ((TDefn m name params body t pos)
-      (let (((ps n1) (retype-all params f 0))
-            ((b _) (retype body f n1)))
+      (let (((Tup ps n1) (retype-all params f 0))
+            ((Tup b _) (retype body f n1)))
         (TDefn m name ps b t pos)))
-    ((TExpr e) (let (((e1 _n) (retype e f 0))) (TExpr e1)))
+    ((TExpr e) (let (((Tup e1 _n) (retype e f 0))) (TExpr e1)))
     (else top)))
 
 ;; `e` retyped (see retype-top), its nodes numbered from `n`; and the next number.
@@ -939,77 +957,81 @@
       ((Prim name pos t) (Tup (Prim name pos (f t n)) k))
       ((Temp id t) (Tup (Temp id (f t n)) k))
       ((Call callee args pos t)
-        (let (((c n1) (retype callee f k))
-              ((xs n2) (retype-all args f n1)))
+        (let (((Tup c n1) (retype callee f k))
+              ((Tup xs n2) (retype-all args f n1)))
           (Tup (Call c xs pos (f t n)) n2)))
       ((If test then other pos t)
-        (let (((a n1) (retype test f k))
-              ((b n2) (retype then f n1))
-              ((c n3) (retype other f n2)))
+        (let (((Tup a n1) (retype test f k))
+              ((Tup b n2) (retype then f n1))
+              ((Tup c n3) (retype other f n2)))
           (Tup (If a b c pos (f t n)) n3)))
       ((Do body pos t)
-        (let (((xs n1) (retype-all body f k)))
+        (let (((Tup xs n1) (retype-all body f k)))
           (Tup (Do xs pos (f t n)) n1)))
       ((Lambda params body pos t)
-        (let (((ps n1) (retype-all params f k))
-              ((b n2) (retype body f n1)))
+        (let (((Tup ps n1) (retype-all params f k))
+              ((Tup b n2) (retype body f n1)))
           (Tup (Lambda ps b pos (f t n)) n2)))
       ((Tuple items pos t)
-        (let (((xs n1) (retype-all items f k)))
+        (let (((Tup xs n1) (retype-all items f k)))
           (Tup (Tuple xs pos (f t n)) n1)))
       ((ListOf items pos t)
-        (let (((xs n1) (retype-all items f k)))
+        (let (((Tup xs n1) (retype-all items f k)))
           (Tup (ListOf xs pos (f t n)) n1)))
-      ((Fmt parts pos t)
-        (let (((ps n1) (retype-parts parts f k)))
-          (Tup (Fmt ps pos (f t n)) n1)))
       ((Field obj field pos t)
-        (let (((o n1) (retype obj f k)))
+        (let (((Tup o n1) (retype obj f k)))
           (Tup (Field o field pos (f t n)) n1)))
       ((Assoc obj fields pos t)
-        (let (((o n1) (retype obj f k))
-              ((fs n2) (retype-pairs fields f n1)))
+        (let (((Tup o n1) (retype obj f k))
+              ((Tup fs n2) (retype-pairs fields f n1)))
           (Tup (Assoc o fs pos (f t n)) n2)))
       ((MatchE subject clauses default pos t)
-        (let (((s n1) (retype subject f k))
-              ((cs n2) (retype-clauses clauses f n1))
-              ((d n3) (retype-all default f n2)))
-          (Tup (MatchE s cs d pos (f t n)) n3))))))
+        (let (((Tup s n1) (retype subject f k))
+              ((Tup cs n2) (retype-clauses clauses f n1))
+              ((Tup d n3) (retype-all default f n2)))
+          (Tup (MatchE s cs d pos (f t n)) n3)))
+      ((The ty x pos t)
+        (let (((Tup x1 n1) (retype x f k)))
+          (Tup (The ty x1 pos (f t n)) n1))))))
 
 (sig retype-all (Fn ((List Expr) (Fn (CType Int) CType) Int) (Tup (List Expr) Int)))
 (defn retype-all (es f n)
-  (let (((n1 out) (map-acc (fn (k e) (let (((e1 k1) (retype e f k))) (Tup k1 e1))) n es)))
+  (let (((Tup n1 out) (map-acc (fn (k e) (let (((Tup e1 k1) (retype e f k))) (Tup k1 e1))) n es)))
     (Tup out n1)))
 
 (sig retype-pairs (Fn ((List (Tup String Expr)) (Fn (CType Int) CType) Int) (Tup (List (Tup String Expr)) Int)))
 (defn retype-pairs (pairs f n)
-  (let (((n1 out)
-          (map-acc (fn (k pair) (let (((name e) pair) ((e1 k1) (retype e f k))) (Tup k1 (Tup name e1)))) n pairs)))
+  (let (((Tup n1 out)
+          (map-acc (fn (k pair) (let (((Tup name e) pair) ((Tup e1 k1) (retype e f k))) (Tup k1 (Tup name e1)))) n pairs)))
     (Tup out n1)))
 
-(sig retype-parts (Fn ((List FPart) (Fn (CType Int) CType) Int) (Tup (List FPart) Int)))
-(defn retype-parts (parts f n)
-  (let (((n1 out)
-          (map-acc
-            (fn (k part)
-              (match part
-                ((FHole e) (let (((e1 k1) (retype e f k))) (Tup k1 (FHole e1))))
-                (else (Tup k part))))
-            n
-            parts)))
-    (Tup out n1)))
 
 (sig retype-clauses (Fn ((List Clause) (Fn (CType Int) CType) Int) (Tup (List Clause) Int)))
 (defn retype-clauses (clauses f n)
-  (let (((n1 out)
+  (let (((Tup n1 out)
           (map-acc
             (fn (k c)
-              (let (((bs k1) (retype-pairs (get c binds) f k))
-                    ((b k2) (retype (get c body) f k1)))
-                (Tup k2 (Clause (get c module) (get c variant) bs b))))
+              (let (((Tup p k1) (retype-pat (get c pat) f k))
+                    ((Tup b k2) (retype (get c body) f k1)))
+                (Tup k2 (Clause p b))))
             n
             clauses)))
     (Tup out n1)))
+
+;; A pattern with each Local it binds retyped.
+(sig retype-pat (Fn (Pat (Fn (CType Int) CType) Int) (Tup Pat Int)))
+(defn retype-pat (p f k)
+  (match p
+    ((PBind loc) (let (((Tup l k1) (retype loc f k))) (Tup (PBind l) k1)))
+    ((PTup items) (let (((Tup xs k1) (retype-pats items f k))) (Tup (PTup xs) k1)))
+    ((PLit lit) (let (((Tup l k1) (retype lit f k))) (Tup (PLit l) k1)))
+    ((PCon m v record fields args) (let (((Tup xs k1) (retype-pats args f k))) (Tup (PCon m v record fields xs) k1)))
+    (else (Tup p k))))
+
+(sig retype-pats (Fn ((List Pat) (Fn (CType Int) CType) Int) (Tup (List Pat) Int)))
+(defn retype-pats (ps f k)
+  (let (((Tup k1 out) (map-acc (fn (n p) (let (((Tup p1 n1) (retype-pat p f n))) (Tup n1 p1))) k ps)))
+    (Tup out k1)))
 
 ;; --- types: unification ---
 
@@ -1062,7 +1084,7 @@
             (match pb
               ((TFn bparams bret)
                 (if (= (len params) (len bparams))
-                  (let (((ok s) (unify-all params bparams subst)))
+                  (let (((Tup ok s) (unify-all params bparams subst)))
                     (if ok (unify ret bret s) (Tup false s)))
                   (Tup false subst)))
               (else (Tup false subst)))))))))
@@ -1082,7 +1104,7 @@
 (defn unify-all (xs ys subst)
   (if (= (len xs) 0)
     (Tup true subst)
-    (let (((ok s) (unify (at xs 0) (at ys 0) subst)))
+    (let (((Tup ok s) (unify (at xs 0) (at ys 0) subst)))
       (if ok (unify-all (rest xs) (rest ys) s) (Tup false s)))))
 
 (sig bind-var (Fn (String CType (Map String CType)) (Tup Bool (Map String CType))))
@@ -1177,7 +1199,7 @@
 ;; The state with a report unless `actual` is accepted as `want`.
 (sig expect (Fn (CType CType String Ctx St) St))
 (defn expect (want actual what ctx st)
-  (let (((ok s) (accepts want actual (get st subst))))
+  (let (((Tup ok s) (accepts want actual (get st subst))))
     (if ok
       (assoc st subst s)
       (let ((lead (if (= what "") "" (++ what ": "))))
@@ -1186,7 +1208,7 @@
 ;; Like expect, for what has one right type: "if: the test is Int, not Bool".
 (sig expect-is (Fn (CType CType String Ctx St) St))
 (defn expect-is (want actual what ctx st)
-  (let (((ok s) (accepts want actual (get st subst))))
+  (let (((Tup ok s) (accepts want actual (get st subst))))
     (if ok
       (assoc st subst s)
       (report (format "{what} is {(show actual (get st subst))}, not {(show want (get st subst))}") ctx st))))
@@ -1196,7 +1218,7 @@
 (defn join-types (a b what ctx st)
   (let ((pa (prune a (get st subst)))
         (pb (prune b (get st subst))))
-    (let (((ok s) (unify pa pb (get st subst))))
+    (let (((Tup ok s) (unify pa pb (get st subst))))
       (if ok
         (Res pa (assoc st subst s))
         (Res ANY (report (mismatch what (show pa (get st subst)) (show pb (get st subst)) ctx) ctx st))))))
@@ -1211,7 +1233,7 @@
   (let ((names (rigid-vars t empty-list)))
     (if (= (len names) 0)
       (Res t st)
-      (let (((ftypes st1) (fresh-types (len names) st empty-list))
+      (let (((Tup ftypes st1) (fresh-types (len names) st empty-list))
             (vars (map (fn (i) (keep-constraint (at names i) (at ftypes i))) (range 0 (len names)))))
         (Res (put-vars t (zip-map names vars map.empty)) st1)))))
 
@@ -1263,7 +1285,7 @@
 ;; when called.
 (sig check-order (Fn ((List Top) Order (Map String Bool)) (List String)))
 (defn check-order (tops order start)
-  (let (((_defined errors)
+  (let (((Tup _defined errors)
           (map-acc
             (fn (defined top)
               (Tup
@@ -1282,7 +1304,7 @@
 (defn order-errors (e order defined)
   (concat
     (map (fn (u)
-           (let (((name pos) u)
+           (let (((Tup name pos) u)
                  (reached (reach (List name) order (map.from (List (Tup name true))))))
              (map (fn (n) (++ (pos-text pos) (used-early n name order)))
                   (filter (fn (n) (and (map.has (get order kinds) n) (not (map.has defined n)))) (map.keys reached)))))
@@ -1308,7 +1330,7 @@
 (sig reached-from (Fn (String Order (Map String Bool)) (List String)))
 (defn reached-from (name order seen)
   (if (map.has (get order bodies) name)
-    (filter (fn (n) (not (map.has seen n))) (map (fn (u) (let (((n _pos) u)) n)) (uses (map.at (get order bodies) name) empty-list)))
+    (filter (fn (n) (not (map.has seen n))) (map (fn (u) (let (((Tup n _pos) u)) n)) (uses (map.at (get order bodies) name) empty-list)))
     empty-list))
 
 (sig mark-seen (Fn ((Map String Bool) (List String)) (Map String Bool)))
@@ -1326,11 +1348,11 @@
     ((Lambda _ body _ _) (uses body acc))
     ((Tuple items _ _) (uses-all items acc))
     ((ListOf items _ _) (uses-all items acc))
-    ((Fmt parts _ _) (fold (fn (a p) (match p ((FHole x) (uses x a)) (else a))) acc parts))
     ((Field obj _ _ _) (uses obj acc))
-    ((Assoc obj fields _ _) (uses-all (map (fn (f) (let (((_name v) f)) v)) fields) (uses obj acc)))
+    ((Assoc obj fields _ _) (uses-all (map (fn (f) (let (((Tup _name v) f)) v)) fields) (uses obj acc)))
     ((MatchE subject clauses default _ _)
       (uses-all default (uses-all (map (fn (c) (get c body)) clauses) (uses subject acc))))
+    ((The _ x _ _) (uses x acc))
     (else acc)))
 
 (sig uses-all (Fn ((List Expr) (List (Tup String Pos))) (List (Tup String Pos))))
