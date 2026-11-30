@@ -52,14 +52,16 @@
 (def ANY (TCon SYSTEM "Any" empty-list))
 
 ;; A pattern (doc/hl_rqmt/patterns.md): a name binds the value (its Local), `_` matches it
-;; with no binding, `(Tup p ...)` a tuple item by item, and `(Variant p ...)` a value
+;; with no binding, a literal a value `=` to it, `(Tup p ...)` a tuple item by item, and
+;; `(Variant p ...)` (or a record's, `record`) a value
 ;; built by the variant, field by field (`fields`, their names, in the deft's order;
 ;; `module` defines it).
 (deft Pat
   (PBind ((local Expr)))
   (PWild)
+  (PLit ((lit Expr)))
   (PTup ((items (List Pat))))
-  (PCon ((module String) (name String) (fields (List String)) (args (List Pat)))))
+  (PCon ((module String) (name String) (record Bool) (fields (List String)) (args (List Pat)))))
 
 ;; A match clause, (pattern body). A `let`'s tuple binding and a Tup pattern are
 ;; one-clause matches.
@@ -67,16 +69,16 @@
 
 ;; The module and the name of the variant a clause's pattern names; "" for a Tup's.
 (sig clause-module (Fn (Clause) String))
-(defn clause-module (c) (match (get c pat) ((PCon m _ _ _) m) (else "")))
+(defn clause-module (c) (match (get c pat) ((PCon m _ _ _ _) m) (else "")))
 
 (sig clause-variant (Fn (Clause) String))
-(defn clause-variant (c) (match (get c pat) ((PCon _ v _ _) v) (else "")))
+(defn clause-variant (c) (match (get c pat) ((PCon _ v _ _ _) v) (else "")))
 
 ;; A variant pattern's (field, Local) pairs, each field its pattern binds a name to.
 (sig clause-binds (Fn (Clause) (List (Tup String Expr))))
 (defn clause-binds (c)
   (match (get c pat)
-    ((PCon _ _ fields args)
+    ((PCon _ _ _ fields args)
       (concat (map (fn (fa) (let (((f a) fa)) (match a ((PBind loc) (List (Tup f loc))) (else empty-list)))) (zip fields args))))
     (else empty-list)))
 
@@ -86,7 +88,7 @@
   (match p
     ((PBind loc) (List loc))
     ((PTup items) (concat (map pat-locals items)))
-    ((PCon _ _ _ args) (concat (map pat-locals args)))
+    ((PCon _ _ _ _ args) (concat (map pat-locals args)))
     (else empty-list)))
 
 ;; A piece of a format string: literal text, or a hole holding an expression.
@@ -241,7 +243,7 @@
 (deft Entry
   (Value ((module String) (name String)))
   (Declared ((module String) (name String)))
-  (Record ((module String) (name String) (arity Int)))
+  (Record ((module String) (name String) (arity Int) (fields (List String))))
   (Sum ((module String) (name String) (arity Int) (variants (List String))))
   (VariantOf ((module String) (name String) (sum String) (fields (List String)) (all (List String))))
   (Elsewhere ((module String)))
@@ -255,7 +257,7 @@
   (match e
     ((Value _ g) g)
     ((Declared _ g) g)
-    ((Record _ g _) g)
+    ((Record _ g _ _) g)
     ((Sum _ g _ _) g)
     ((VariantOf _ g _ _ _) g)
     (else "")))
@@ -266,7 +268,7 @@
   (match e
     ((Value m _) m)
     ((Declared m _) m)
-    ((Record m _ _) m)
+    ((Record m _ _ _) m)
     ((Sum m _ _ _) m)
     ((VariantOf m _ _ _ _) m)
     ((Elsewhere m) m)
@@ -281,7 +283,7 @@
   (and (map.has (get scope names) name)
        (match (map.at (get scope names) name)
          ((Value _ _) true)
-         ((Record _ _ _) true)
+         ((Record _ _ _ _) true)
          ((VariantOf _ _ _ _ _) true)
          (else false))))
 
@@ -296,7 +298,7 @@
 (defn type-arity (name scope)
   (if (map.has (get scope names) name)
     (match (map.at (get scope names) name)
-      ((Record _ _ arity) arity)
+      ((Record _ _ arity _) arity)
       ((Sum _ _ arity _) arity)
       (else -1))
     -1))
@@ -685,83 +687,148 @@
 (defn add-text (parts text)
   (if (= text "") parts (++ parts (List (FText text)))))
 
-;; (match subject ((Variant name*) expr)+ (else expr)?)
+;; (match subject (pattern expr)+ (else expr)?): the clauses tried in order, the first
+;; that matches taken (match.patterns), every value matched by one, none never reached.
 (sig an-match (Fn ((List Form) Scope Int) (Tup Expr Int)))
 (defn an-match (args scope n)
-  (cond
-    ((< (len args) 2)
-      (fail (located scope "match: expected (match subject ((Variant name*) expr)+ (else expr)?)")))
-    ((is-tup-clause (at args 1)) (an-match-tup args scope n))
-    (else (an-match-sum args scope n))))
-
-(sig an-match-sum (Fn ((List Form) Scope Int) (Tup Expr Int)))
-(defn an-match-sum (args scope n)
-  (let (((subject n1) (analyse-expr (at args 0) scope n))
+  (if (< (len args) 2)
+    (fail (located scope "match: expected (match subject (pattern expr)+ (else expr)?)"))
+    (let (((subject n1) (analyse-expr (at args 0) scope n))
           ((m n2) (match-clauses (rest args) scope n1 (MatchE subject empty-list empty-list (get scope here) ANY) ""))
-          (sum (if (> (len (match-clause-list m)) 0) (match-sum (match-clause-list m) scope) "")))
-      (Tup (global-clauses (check-exhaustive m sum scope) (get scope names)) n2)))
+          (checked (check-coverage (rest args) m scope)))
+      (Tup m n2))))
 
-;; `m` (a MatchE) with each clause's variant's module, and its name there.
-(sig global-clauses (Fn (Expr (Map String Entry)) Expr))
-(defn global-clauses (m names)
-  (match m
-    ((MatchE subject clauses default pos _) (MatchE subject (rename-clauses clauses names) default pos ANY))
-    (else m)))
+;; What a pattern can be, for an error.
+(sig PATTERN_HELP String)
+(def PATTERN_HELP "a pattern is a name, _, a literal, (Tup p ...) or (Variant p ...)")
 
-(sig rename-clauses (Fn ((List Clause) (Map String Entry)) (List Clause)))
-(defn rename-clauses (clauses names)
-  (map
-    (fn (c)
-      (match (get c pat)
-        ((PCon _ v fields args) (let (((module own) (global-ref v names))) (assoc c pat (PCon module own fields args))))
-        (else c)))
-    clauses))
+;; The pattern `form`, its names bound in `scope` (each once: `seen` has those so far),
+;; and the next local's number; `what` (match, let) starts an error. A variant's or a
+;; record's module is resolved here (global-ref), so Core names it as it is defined.
+(sig analyse-pattern (Fn (Form Scope Int String (List String)) (Tup Pat Scope Int (List String))))
+(defn analyse-pattern (form scope n what seen)
+  (match form
+    ((Sym name pos)
+      (cond
+        ((= name "_") (Tup PWild scope n seen))
+        ((!= (use-error name scope) "") (fail (located scope (use-error name scope))))
+        ((or (is-variant name scope) (is-record name scope)) (con-pattern name empty-list scope n what seen))
+        ((contains name seen) (fail (located scope (format "{what}: names in a pattern must be different"))))
+        ((is-special name (get scope builtins)) (fail (located scope (format "{what} name must be a name, not a special form"))))
+        (else
+          (let ((loc (Local name n pos ANY))) (Tup (PBind loc) (bind-local scope name loc) (+ n 1) (++ seen (List name)))))))
+    ((Lst items _)
+      (let ((head (if (> (len items) 0) (sym-name (at items 0)) "")))
+        (cond
+          ((= head "Tup")
+            (if (= (len items) 1)
+              (fail (located scope (format "{what}: a (Tup p+) pattern needs at least one item")))
+              (let (((pats sc k sn) (analyse-patterns (rest items) scope n what seen))) (Tup (PTup pats) sc k sn))))
+          ((= head "") (fail (located scope (format "{what}: {PATTERN_HELP}"))))
+          ((!= (use-error head scope) "") (fail (located scope (use-error head scope))))
+          ((or (is-variant head scope) (is-record head scope)) (con-pattern head (rest items) scope n what seen))
+          (else (fail (located scope (format "{what}: {head} is not a variant of a sum type")))))))
+    (else (Tup (PLit (Lit form ANY)) scope n seen))))
 
-;; Whether a clause's pattern is (Tup ...).
-(sig is-tup-clause (Fn (Form) Bool))
-(defn is-tup-clause (clause) (= (sym-name (first-item (first-item clause))) "Tup"))
+;; `forms`' patterns, in order, as analyse-pattern.
+(sig analyse-patterns (Fn ((List Form) Scope Int String (List String)) (Tup (List Pat) Scope Int (List String))))
+(defn analyse-patterns (forms scope n what seen)
+  (let (((last pats)
+          (map-acc
+            (fn (state f)
+              (let (((sc k sn) state)
+                    ((p sc1 k1 sn1) (analyse-pattern f sc k what sn)))
+                (Tup (Tup sc1 k1 sn1) p)))
+            (Tup scope n seen)
+            forms))
+        ((sc k sn) last))
+    (Tup pats sc k sn)))
 
-;; (match e ((Tup a b) body)): a tuple has one shape, so its pattern is the only clause.
-(sig an-match-tup (Fn ((List Form) Scope Int) (Tup Expr Int)))
-(defn an-match-tup (args scope n)
-  (let ((items (list-items (at args 1)))
-        (names (rest (list-items (at items 0)))))
-    (cond
-      ((or (!= (len args) 2) (!= (len items) 2))
-        (fail (located scope "match: a (Tup name+) pattern must be the only clause, with no else")))
-      ((= (len names) 0) (fail (located scope "match: a (Tup name+) pattern needs at least one name")))
-      (else
-        (let (((subject n1) (analyse-expr (at args 0) scope n))
-              ((pats inner n2) (tup-pats names scope n1 "match"))
-              ((body n3) (analyse-expr (at items 1) inner n2)))
-          (Tup (MatchE subject (List (Clause (PTup pats) body)) empty-list (get scope here) ANY) n3))))))
+;; The variant's or record's pattern `(name arg ...)`, one pattern per field.
+(sig con-pattern (Fn (String (List Form) Scope Int String (List String)) (Tup Pat Scope Int (List String))))
+(defn con-pattern (name args scope n what seen)
+  (let ((record (is-record name scope))
+        (fields (if record (record-fields name scope) (variant-fields name scope))))
+    (if (!= (len args) (len fields))
+      (fail (located scope (format "{what}: {name} has {(len fields)} field(s), so the pattern needs that many names")))
+      (let (((pats sc k sn) (analyse-patterns args scope n what seen))
+            ((module own) (global-ref name (get scope names))))
+        (Tup (PCon module own record fields pats) sc k sn)))))
 
-;; The sum that a clause list takes apart (all its clauses are of one sum, checked before).
-(sig match-sum (Fn ((List Clause) Scope) String))
-(defn match-sum (clauses scope) (variant-sum (clause-variant (at clauses 0)) scope))
+;; Whether `name` is a record the module defines or imports (not a local).
+(sig is-record (Fn (String Scope) Bool))
+(defn is-record (name scope)
+  (and (map.has (get scope names) name)
+       (not (map.has (get scope env) name))
+       (match (map.at (get scope names) name) ((Record _ _ _ _) true) (else false))))
 
-(sig check-exhaustive (Fn (Expr String Scope) Expr))
-(defn check-exhaustive (m sum scope)
+(sig record-fields (Fn (String Scope) (List String)))
+(defn record-fields (name scope)
+  (if (map.has (get scope names) name)
+    (match (map.at (get scope names) name) ((Record _ _ _ fields) fields) (else empty-list))
+    empty-list))
+
+;; Whether a pattern matches every value of its type: a name, `_`, and a Tup's or a
+;; record's whose parts all are.
+(sig irrefutable (Fn (Pat) Bool))
+(defn irrefutable (p)
+  (match p
+    ((PBind _) true)
+    ((PWild) true)
+    ((PTup items) (all irrefutable items))
+    ((PCon _ _ record _ args) (and record (all irrefutable args)))
+    (else false)))
+
+;; The variant a clause's pattern `form` names at its top, as written, or "".
+(sig pattern-variant (Fn (Form Scope) String))
+(defn pattern-variant (form scope)
+  (let ((head (match form ((Lst items _) (if (> (len items) 0) (sym-name (at items 0)) "")) (else (sym-name form)))))
+    (if (is-variant head scope) head "")))
+
+;; Fail unless every value is matched by a clause of `m` (made from `forms`) or its else,
+;; and every clause and else can be reached (match.exhaustive): a clause matches all that
+;; is left if its pattern is irrefutable, and all of a variant if it names the variant
+;; with irrefutable patterns for its fields; a literal covers nothing, *lasting*
+;; (doc/hl_rqmt/patterns.md, Question 3).
+(sig check-coverage (Fn ((List Form) Expr Scope) Bool))
+(defn check-coverage (forms m scope)
   (match m
     ((MatchE _ clauses default _ _)
-      (let ((missing (missing-variants (sibling-variants (clause-variant (at clauses 0)) scope) clauses)))
-        (if (and (= (len default) 0) (> (len missing) 0))
-          (fail (located scope (format "match on {sum}: no clause for {(string.join missing \", \")} (or add else)")))
-          m)))
-    (else m)))
+      (let ((pairs (zip (take (len clauses) forms) clauses))
+            ((done covered)
+              (fold
+                (fn (state fc)
+                  (let (((all-done cov) state)
+                        ((f c) fc)
+                        (p (get c pat))
+                        (v (pattern-variant (first-item f) scope)))
+                    (cond
+                      ((or all-done (and (!= v "") (contains (bare-name v) cov)))
+                        (fail (++ (pos-text (form-pos f)) "match: this clause is never reached: a clause above it matches all it does")))
+                      ((irrefutable p) (Tup true cov))
+                      ((and (!= v "") (all irrefutable (con-args p))) (Tup false (++ cov (List (bare-name v)))))
+                      (else state))))
+                (Tup false NO_NAMES)
+                pairs))
+            (first-v (fold (fn (acc f) (if (= acc "") (pattern-variant (first-item f) scope) acc)) "" (take (len clauses) forms)))
+            (siblings (if (= first-v "") empty-list (sibling-variants first-v scope)))
+            (missing (filter (fn (s) (not (contains (bare-name s) covered))) siblings)))
+        (cond
+          ((and (> (len default) 0) (or done (and (> (len siblings) 0) (= (len missing) 0))))
+            (fail (located scope "match: the else is never reached: the clauses above it match every value")))
+          ((or done (> (len default) 0)) true)
+          ((> (len missing) 0)
+            (fail (located scope (format "match on {(variant-sum first-v scope)}: no clause for {(string.join missing \", \")} (or add else)"))))
+          ((> (len siblings) 0) true)
+          (else (fail (located scope "match: no clause matches every value (or add else)"))))))
+    (else true)))
 
-(sig missing-variants (Fn ((List String) (List Clause)) (List String)))
-(defn missing-variants (names clauses)
-  (filter (fn (name) (not (has-clause name clauses))) names))
+;; A pattern's parts: a variant's or record's fields' patterns, none for anything else.
+(sig con-args (Fn (Pat) (List Pat)))
+(defn con-args (p) (match p ((PCon _ _ _ _ args) args) (else empty-list)))
 
-(sig has-clause (Fn (String (List Clause)) Bool))
-(defn has-clause (name clauses)
-  (cond
-    ((= (len clauses) 0) false)
-    ((= (bare-name (clause-variant (at clauses 0))) (bare-name name)) true)
-    (else (has-clause name (rest clauses)))))
-
-;; The clauses, added to `m` (a MatchE) one by one; `sum` is the sum seen so far.
+;; The clauses, added to `m` (a MatchE) one by one; `sum` is the sum of the variants seen
+;; at the clauses' tops so far, which may not mix.
 (sig match-clauses (Fn ((List Form) Scope Int Expr String) (Tup Expr Int)))
 (defn match-clauses (forms scope n m sum)
   (if (= (len forms) 0)
@@ -775,31 +842,15 @@
             (let (((e n1) (analyse-expr (at items 1) scope n)))
               (Tup (set-default m e) n1))))
         (else
-          (let ((pattern (list-items (at items 0)))
-                (variant (if (> (len pattern) 0) (sym-name (at pattern 0)) ""))
-                (checked (check-pattern variant pattern sum m scope))
-                ((pats inner n1) (tup-pats (rest pattern) scope n "match"))
+          (let ((v (pattern-variant (at items 0) scope))
+                (vsum (if (= v "") "" (variant-sum v scope)))
+                (mixed
+                  (if (and (!= sum "") (!= vsum "") (!= sum vsum))
+                    (fail (located scope (format "match: clauses mix variants of {sum} and {vsum}")))
+                    true))
+                ((pat inner n1 _seen) (analyse-pattern (at items 0) scope n "match" NO_NAMES))
                 ((body n2) (analyse-expr (at items 1) inner n1)))
-            (match-clauses
-              (rest forms)
-              scope
-              n2
-              (add-clause m (Clause (PCon "" variant (variant-fields variant scope) pats) body))
-              (variant-sum variant scope))))))))
-
-(sig check-pattern (Fn (String (List Form) String Expr Scope) Bool))
-(defn check-pattern (variant pattern sum m scope)
-  (cond
-    ((= variant "") (fail (located scope "match: pattern must be (Variant name*) or else")))
-    ((= variant "Tup") (fail (located scope "match: a (Tup name+) pattern must be the only clause, with no else")))
-    ((!= (use-error variant scope) "") (fail (located scope (use-error variant scope))))
-    ((not (is-variant variant scope)) (fail (located scope (format "match: {variant} is not a variant of a sum type"))))
-    ((has-clause variant (match-clause-list m)) (fail (located scope (format "match: more than one clause for {variant}"))))
-    ((and (!= sum "") (!= sum (variant-sum variant scope)))
-      (fail (located scope (format "match: clauses mix variants of {sum} and {(variant-sum variant scope)}"))))
-    ((!= (- (len pattern) 1) (len (variant-fields variant scope)))
-      (fail (located scope (format "match: {variant} has {(len (variant-fields variant scope))} field(s), so the pattern needs that many names"))))
-    (else true)))
+            (match-clauses (rest forms) scope n2 (add-clause m (Clause pat body)) (if (= vsum "") sum vsum))))))))
 
 (sig match-clause-list (Fn (Expr) (List Clause)))
 (defn match-clause-list (m)
@@ -1411,7 +1462,11 @@
             (add-entry vname pos (VariantOf stem vname name fields (variant-names body)) acc1)))
         (add-entry name pos (Sum stem name arity (variant-names body)) acc)
         body)
-      (add-entry name pos (Record stem name arity) acc))))
+      (add-entry name pos (Record stem name arity (record-field-names body)) acc))))
+
+;; A record deft's field names, from its body, `(((field Type) ...))`.
+(sig record-field-names (Fn ((List Form)) (List String)))
+(defn record-field-names (body) (if (= (len body) 1) (field-names (list-items (at body 0))) empty-list))
 
 ;; `acc` with `name` as `e`; `pos` is where it is defined, for the error.
 (sig add-entry (Fn (String Pos Entry (Map String Entry)) (Map String Entry)))

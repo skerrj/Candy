@@ -67,7 +67,7 @@ By kind, then priority.
 |---|---|---|---|---|
 | [B258](B258-patterns-defects.md) | patterns step 1: defects | task | review | normal |
 | [B259](B259-patterns-a-pattern-node.md) | patterns step 2: a pattern node | task | review | normal |
-| [B260](B260-patterns-nested-patterns.md) | patterns step 3: nested patterns | task | open | normal |
+| [B260](B260-patterns-nested-patterns.md) | patterns step 3: nested patterns | task | review | normal |
 | [B261](B261-patterns-patterns-everywhere.md) | patterns step 4: patterns everywhere | task | open | normal |
 | [B262](B262-patterns-the.md) | patterns step 5: the | task | open | normal |
 | [B263](B263-patterns-list-a-value.md) | patterns step 6: List a value | task | open | normal |
@@ -147,8 +147,8 @@ The open items, by the ids in their refs (spec rules, and sections of other docs
 - [macros.quoting](../spec/50-macros.md#macros.quoting): [B104](B104-up-down-quoting-names.md), [B232](B232-template-shapes-checked.md)
 - [macros.times](../spec/50-macros.md#macros.times): [B257](B257-macros-refactor.md)
 - [match.exhaustive](../spec/30-match.md#match.exhaustive): [B56](B56-match-temporary.md)
-- [match.flat-patterns](../spec/30-match.md#match.flat-patterns): [B260](B260-patterns-nested-patterns.md)
 - [match.form](../spec/30-match.md#match.form): [B56](B56-match-temporary.md), [B55](B55-match-isinstance.md)
+- [match.patterns](../spec/30-match.md#match.patterns): [B260](B260-patterns-nested-patterns.md)
 - [match.sum-types](../spec/30-match.md#match.sum-types): [B29](B29-records-are-tuples.md), [B136](B136-patterns-without-every-field.md)
 - [match.tup](../spec/30-match.md#match.tup): [B17](B17-tup-destructuring.md)
 - [programs.import](../spec/10-programs.md#programs.import): [B108](B108-flat-builtins.md), [B187](B187-alias.md), [B256](B256-macro-file-or-module.md)

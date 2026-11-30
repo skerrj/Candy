@@ -3,15 +3,15 @@
 status: stable, since: self-host-py
 
 Sum types, and the patterns that take values apart: a sum type lists its variants, and
-`match` takes a value of it apart. Tuples are taken apart with `match` too (since
-`self-host-cleanup`). Records (`deft` with one field list), `get`, `assoc` and `Tup` are
-in `20-types.md`.
+`match` takes a value of it apart, by patterns, nested (since `patterns`): tuples,
+records and literals too. Records (`deft` with one field list), `get`, `assoc` and `Tup`
+are in `20-types.md`.
 
 ```candy
 (deft Name (Variant ((field Type)*)?)+)
 (deft (Name tvar+) (Variant ((field Type)*)?)+)
-(match expr ((Variant name*) expr)+ (else expr)?)
-(match expr ((Tup name+) expr))
+(match expr (pattern expr)+ (else expr)?)
+pattern ::= name | _ | literal | (Tup pattern+) | (Name pattern*) | Name
 ```
 
 <a id="match.sum-types"></a>
@@ -86,10 +86,12 @@ Constructors take exactly their fields:
 <a id="match.form"></a>
 ## Taking it apart: match
 
-A clause is `(pattern expr)`. A pattern `(Variant name ...)` matches that variant and binds
-its fields by position, in the order of the `deft`; `_` skips one. The names are new
-locals, scoped to the clause, and shadow outer ones. `match` is an expression: its value is
-the chosen clause's.
+A clause is `(pattern expr)`. A pattern `(Variant name ...)` matches that variant and
+binds its fields by position, in the order of the `deft`; `_` skips one. The names are new
+locals, scoped to the clause, and shadow outer ones. `match` is an expression: its value
+is the chosen clause's. The clauses are tried in order, and the first whose pattern
+matches is taken (since `patterns`); a pattern can be more than names
+([[match.patterns]]).
 
 ```candy run
 (deft Shape (Circle ((r Int))) (Rect ((w Int) (h Int))))
@@ -107,9 +109,16 @@ the chosen clause's.
 100
 ```
 
-<a id="match.exhaustive"></a>
-**Exhaustive:** without `else`, every variant needs a clause, and each variant gets at most
-one. The optional last clause `(else expr)` matches whatever is left.
+<a id="match.exhaustive"></a> **Exhaustive:** without `else`, every value needs a clause
+that matches it, and every clause can be reached; the optional last clause `(else expr)`
+matches whatever is left. A clause matches all that is left if its pattern is
+**irrefutable**, matching every value of its type: a name, `_`, and a `Tup`'s or a
+record's whose parts all are. It matches all of a variant if it names the variant with
+irrefutable patterns for the fields. A literal covers nothing, so a `match` on a number or
+a string has an `else` or a name, *lasting* (since `patterns`; `doc/hl_rqmt/patterns.md`,
+Question 3): the rule is simple, and a `match` it accepts is exhaustive, though it may ask
+for an `else` it doesn't need. A clause after one that matches all it does is never
+reached, an error, and so is an `else` after clauses that match every value.
 
 ```candy run
 (deft Shape (Circle ((r Int))) (Rect ((w Int) (h Int))) (Dot))
@@ -141,35 +150,84 @@ The clauses, case by case:
 (sig s Shape)
 (def s Dot)
 ---
-(put (match s ((Circle r) r) ((Circle r) r) (else 1))) => more than one clause for Circle
+(put (match s ((Circle r) r) ((Circle r) r) (else 1))) => this clause is never reached
 (put (match s ((Circle) 1) (else 2))) => pattern needs that many names
 (put (match s ((Rect a a) a) (else 2))) => must be different
 (put (match s (else 1))) => after a pattern
 (put (match s (else 1) ((Dot) 2))) => must be the last clause
 (put (match s ((Nope x) x))) => not a variant
-(put (match s (x 1))) => pattern must be
+(put (match s ((1 2) 3) (else 0))) => a pattern is a name, _, a literal, (Tup p ...) or (Variant p ...)
+(put (match s (x 1) ((Dot) 2))) => this clause is never reached
+(put (match s ((Circle r) r) ((Rect w h) w) (Dot 0) (else 1))) => the else is never reached
+(put (match 3 (1 "one"))) => match: no clause matches every value (or add else)
 (put (match s)) => expected (match
 (deft B (T) (F)) (put (match s ((Dot) 1) ((T) 2) (else 3))) => mix variants of Shape and B
 ```
 
-<a id="match.flat-patterns"></a>
-Patterns are flat *for now*: a pattern names a variant and its fields' names, with no
-nested patterns, literals or guards (`doc/hl_rqmt/sum_types.md`).
+<a id="match.patterns"></a><a id="match.flat-patterns"></a>
+## Patterns
+
+A **pattern** (since `patterns`; `doc/hl_rqmt/patterns.md`) is one of:
+
+- a **name**, which matches any value and binds it, or `_`, which matches it and binds
+  nothing;
+- a **literal** (a number, a string, a `Char`, `true` or `false`), which matches a value
+  `=` to it;
+- `(Tup p ...)`, which matches a tuple of as many items, each by its pattern;
+- `(Name p ...)`, a variant's or a record's, which matches a value built by `Name`, each
+  field by its pattern, in the `deft`'s order; a variant with no fields is `Name` or
+  `(Name)`.
+
+Patterns nest, and a name is bound once in a pattern. Each pattern is checked against
+the type of what it matches ([[checking.match]]). There are no guards, or-patterns or
+`as`-patterns, and a pattern names every field ([[B136]]).
+
+```candy run
+(deft (Tree a) (Leaf) (Node ((l (Tree a)) (v a) (r (Tree a)))))
+(sig leftmost (Fn ((Tree Int)) Int))
+(defn leftmost (t)
+  (match t
+    ((Node Leaf v _) v)
+    ((Node l _ _) (leftmost l))
+    (Leaf 0)))
+
+(deft Vec ((x Int) (y Int)))
+(sig quadrant (Fn (Vec) String))
+(defn quadrant (p) (match p ((Vec 0 0) "origin") ((Vec x y) (if (> (* x y) 0) "same" "mixed"))))
+
+(sig name-of (Fn (Int) String))
+(defn name-of (n) (match n (1 "one") (2 "two") (else "many")))
+
+(put (leftmost (Node (Node Leaf 3 Leaf) 5 Leaf)) (leftmost Leaf))
+(put (quadrant (Vec 0 0)) (quadrant (Vec 2 3)) (quadrant (Vec -1 4)))
+(put (name-of 2) (name-of 7))
+(put (match (Tup 1 (Some "a")) ((Tup 0 _) "zero") ((Tup _ (Some s)) s) ((Tup _ _) "none")))
+```
+```expect
+3 0
+origin same mixed
+two many
+a
+```
 
 ```candy errors
 (deft Shape (Circle ((r Int))) (Dot))
 ---
-(put (match Dot ((Circle (x)) 1) (else 2))) => match name must be a name
-(put (match Dot ((Circle 3) 1) (else 2))) => match name must be a name
+(put (match Dot ((Circle (x)) 1) (else 2))) => match: x is not a variant of a sum type
+(put (match Dot ((Circle "a") 1) (else 2))) => match: a literal pattern is String, not Int
+(put (match (Some 1) ((Some 1) 1) (None 0))) => match on Maybe: no clause for Some (or add else)
+(deft Vec ((x Int) (y Int))) (put (match (Vec 1 2) ((Vec a) a))) => Vec has 2 field(s)
+(put (match (Some (Tup 1 2)) ((Some (Tup a a)) a) (else 0))) => must be different
 ```
 
 <a id="match.tup"></a>
 ## Taking a tuple apart
 
-A `Tup` pattern binds a tuple's items by position (`_` skips one). A tuple has one shape,
-so its clause is the only one, with no `else`, and it names as many items as the tuple
-has ([[checking.match]]). It works wherever an expression goes, and in a `let` binding as
-`((a b) init)`.
+A `Tup` pattern matches a tuple's items by position, each by its pattern
+([[match.patterns]]; `_` skips one), and it names as many items as the tuple has
+([[checking.match]]). One whose items' patterns are all irrefutable matches every tuple,
+so it is the last clause reached. It works wherever an expression goes, and in a `let`
+binding as `((a b) init)`.
 
 ```candy run
 (sig divmod (Fn (Int Int) (Tup Int Int)))
@@ -197,10 +255,10 @@ Nested, the inner names shadow the outer ones:
 ```
 
 ```candy errors
-(put (match (Tup 1 2) ((Tup a b) a) (else 0))) => must be the only clause
-(put (match (Tup 1 2) ((Tup a b) a) ((Tup c d) c))) => must be the only clause
-(deft Shape (Circle ((r Int))) (Dot)) (put (match (Circle 1) ((Circle r) r) ((Tup a b) a))) => must be the only clause
-(put (match (Tup 1 2) ((Tup) 1))) => needs at least one name
+(put (match (Tup 1 2) ((Tup a b) a) (else 0))) => the else is never reached
+(put (match (Tup 1 2) ((Tup a b) a) ((Tup c d) c))) => this clause is never reached
+(deft Shape (Circle ((r Int))) (Dot)) (put (match (Circle 1) ((Circle r) r) ((Tup a b) a))) => a Tup pattern takes a tuple, not a Shape
+(put (match (Tup 1 2) ((Tup) 1))) => needs at least one item
 (put (match (Tup 1 2) ((Tup a a) a))) => must be different
-(put (match (Tup 1 2) ((Tup a (b)) a))) => match name must be a name
+(put (match (Tup 1 2) ((Tup a (b)) a))) => match: b is not a variant of a sum type
 ```

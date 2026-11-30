@@ -777,87 +777,89 @@
 
 (sig infer-match (Fn (Expr (List Clause) (List Expr) Ctx St) Res))
 (defn infer-match (subject clauses default ctx st)
-  (match (get (at clauses 0) pat)
-    ((PTup pats) (infer-tup-match subject pats (get (at clauses 0) body) ctx st))
-    (else (infer-sum-match subject clauses default ctx st))))
-
-;; A Tup pattern's match, its only clause: each name an item's type. A subject typed Any
-;; or not yet known is taken apart unchecked, its items Any (*for now*: [[B18]]).
-(sig infer-tup-match (Fn (Expr (List Pat) Expr Ctx St) Res))
-(defn infer-tup-match (subject pats body ctx st)
-  (let ((r (infer subject ctx st))
-        (s0 (get r st))
-        (tt (prune (get r t) (get s0 subst)))
-        (is-tuple (= (tcon-name tt) (global-key SYSTEM "Tup")))
-        (items (if is-tuple (tup-items tt) empty-list))
-        (s1
-          (cond
-            ((or (is-any tt) (is-var tt)) s0)
-            ((not is-tuple) (report (format "a Tup pattern takes a tuple, not a {(show tt (get s0 subst))}") ctx s0))
-            ((!= (len pats) (len items))
-              (report (format "a {(show tt (get s0 subst))} has {(len items)} items, not {(len pats)}") ctx s0))
-            (else s0)))
-        (pairs (zip (range 0 (len pats)) pats))
-        (env
-          (fold
-            (fn (acc ip)
-              (let (((i p) ip))
-                (match p
-                  ((PBind loc) (map.set acc (local-key loc) (if (< i (len items)) (at items i) ANY)))
-                  (else acc))))
-            (get ctx env)
-            pairs))
-        (s2 (fold (fn (s loc) (typed loc (map.at env (local-key loc)) s)) s1 (concat (map pat-locals pats)))))
-    (infer body (assoc ctx env env) s2)))
-
-(sig infer-sum-match (Fn (Expr (List Clause) (List Expr) Ctx St) Res))
-(defn infer-sum-match (subject clauses default ctx st)
   (let ((rs (infer subject ctx st))
-        (variant (clause-key (at clauses 0)))
-        (sum (if (map.has (get ctx shapes) variant) (get (map.at (get ctx shapes) variant) sum) ""))
-        (tvars (if (map.has (get ctx sums) sum) (get (map.at (get ctx sums) sum) tvars) empty-list))
-        ((ftypes st0) (fresh-types (len tvars) (get rs st) empty-list))
-        (vars (zip-map tvars ftypes map.empty))
-        (want (key-tcon sum ftypes))
-        (st1 (expect-is want (get rs t) "match: the subject" ctx st0))
-        ((ctypes st2) (infer-clauses subject clauses vars ctx st1)))
+        ((ctypes st1) (infer-clauses subject (get rs t) clauses ctx (get rs st))))
     (if (= (len default) 0)
-      (join-all ctypes "match: the clauses" ctx (Res (at ctypes 0) st2))
-      (let ((rd (infer (at default 0) ctx st2)))
+      (join-all ctypes "match: the clauses" ctx (Res (at ctypes 0) st1))
+      (let ((rd (infer (at default 0) ctx st1)))
         (join-all (++ ctypes (List (get rd t))) "match: the clauses" ctx (Res (at ctypes 0) (get rd st)))))))
 
-;; Each clause's type: its names bound to their fields' types, and a local subject
-;; narrowed to the clause's variant (checking.narrowing).
-(sig infer-clauses (Fn (Expr (List Clause) (Map String CType) Ctx St) (Tup (List CType) St)))
-(defn infer-clauses (subject clauses vars ctx st)
+;; Each clause's type: its pattern checked against the subject's type `want`, its names
+;; bound to what they match, and a local subject narrowed to the clause's variant
+;; (checking.narrowing).
+(sig infer-clauses (Fn (Expr CType (List Clause) Ctx St) (Tup (List CType) St)))
+(defn infer-clauses (subject want clauses ctx st)
   (let (((st1 ts)
           (map-acc
             (fn (s c)
-              (let ((shape (if (map.has (get ctx shapes) (clause-key c)) (map.at (get ctx shapes) (clause-key c)) (Shape empty-list empty-list "")))
-                    (bound (assoc ctx env (bind-fields (clause-binds c) (get shape fields) vars (get ctx env))))
+              (let (((env s1) (infer-pat (get c pat) want "match: the subject" ctx s))
+                    (bound (assoc ctx env env))
                     (inner (match subject
-                             ((Local _ _ _ _) (assoc bound narrowed (map.set (get ctx narrowed) (local-key subject) (clause-key c))))
+                             ((Local _ _ _ _)
+                               (if (= (clause-variant c) "")
+                                 bound
+                                 (assoc bound narrowed (map.set (get ctx narrowed) (local-key subject) (clause-key c)))))
                              (else bound)))
-                    (r (infer (get c body) inner (typed-binds (clause-binds c) (get inner env) s))))
+                    (r (infer (get c body) inner s1)))
                 (Tup (get r st) (get r t))))
             st
             clauses)))
     (Tup ts st1)))
 
+;; The pattern `p` checked against `want`, the type of the value it matches (`what` is
+;; that value, for an error), and `ctx`'s locals with its names bound, each recorded. A
+;; Tup pattern on a value typed Any or not yet known takes it apart unchecked, its items
+;; Any (*for now*: [[B18]]).
+(sig infer-pat (Fn (Pat CType String Ctx St) (Tup (Map String CType) St)))
+(defn infer-pat (p want what ctx st)
+  (match p
+    ((PBind loc) (Tup (map.set (get ctx env) (local-key loc) want) (typed loc want st)))
+    ((PLit lit)
+      (let ((r (infer lit ctx st)))
+        (Tup (get ctx env) (expect-is want (get r t) "match: a literal pattern" ctx (get r st)))))
+    ((PTup items)
+      (let ((tt (prune want (get st subst)))
+            (is-tuple (= (tcon-name tt) (global-key SYSTEM "Tup")))
+            (types (if is-tuple (tup-items tt) empty-list))
+            (s1
+              (cond
+                ((or (is-any tt) (is-var tt)) st)
+                ((not is-tuple) (report (format "a Tup pattern takes a tuple, not a {(show tt (get st subst))}") ctx st))
+                ((!= (len items) (len types))
+                  (report (format "a {(show tt (get st subst))} has {(len types)} items, not {(len items)}") ctx st))
+                (else st))))
+        (infer-pats items (map (fn (i) (if (< i (len types)) (at types i) ANY)) (range 0 (len items))) ctx s1)))
+    ((PCon m v _ fields args)
+      (let ((key (global-key m v))
+            (shape (if (map.has (get ctx shapes) key) (map.at (get ctx shapes) key) (Shape empty-list empty-list "")))
+            (owner (if (= (get shape sum) "") key (get shape sum)))
+            (tvars
+              (cond
+                ((= (get shape sum) "") (get shape tvars))
+                ((map.has (get ctx sums) owner) (get (map.at (get ctx sums) owner) tvars))
+                (else empty-list)))
+            ((ftypes s0) (fresh-types (len tvars) st empty-list))
+            (vars (zip-map tvars ftypes map.empty))
+            (s1 (expect-is (key-tcon owner ftypes) want what ctx s0))
+            (types (map (fn (f) (let (((found ft) (find-field (get shape fields) f vars))) (if found ft ANY))) fields)))
+        (infer-pats args types ctx s1)))
+    (else (Tup (get ctx env) st))))
+
+;; Each of `ps` checked against its type in `types`, as infer-pat, the names of each bound
+;; for the next.
+(sig infer-pats (Fn ((List Pat) (List CType) Ctx St) (Tup (Map String CType) St)))
+(defn infer-pats (ps types ctx st)
+  (fold
+    (fn (acc pt)
+      (let (((env s) acc)
+            ((p ty) pt))
+        (infer-pat p ty "match: a field" (assoc ctx env env) s)))
+    (Tup (get ctx env) st)
+    (zip ps types)))
+
 ;; The key of a clause's variant (global-key).
 (sig clause-key (Fn (Clause) String))
 (defn clause-key (c) (global-key (clause-module c) (clause-variant c)))
-
-;; `env` with each (field, Local) of a pattern bound to the field's type.
-(sig bind-fields (Fn ((List (Tup String Expr)) (List (Tup String CType)) (Map String CType) (Map String CType)) (Map String CType)))
-(defn bind-fields (binds fields vars start)
-  (fold
-    (fn (env b)
-      (let (((field loc) b)
-            ((found ft) (find-field fields field vars)))
-        (map.set env (local-key loc) (if found ft ANY))))
-    start
-    binds))
 
 ;; --- typed Core ---
 
@@ -878,16 +880,6 @@
 (sig typed-all (Fn ((List Expr) (List CType) St) St))
 (defn typed-all (es ts st)
   (if (or (= (len es) 0) (= (len ts) 0)) st (typed-all (rest es) (rest ts) (typed (at es 0) (at ts 0) st))))
-
-;; A pattern's (field, Local) pairs, each Local recorded with its type in `env`.
-(sig typed-binds (Fn ((List (Tup String Expr)) (Map String CType) St) St))
-(defn typed-binds (binds env start)
-  (fold
-    (fn (st b)
-      (let (((_field loc) b))
-        (typed loc (if (map.has env (local-key loc)) (map.at env (local-key loc)) ANY) st)))
-    start
-    binds))
 
 ;; `r`, a call's result, with its callee recorded as the function from the arguments'
 ;; recorded types to the result's.
@@ -1017,7 +1009,8 @@
   (match p
     ((PBind loc) (let (((l k1) (retype loc f k))) (Tup (PBind l) k1)))
     ((PTup items) (let (((xs k1) (retype-pats items f k))) (Tup (PTup xs) k1)))
-    ((PCon m v fields args) (let (((xs k1) (retype-pats args f k))) (Tup (PCon m v fields xs) k1)))
+    ((PLit lit) (let (((l k1) (retype lit f k))) (Tup (PLit l) k1)))
+    ((PCon m v record fields args) (let (((xs k1) (retype-pats args f k))) (Tup (PCon m v record fields xs) k1)))
     (else (Tup p k))))
 
 (sig retype-pats (Fn ((List Pat) (Fn (CType Int) CType) Int) (Tup (List Pat) Int)))

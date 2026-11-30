@@ -290,11 +290,26 @@
       (match v
         ((VTup xs) (all-match items xs))
         (else false)))
-    ((PCon module name fields args)
+    ((PLit lit) (match lit ((Lit form _) (same-literal (literal form) v)) (else false)))
+    ((PCon module name _ fields args)
       (match v
         ((VRec m n _) (and (= m module) (= n name) (all-match args (map (fn (f) (field-of v f)) fields))))
         (else false)))
     (else true)))
+
+;; Whether `v` is the literal's value `lit`, by `=` (a literal's type is v's: checked).
+(sig same-literal (Fn (Value Value) Bool))
+(defn same-literal (lit v)
+  (match lit
+    ((VInt a) (match v ((VInt b) (= a b)) (else false)))
+    ((VLong a) (match v ((VLong b) (= a b)) (else false)))
+    ((VByte a) (match v ((VByte b) (= a b)) (else false)))
+    ((VFloat a) (match v ((VFloat b) (= a b)) (else false)))
+    ((VDouble a) (match v ((VDouble b) (= a b)) (else false)))
+    ((VBool a) (match v ((VBool b) (= a b)) (else false)))
+    ((VChar a) (match v ((VChar b) (= a b)) (else false)))
+    ((VStr a) (match v ((VStr b) (= a b)) (else false)))
+    (else false)))
 
 (sig all-match (Fn ((List Pat) (List Value)) Bool))
 (defn all-match (ps vs) (all (fn (pv) (let (((p v) pv)) (pat-matches p v))) (zip ps vs)))
@@ -305,7 +320,7 @@
   (match p
     ((PBind loc) (map.set env (local-id loc) v))
     ((PTup items) (match v ((VTup xs) (bind-all env items xs)) (else env)))
-    ((PCon _ _ fields args) (bind-all env args (map (fn (f) (field-of v f)) fields)))
+    ((PCon _ _ _ fields args) (bind-all env args (map (fn (f) (field-of v f)) fields)))
     (else env)))
 
 (sig bind-all (Fn ((Map Int Value) (List Pat) (List Value)) (Map Int Value)))

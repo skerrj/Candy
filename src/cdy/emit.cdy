@@ -718,9 +718,9 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
       (let ((t (emit-expr temp env))
             (val (emit-expr subject env))
             (generic (map.has (get env generic) (case-key (at cases 0))))
-            (typed (or generic (is-tup-case (at cases 0)))))
+            (typed (or generic (any (fn (c) (= (case-key c) "")) cases))))
         (++ (line level (if typed (format "{t} = {val}") (format "{t}: object = {val}")))
-           (emit-match t cases default (and (not typed) (= (len default) 0)) "if" level env subject))))
+           (emit-match t cases default (and (not typed) (= (len default) 0)) "if" level env subject 0))))
     ((SLoop body) (++ (line level "while True:") (emit-block body (+ level 1) env)))
     ((SRebind targets vals)
       (line level
@@ -873,97 +873,106 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 (defn variant-refs (module variants tvars env)
   (map (fn (v) (++ (global-py module (get v name) env) (type-params (variant-tvars v tvars)))) variants))
 
-;; The key of a case's variant (global-key); "" for a Tup pattern's.
+;; The key of a case's variant (global-key); "" unless its pattern is a variant's.
 (sig case-key (Fn (Case) String))
-(defn case-key (c) (match (get c pat) ((PCon m v _ _) (global-key m v)) (else "")))
+(defn case-key (c) (match (get c pat) ((PCon m v record _ _) (if record "" (global-key m v))) (else "")))
 
-;; The module and the name of a case's variant.
-(sig case-module (Fn (Case) String))
-(defn case-module (c) (match (get c pat) ((PCon m _ _ _) m) (else "")))
-(sig case-variant (Fn (Case) String))
-(defn case-variant (c) (match (get c pat) ((PCon _ v _ _) v) (else "")))
+;; match as an if/elif chain on the temporary `subj`, each case's pattern a conjunction of
+;; tests (emit-pat): isinstance for a variant (mypy keeps generic type arguments that
+;; way), == for a literal. The temporary is typed object if every case's pattern is a
+;; variant of a sum that isn't generic, which keeps mypy fast (doc/hl_rqmt/sum_types.md);
+;; then, with no else clause, the last case is an else that asserts its tests
+;; (`assert-last`). A case with no tests (an irrefutable pattern) is the last one reached.
+;; In each case a local `subject` is narrowed (`case-env`); not in the else clause. `k`
+;; numbers the names a nested pattern binds with :=.
+(sig emit-match (Fn (String (List Case) (List (List Stmt)) Bool String Int Env Expr Int) String))
+(defn emit-match (subj cases default assert-last keyword level env subject k)
+  (if (= (len cases) 0)
+    (if (= (len default) 0)
+      ""
+      (++ (line level "else:") (emit-block (at default 0) (+ level 1) env)))
+    (let ((c (at cases 0))
+          ((tests binds k1) (emit-pat (get c pat) subj true subj false k env))
+          (cenv (case-env subject subj (case-key c) env))
+          (conj (string.join tests " and ")))
+      (cond
+        ((= (len tests) 0)
+          (if (= keyword "if")
+            (emit-case binds (get c body) level cenv)
+            (++ (line level "else:") (emit-case binds (get c body) (+ level 1) cenv))))
+        ((and assert-last (= (len cases) 1))
+          (let ((inner (if (= keyword "if") level (+ level 1))))
+            (++ (if (= keyword "if") "" (line level "else:"))
+               (line inner (format "assert {conj}"))
+               (emit-case binds (get c body) inner cenv))))
+        (else
+          (++ (line level (format "{keyword} {conj}:"))
+             (emit-case binds (get c body) (+ level 1) cenv)
+             (emit-match subj (rest cases) default assert-last "elif" level env subject k1)))))))
 
-;; A case's (field, Local) pairs, each field its pattern binds a name to.
-(sig case-binds (Fn (Case) (List (Tup String Expr))))
-(defn case-binds (c) (clause-binds (Clause (get c pat) NIL)))
+;; A case's bindings, then its body (`pass` if both are empty).
+(sig emit-case (Fn ((List String) (List Stmt) Int Env) String))
+(defn emit-case (binds body level env)
+  (let ((text (++ (string.join (map (fn (b) (line level b)) binds) "") (emit-stmts body level env))))
+    (if (= text "") (line level "pass") text)))
 
-;; Whether a case's pattern is a Tup's.
-(sig is-tup-case (Fn (Case) Bool))
-(defn is-tup-case (c) (match (get c pat) ((PTup _) true) (else false)))
+;; The tests and the bindings (each a line's text) of the pattern `p` matching the Python
+;; expression `at`, which is a name if `simple`; a nested variant's value is bound to a
+;; name with := (`{temp}_{k}`), so mypy narrows that name. A name a generic variant's
+;; field binds (`ann`) is annotated with the type the checker found: mypy narrows
+;; `isinstance(x, Some)` on a `Maybe[a]` to `Some[Any]`, so the field it reads is Any.
+(sig emit-pat (Fn (Pat String Bool String Bool Int Env) (Tup (List String) (List String) Int)))
+(defn emit-pat (p at simple temp ann k env)
+  (match p
+    ((PBind loc)
+      (let ((note (if ann (format ": {(emit-type (get loc t) env)}") "")))
+        (Tup empty-list (List (format "{(emit-expr loc env)}{note} = {at}")) k)))
+    ((PLit lit) (Tup (List (format "{at} == {(emit-expr lit env)}")) empty-list k))
+    ((PTup items)
+      (emit-sub-pats items (map (fn (i) (format "{at}[{i}]")) (range 0 (len items))) temp false k env))
+    ((PCon m v record fields args)
+      (let ((cls (global-py m v env))
+            (named (or simple record))
+            (w (if named at (format "{temp}_{k}")))
+            (k1 (if named k (+ k 1)))
+            (test
+              (cond
+                (record empty-list)
+                (simple (List (format "isinstance({at}, {cls})")))
+                (else (List (format "isinstance(({w} := {at}), {cls})")))))
+            ((ts bs k2)
+              (emit-sub-pats args (map (fn (f) (format "{w}.{(py-mangle f)}")) fields) temp (map.has (get env generic) (global-key m v)) k1 env)))
+        (Tup (++ test ts) bs k2)))
+    (else (Tup empty-list empty-list k))))
 
-;; match as an isinstance chain on the temporary `subj` (mypy keeps generic type arguments
-;; that way), each named field bound by attribute. The temporary is typed object unless the
-;; sum is generic, which keeps mypy fast (doc/hl_rqmt/sum_types.md); then, with no else clause,
-;; the last case is an else that asserts its variant (`assert-last`). In each case a local
-;; `subject` is narrowed (`case-env`); not in the else clause.
-(sig emit-match (Fn (String (List Case) (List (List Stmt)) Bool String Int Env Expr) String))
-(defn emit-match (subj cases default assert-last keyword level env subject)
-  (cond
-    ((= (len cases) 0)
-      (if (= (len default) 0)
-        ""
-        (++ (line level "else:") (emit-block (at default 0) (+ level 1) env))))
-    ((is-tup-case (at cases 0))
-      (let ((c (at cases 0)))
-        (++ (emit-tup-binds (get c pat) subj level env) (emit-stmts (get c body) level env))))
-    ((and assert-last (= (len cases) 1))
-      (let ((c (at cases 0))
-            (cenv (case-env subject subj (case-key c) env))
-            (inner (if (= keyword "if") level (+ level 1))))
-        (++ (if (= keyword "if") "" (line level "else:"))
-           (line inner (format "assert isinstance({subj}, {(global-py (case-module c) (case-variant c) env)})"))
-           (emit-binds (case-binds c) (case-key c) subj inner cenv)
-           (emit-stmts (get c body) inner cenv))))
-    (else
-      (let ((c (at cases 0))
-            (cenv (case-env subject subj (case-key c) env))
-            (test (format "{keyword} isinstance({subj}, {(global-py (case-module c) (case-variant c) env)}):"))
-            (binds (emit-binds (case-binds c) (case-key c) subj (+ level 1) cenv))
-            (body (if (= (len (get c body)) 0)
-                    (if (= binds "") (line (+ level 1) "pass") "")
-                    (emit-stmts (get c body) (+ level 1) cenv))))
-        (++ (line level test) binds body
-           (emit-match subj (rest cases) default assert-last "elif" level env subject))))))
+;; `ps`, each matching the expression at its index in `ats`, as emit-pat: their tests and
+;; bindings, in order.
+(sig emit-sub-pats (Fn ((List Pat) (List String) String Bool Int Env) (Tup (List String) (List String) Int)))
+(defn emit-sub-pats (ps ats temp ann k env)
+  (fold
+    (fn (acc pa)
+      (let (((ts bs n) acc)
+            ((p at) pa)
+            ((ts1 bs1 n1) (emit-pat p at false temp ann n env)))
+        (Tup (++ ts ts1) (++ bs bs1) n1)))
+    (Tup NO_TEXT NO_TEXT k)
+    (zip ps ats)))
 
-;; `env` in a case of `variant` (a key): a local `subject` narrowed to the temporary `subj`.
+;; No strings, typed: a fold's start (mypy types a literal one by its shape, [[B184]]).
+(sig NO_TEXT (List String))
+(def NO_TEXT empty-list)
+
+;; `env` in a case of `variant` (a key, "" for no variant): a local `subject` narrowed to
+;; the temporary `subj`.
 (sig case-env (Fn (Expr String String Env) Env))
 (defn case-env (subject subj variant env)
   (match subject
     ((Local _ id _ _)
-      (let ((fields (if (map.has (get env generic) variant) (map.at (get env generic) variant) empty-list)))
-        (assoc env narrowed (map.set (get env narrowed) id (Tup subj fields)))))
+      (if (= variant "")
+        env
+        (let ((fields (if (map.has (get env generic) variant) (map.at (get env generic) variant) empty-list)))
+          (assoc env narrowed (map.set (get env narrowed) id (Tup subj fields))))))
     (else env)))
-
-;; A Tup pattern's names, each read from its item of the temporary `subj`, which holds the
-;; tuple (so it is typed as the tuple: SMatch).
-(sig emit-tup-binds (Fn (Pat String Int Env) String))
-(defn emit-tup-binds (p subj level env)
-  (match p
-    ((PTup items)
-      (string.join
-        (map
-          (fn (ip)
-            (let (((i q) ip))
-              (match q
-                ((PBind loc) (line level (format "{(emit-expr loc env)} = {subj}[{i}]")))
-                (else ""))))
-          (zip (range 0 (len items)) items))
-        ""))
-    (else "")))
-
-;; A clause's fields, each read into its name. A generic variant's names are annotated
-;; with the types the checker found: mypy narrows `isinstance(x, Some)` on a `Maybe[a]` to
-;; `Some[Any]`, so the field it reads is Any.
-(sig emit-binds (Fn ((List (Tup String Expr)) String String Int Env) String))
-(defn emit-binds (binds variant subj level env)
-  (string.join
-    (map
-      (fn (b)
-        (let (((f loc) b)
-              (note (if (map.has (get env generic) variant) (format ": {(emit-type (get loc t) env)}") "")))
-          (line level (format "{(emit-expr loc env)}{note} = {subj}.{(py-mangle f)}"))))
-      binds)
-    ""))
 
 (sig emit-stmts (Fn ((List Stmt) Int Env) String))
 (defn emit-stmts (stmts level env) (string.join (map (fn (st) (emit-stmt st level env)) stmts) ""))

@@ -13,7 +13,7 @@ names and arguments ([[B4]], [[B7]], [[B8]]).
 
 - **Three kinds of pattern, each its own code** (`core.cdy`):
   - a `match` clause's, `(Variant name ...)`, flat: a name or `_` per field, by position
-    ([[match.form]], [[match.flat-patterns]]), one clause per variant at most, the
+    ([[match.form]], `match.flat-patterns`), one clause per variant at most, the
     `Clause` record in Core binding (field, Local) pairs (`match-clauses`,
     `pattern-binds`);
   - a `Tup` pattern, `(match e ((Tup a b) body))`, the only clause of its `match`
@@ -249,8 +249,27 @@ step 1 was.
    unchanged (1.48 to 1.50 s); `bin` grew 124 lines (9915), a `let`'s tuple binding a
    match's temporary.
 3. **Nested patterns** (`match.patterns`, new): records, literals, nesting; several
-   clauses per variant, exhaustive and unreachable as above; [[match.flat-patterns]]
+   clauses per variant, exhaustive and unreachable as above; `match.flat-patterns`
    gone.
+   *Done (2026-11-29). As built:* `analyse-pattern` reads any pattern, recursively,
+   resolving a variant's or a record's module as it goes (so the clauses' renaming pass
+   goes); a record's `Entry` holds its fields, and `PCon` says whether it is a record's
+   (no test). `check-coverage` replaces the one-clause-per-variant check: a clause after
+   one that matches all it does is `match: this clause is never reached`, an `else`
+   after clauses that match every value `the else is never reached`, and a match with
+   neither a covering clause nor an `else`, on literals or tuples, `no clause matches
+   every value (or add else)`; neither the translator nor a spec program had an
+   unreachable `else`. The checker types every pattern with one `infer-pat`, against
+   the type of what it matches. Patterns are compiled in `emit`, not `lower`
+   (`emit-pat`: `lower`'s `Case` already holds the pattern, and the tests are Python's):
+   a nested variant's value is bound with `:=`, `isinstance((_t3_0 := _t3.l), Leaf)`, so
+   mypy narrows the name the bindings read; a match's temporary is typed `object` only
+   if every clause tests a variant. The interpreter compares a literal by its kind
+   (`same-literal`), since `Value` holds functions. `match.patterns` replaces
+   `match.flat-patterns` (kept as its alias), with an example of a generic nested sum,
+   a record, literals and tuples, on both implementations and under `mypy --strict`. The
+   translator's time: 1.52 s (1.50); it uses no nested pattern yet, so mypy's cost on
+   them is measured only on the spec's.
 4. **Patterns everywhere:** `let` and parameters take irrefutable patterns; `((a b)
    init)` an error, the translator's rewritten; [[expr.let]], [[expr.functions]].
 5. **`the`** ([[B169]]): the special form, its shape; a `fn` with a rest parameter;

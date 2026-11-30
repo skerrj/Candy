@@ -366,7 +366,7 @@ with two modules is `tst/cdy/cdyc/qualified.cdy`.
 (put system.Int) => system.Int is a type, not a value
 (sig x system.len) (def x 1) => system.len is a value, not a type
 (put system.if) => system.if: system doesn't define if
-(sig x (Maybe Int)) (def x None) (put (match x ((prelude.Some v) v) ((Some w) w) ((None) 0))) => match: more than one clause for Some
+(sig x (Maybe Int)) (def x None) (put (match x ((prelude.Some v) v) ((Some w) w) ((None) 0))) => match: this clause is never reached
 ```
 
 <a id="programs.private"></a>
