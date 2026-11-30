@@ -121,7 +121,6 @@
     ((The _ x _ _) (eval cx env x))
     ((Tuple items _ _) (VTup (map (fn (x) (eval cx env x)) items)))
     ((ListOf items _ _) (VList (map (fn (x) (eval cx env x)) items)))
-    ((Fmt parts _ _) (VStr (string.join (map (fn (p) (part-text cx env p)) parts) "")))
     ((Field obj field _ _) (field-of (eval cx env obj) field))
     ((Assoc obj fields _ _)
       (fold
@@ -241,13 +240,6 @@
     ((CharLit c _) (VChar c))
     ((Txt s _) (VStr s))
     (else (fail "internal error: interp: a literal that isn't one"))))
-
-;; A format string's part as `text` writes it.
-(sig part-text (Fn (Ctx (Map Int Value) FPart) String))
-(defn part-text (cx env p)
-  (match p
-    ((FText s) s)
-    ((FHole x) (str-of (call-builtin cx "text" (List (eval cx env x)))))))
 
 ;; A record's or variant's field.
 (sig field-of (Fn (Value String) Value))

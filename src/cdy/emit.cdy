@@ -352,7 +352,6 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
       (let ((strs (emit-exprs items env)))
         (if (= (len strs) 1) (format "({(at strs 0)},)") (format "({(comma-join strs)})"))))
     ((ListOf items pos t) (emit-expr (Tuple items pos t) env))
-    ((Fmt parts pos _) (emit-format parts pos env))
     ((Field obj field _ t) (emit-get obj field t env))
     ((Assoc obj fields _ _)
       (format "{(emit-obj obj env)}._replace({(comma-join (emit-fields fields env))})"))
@@ -378,23 +377,6 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
           (format "_cdy_cast('{(emit-type t env)}', {text})")
           text))
       (else text))))
-
-;; A format string as a concatenation: literal text, and each hole as its text
-;; (`emit-text`).
-(sig emit-format (Fn ((List FPart) Pos Env) String))
-(defn emit-format (parts pos env)
-  (if (= (len parts) 0)
-    "''"
-    (format "({(string.join (emit-parts parts pos env) \" + \")})")))
-
-(sig emit-parts (Fn ((List FPart) Pos Env) (List String)))
-(defn emit-parts (parts pos env)
-  (map
-    (fn (p)
-      (match p
-        ((FText text) (py-str text))
-        ((FHole e) (emit-text e pos env))))
-    parts))
 
 ;; --- showing values (spec/60-library.md, library.show) ---
 

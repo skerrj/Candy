@@ -505,10 +505,13 @@ math.INF math.NAN math.INF 0.0 (to-float math.NAN)
 ## format
 
 `(format "text {form} ...")` is a string with Candy forms in `{...}` holes, one form per
-hole, each written as `put` writes it ([[library.show]]); `{{` and `}}` are literal braces. It is a hack from smz (*for
-now*: [[B16]]). A hole is read from the string's text,
-after its escapes, so a form in a hole writes a `"` as `\"`, can't use a char literal
-(`00-syntax.md`), and can't hold a brace (so no `format` inside a hole).
+hole, each written as `put` writes it ([[library.show]]); `{{` and `}}` are literal
+braces. The expander writes it as the strings joined (since `patterns`; [[B16]]):
+`(format "x: {x}!")` is `(++ "x: " (text x) "!")`, so its holes are expanded in order,
+with the rest of the file. A hole is read from the string's text, after its escapes, so
+a form in a hole writes a `"` as `\"` and can't use a char literal (`00-syntax.md`); it
+is scanned as forms are, so a brace in a string in it, or a `format` in it, is its
+own.
 
 ```candy run
 (import string ())
@@ -516,17 +519,20 @@ after its escapes, so a form in a hole writes a `"` as `\"`, can't use a char li
 (def n 6)
 (put (format "{n} times 7 is {(* n 7)}, in {{braces}}"))
 (put (format "{(string.len \"four\")}"))
+(put (format "{(string.len \"a}b\")} and {(format \"<{n}>\")}"))
 ```
 ```expect
 6 times 7 is 42, in {braces}
 4
+3 and <6>
 ```
 
 ```candy errors
 (put (format "a } b")) => unmatched }
 (put (format "a { b")) => unmatched {
 (put (format "{1 2}")) => exactly one form
-(put (format "{(format \"{1}\")}")) => a {hole} can't hold a brace
+(put (format "{1")) => unmatched {
+(put (format 1)) => format: expected one string literal
 ```
 
 <a id="library.show"></a>

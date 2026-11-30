@@ -311,6 +311,19 @@ step 1 was.
    *for now* ([[B266]], filed). The translator's time: 1.52 s.
 7. **`format`** ([[B16]]): expanded by the expander, holes read as forms, `Fmt` out of
    Core; [[library.format]].
+   *Done (2026-11-30). As built:* `expand-form` writes `(format "...")` as `(system.++
+   "text" (system.text form) ...)` before the shape check (`format-form`), a hole alone
+   as its `text` and no hole as the string; the hole's form is read at its place
+   (`read-hole`, `text-pos`), and scanned as forms are (`scan-hole`: strings and nested
+   braces), so a `}` in a string or a `format` can be in a hole. `Fmt`, `FPart`, the
+   analyser's `format` and the reader the `Scope` carried for it (`parse`) are gone,
+   with their cases in `check`, `lower`, `emit` and the interpreter. Two things it
+   needed: the prelude and `form`, loaded for macro code unexpanded, are expanded with
+   no macros; and an `unq`'s expression is expanded as code, which it never was
+   ([[B267]], filed fixed: a `cond` in an `unq` was `unknown name cond`). `emit` already
+   wrote a format as joined strings, so the Python is as it was. The translator's
+   time: 1.57 s, from 1.53 s (each `format` now an `appendable` `++` call to check,
+   where `Fmt` was a `String`); `bin` 5 KB smaller.
 8. **Docs:** CLAUDE.md, the epic's eleventh branch *done*; "Looking back".
 
 ## Questions

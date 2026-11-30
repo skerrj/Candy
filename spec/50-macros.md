@@ -213,18 +213,25 @@ Quoting is only for macro code (*for now*). `(quo form)` is `form` unevaluated, 
 `Form`. `(quasi form)` is the same, except that inside it `(unq expr)` puts in the value
 of `expr` (a `Form`), and `(unq-sp expr)`, inside a list, splices in the items of `expr`
 (a `(List Form)`). `quote` is not a name (`quo` replaces it), and the `'` shorthand is
-reserved for later, as a reader macro (`00-syntax.md`).
+reserved for later, as a reader macro (`00-syntax.md`). An `unq`'s or `unq-sp`'s
+expression is code, its macros expanded as any (since `patterns`, [[B267]]); the rest of
+the template is data, expanded where the expansion lands.
 
 ```candy run
 (defmacro twice-call (f x) (quasi ((unq f) ((unq f) (unq x)))))
 (defmacro call-with fs (quasi (+ (unq-sp fs))))
+(defmacro pick (x) (quasi (put (unq (cond ((= (sym-name x) "a") (quo 1)) (else (quo 2)))))))
 
 (sig inc (Fn (Int) Int))
 (defn inc (n) (+ n 1))
 (put (twice-call inc 5) (call-with 1 2 3))
+(pick a)
+(pick b)
 ```
 ```expect
 7 6
+1
+2
 ```
 
 ```candy errors

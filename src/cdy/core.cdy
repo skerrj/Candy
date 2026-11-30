@@ -35,7 +35,6 @@
   (Lambda ((params (List Expr)) (body Expr) (pos Pos) (t CType)))
   (Tuple ((items (List Expr)) (pos Pos) (t CType)))
   (ListOf ((items (List Expr)) (pos Pos) (t CType)))
-  (Fmt ((parts (List FPart)) (pos Pos) (t CType)))
   (Field ((obj Expr) (field String) (pos Pos) (t CType)))
   (Assoc ((obj Expr) (fields (List (Tup String Expr))) (pos Pos) (t CType)))
   ;; `default` is the else clause: empty, or one expression.
@@ -93,11 +92,6 @@
     ((PCon _ _ _ _ args) (concat (map pat-locals args)))
     (else empty-list)))
 
-;; A piece of a format string: literal text, or a hole holding an expression.
-(deft FPart
-  (FText ((text String)))
-  (FHole ((expr Expr))))
-
 ;; --- top-level forms ---
 
 (deft Variant ((name String) (fields (List (Tup String CType)))))
@@ -115,11 +109,9 @@
 (def NIL (Prim "nil" NOWHERE ANY))
 
 ;; What a symbol can refer to: locals, the top-level names this module defines or imports,
-;; and the built-ins. `parse` is the reader (read-forms), which format needs for the forms in
-;; its holes (at a position: read-hole).
+;; and the built-ins.
 (deft Scope
   ((env (Map String Expr))
-   (parse (Fn (String Pos) (List Form)))
    ;; The innermost form being analysed, for errors (see located).
    (here Pos)
    ;; The program's macros (expand.cdy), whose names can't be bound, and whether this is
@@ -509,7 +501,6 @@
     ((= head "the") (an-the args scope n))
     ((= head "Tup") (an-tup args scope n))
     ((= head "List") (an-list args scope n))
-    ((= head "format") (an-format args scope n))
     ((= head "get") (an-get args scope n))
     ((= head "assoc") (an-assoc args scope n))
     ((= head "match") (an-match args scope n))
@@ -670,64 +661,6 @@
       (if (= field "")
         (fail (located scope "assoc field must be a name"))
         (assoc-fields (drop 2 forms) scope n1 (++ acc (List (Tup field val)))))))))
-
-;; (format "text {form} ..."): {{ and }} are literal braces.
-(sig an-format (Fn ((List Form) Scope Int) (Tup Expr Int)))
-(defn an-format (args scope n)
-  (if (!= (len args) 1)
-    (fail (located scope "format: expected one string literal"))
-    (match (at args 0)
-      ((Txt text where)
-        (let (((Tup parts n1) (format-parts text where 0 "" scope n empty-list)))
-          (Tup (Fmt parts (get scope here) ANY) n1)))
-      (else (fail (located scope "format: expected one string literal"))))))
-
-;; The parts of a format string from `pos`, the string written at `where`; `acc` is the
-;; literal text so far.
-(sig format-parts (Fn (String Pos Int String Scope Int (List FPart)) (Tup (List FPart) Int)))
-(defn format-parts (text where pos acc scope n parts)
-  (let ((c (if (< pos (string.len text)) (string.slice text pos (+ pos 1)) ""))
-        (next (if (< (+ pos 1) (string.len text)) (string.slice text (+ pos 1) (+ pos 2)) "")))
-    (cond
-      ((= c "") (Tup (add-text parts acc) n))
-      ((and (= c "{") (= next "{")) (format-parts text where (+ pos 2) (++ acc "{") scope n parts))
-      ((and (= c "}") (= next "}")) (format-parts text where (+ pos 2) (++ acc "}") scope n parts))
-      ((= c "}") (fail (located scope "format: unmatched } (write }} for a brace)")))
-      ((= c "{")
-        (let ((end (hole-end text (+ pos 1) scope))
-              (forms ((get scope parse) (string.slice text (+ pos 1) end) (text-pos text (+ pos 1) where))))
-          (if (!= (len forms) 1)
-            (fail (located scope "format: a {hole} must hold exactly one form"))
-            (let (((Tup e n1) (analyse-expr (at forms 0) scope n)))
-              (format-parts text where (+ end 1) "" scope n1 (++ (add-text parts acc) (List (FHole e))))))))
-      (else (format-parts text where (+ pos 1) (++ acc c) scope n parts)))))
-
-;; Where offset `pos` of a string's text is in the file, the string written at `where`
-;; (its opening quote; NOWHERE stays NOWHERE). The text is the string's value, so an
-;; escape before `pos` on its line puts the column one short per escape (*for now*: [[B131]]).
-(sig text-pos (Fn (String Int Pos) Pos))
-(defn text-pos (text pos where)
-  (if (= (get where line) 0)
-    where
-    (let ((before (string.slice text 0 pos))
-          (lines (string.split before "\n"))
-          (last (at lines (- (len lines) 1))))
-      (if (= (len lines) 1)
-        (Pos (get where file) (get where line) (+ (get where col) 1 pos))
-        (Pos (get where file) (+ (get where line) (- (len lines) 1)) (+ (string.len last) 1))))))
-
-;; Where the hole starting at `pos` ends (its closing brace).
-(sig hole-end (Fn (String Int Scope) Int))
-(defn hole-end (text pos scope)
-  (cond
-    ((>= pos (string.len text)) (fail (located scope "format: unmatched { (write {{ for a brace)")))
-    ((= (string.slice text pos (+ pos 1)) "}") pos)
-    ((= (string.slice text pos (+ pos 1)) "{") (fail (located scope "format: a {hole} can't hold a brace")))
-    (else (hole-end text (+ pos 1) scope))))
-
-(sig add-text (Fn ((List FPart) String) (List FPart)))
-(defn add-text (parts text)
-  (if (= text "") parts (++ parts (List (FText text)))))
 
 ;; (match subject (pattern expr)+ (else expr)?): the clauses tried in order, the first
 ;; that matches taken (match.patterns), every value matched by one, none never reached.
@@ -1522,9 +1455,9 @@
 ;; `forms`, one program on its own (a macro program), its module "", which imports
 ;; `imports` implicitly (translator); `builtins` are the built-ins (read-builtins).
 (sig analyse-program
-  (Fn ((List Form) (List Import) (Map String Builtin) (Fn (String Pos) (List Form)) (Map String Macro) Bool) (List Top)))
-(defn analyse-program (forms imports builtins parse macros quoting)
-  (analyse-module forms (module-exports forms "") imports map.empty builtins parse macros quoting ""))
+  (Fn ((List Form) (List Import) (Map String Builtin) (Map String Macro) Bool) (List Top)))
+(defn analyse-program (forms imports builtins macros quoting)
+  (analyse-module forms (module-exports forms "") imports map.empty builtins macros quoting ""))
 
 ;; An import, as analysis sees it: the imported module's exports, where the import is, and
 ;; the names it lists, if it lists any (include.cdy's Imp).
@@ -1533,12 +1466,12 @@
 ;; The module `forms`, which exports `own`. It imports `imports`; `elsewhere` has the names
 ;; the program's other modules define.
 (sig analyse-module
-  (Fn ((List Form) Exports (List Import) (Map String String) (Map String Builtin) (Fn (String Pos) (List Form)) (Map String Macro) Bool String)
+  (Fn ((List Form) Exports (List Import) (Map String String) (Map String Builtin) (Map String Macro) Bool String)
       (List Top)))
-(defn analyse-module (forms own imports elsewhere builtins parse macros quoting helpers)
+(defn analyse-module (forms own imports elsewhere builtins macros quoting helpers)
   (let ((names (with-own (with-imports imports (with-system builtins (elsewhere-entries elsewhere))) own))
         (qualifiers (qualifiers-of imports (map.set map.empty SYSTEM true)))
-        (scope (Scope map.empty parse NOWHERE macros quoting names qualifiers builtins (marks-of quoting own imports helpers) helpers))
+        (scope (Scope map.empty NOWHERE macros quoting names qualifiers builtins (marks-of quoting own imports helpers) helpers))
         (prog (analyse-tops forms scope (Prog empty-list map.empty 0 (def-names forms) map.empty))))
     (rename-tops (get prog out) names)))
 

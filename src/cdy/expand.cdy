@@ -510,13 +510,105 @@
         (cond
           ((map.has macros head)
             (expand-form (expand-call (map.at macros head) (rest items) pos) macros))
+          ((= head "format") (expand-form (format-form (rest items) pos) macros))
           ((map.has SHAPES head)
             (let ((shape (map.at SHAPES head)))
-              (if (fits-shape shape (rest items))
-                (Lst (++ (take 1 items) (expand-by shape (rest items) macros)) pos)
-                (fail (++ (pos-text pos) head ": expected " (shape-text head shape))))))
+              (cond
+                ((not (fits-shape shape (rest items))) (fail (++ (pos-text pos) head ": expected " (shape-text head shape))))
+                ((= head "quasi") (Lst (List (at items 0) (expand-unqs (at items 1) macros)) pos))
+                (else (Lst (++ (take 1 items) (expand-by shape (rest items) macros)) pos)))))
           (else (Lst (expand-all items macros) pos)))))
     (else form)))
+
+;; A quasi's template with the expression of each `unq` and `unq-sp` in it expanded, the
+;; rest kept as written (macros.quasi).
+(sig expand-unqs (Fn (Form (Map String Macro)) Form))
+(defn expand-unqs (form macros)
+  (match form
+    ((Lst items pos)
+      (let ((head (if (= (len items) 0) "" (sym-name (at items 0)))))
+        (if (and (contains head (List "unq" "unq-sp")) (= (len items) 2))
+          (Lst (List (at items 0) (expand-form (at items 1) macros)) pos)
+          (Lst (map (fn (f) (expand-unqs f macros)) items) pos))))
+    (else form)))
+
+;; --- format (library.format) ---
+
+;; (format "text {form} ..."), at `pos`, as the text it writes: `(system.++ "text "
+;; (system.text form) ...)`, each hole's one form read at its place in the file, `{{` and
+;; `}}` literal braces; with no hole, the string, and a hole alone its text.
+(sig format-form (Fn ((List Form) Pos) Form))
+(defn format-form (args pos)
+  (match (if (= (len args) 1) (at args 0) (Sym "" pos))
+    ((Txt text where)
+      (let ((parts (format-parts text where 0 "" pos NO_FORMS)))
+        (cond
+          ((= (len parts) 0) (Txt "" where))
+          ((= (len parts) 1) (at parts 0))
+          (else (Lst (++ (List (Sym "system.++" pos)) parts) pos)))))
+    (else (fail (++ (pos-text pos) "format: expected one string literal")))))
+
+;; No forms, typed (a fold's start, [[B184]]).
+(sig NO_FORMS (List Form))
+(def NO_FORMS empty-list)
+
+;; The parts of a format string from offset `i`, the string written at `where`: its text
+;; strings and its holes' (system.text form)s; `acc` is the text so far.
+(sig format-parts (Fn (String Pos Int String Pos (List Form)) (List Form)))
+(defn format-parts (text where i acc pos parts)
+  (let ((c (if (< i (string.len text)) (string.slice text i (+ i 1)) ""))
+        (next (if (< (+ i 1) (string.len text)) (string.slice text (+ i 1) (+ i 2)) "")))
+    (cond
+      ((= c "") (add-text parts acc where))
+      ((and (= c "{") (= next "{")) (format-parts text where (+ i 2) (++ acc "{") pos parts))
+      ((and (= c "}") (= next "}")) (format-parts text where (+ i 2) (++ acc "}") pos parts))
+      ((= c "}") (fail (++ (pos-text pos) "format: unmatched } (write }} for a brace)")))
+      ((= c "{")
+        (let ((end (hole-end text (+ i 1) pos))
+              (at-hole (text-pos text (+ i 1) where))
+              (forms (read-hole (string.slice text (+ i 1) end) at-hole)))
+          (if (!= (len forms) 1)
+            (fail (++ (pos-text pos) "format: a {hole} must hold exactly one form"))
+            (format-parts text where (+ end 1) "" pos
+              (++ (add-text parts acc where) (List (Lst (List (Sym "system.text" at-hole) (at forms 0)) at-hole)))))))
+      (else (format-parts text where (+ i 1) (++ acc c) pos parts)))))
+
+;; Where offset `i` of a string's text is in the file, the string written at `where` (its
+;; opening quote; NOWHERE stays NOWHERE). The text is the string's value, so an escape
+;; before `i` on its line puts the column one short per escape (*for now*: [[B131]]).
+(sig text-pos (Fn (String Int Pos) Pos))
+(defn text-pos (text i where)
+  (if (= (get where line) 0)
+    where
+    (let ((before (string.slice text 0 i))
+          (lines (string.split before "\n"))
+          (last (at lines (- (len lines) 1))))
+      (if (= (len lines) 1)
+        (Pos (get where file) (get where line) (+ (get where col) 1 i))
+        (Pos (get where file) (+ (get where line) (- (len lines) 1)) (+ (string.len last) 1))))))
+
+;; Where the hole starting at offset `i` ends (its closing brace), scanned as forms are:
+;; a string in it is skipped, escapes and all, and so is a character (`\}`), and a brace
+;; in it opens one it closes (`depth`), so a format can be in a hole.
+(sig hole-end (Fn (String Int Pos) Int))
+(defn hole-end (text i pos) (scan-hole text i 0 false pos))
+
+(sig scan-hole (Fn (String Int Int Bool Pos) Int))
+(defn scan-hole (text i depth in-string pos)
+  (let ((c (if (< i (string.len text)) (string.slice text i (+ i 1)) "")))
+    (cond
+      ((= c "") (fail (++ (pos-text pos) "format: unmatched { (write {{ for a brace)")))
+      ((= c "\\") (scan-hole text (+ i 2) depth in-string pos))
+      ((= c "\"") (scan-hole text (+ i 1) depth (not in-string) pos))
+      (in-string (scan-hole text (+ i 1) depth in-string pos))
+      ((= c "{") (scan-hole text (+ i 1) (+ depth 1) in-string pos))
+      ((and (= c "}") (= depth 0)) i)
+      ((= c "}") (scan-hole text (+ i 1) (- depth 1) in-string pos))
+      (else (scan-hole text (+ i 1) depth in-string pos)))))
+
+;; `parts` and the text `acc`, if any, as a string.
+(sig add-text (Fn ((List Form) String Pos) (List Form)))
+(defn add-text (parts acc where) (if (= acc "") parts (++ parts (List (Txt acc where)))))
 
 ;; `args`, a special form's parts, which fit its shape (expand-form checks), expanded by
 ;; it.

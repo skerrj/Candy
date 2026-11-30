@@ -590,9 +590,7 @@ def typed_core(t1: ModuleType, path: Path) -> list[Any]:
     """The Core nodes of the program at ``path``, as the checker typed them."""
     library = candy(t1, "expand.library-builtins")(None)
     ready = candy(t1, "expand.read-program")(str(path), candy(t1, "expander")(library))[0]
-    tops = candy(t1, "check.type-check")(
-        candy(t1, "program-tops")(ready, candy(t1, "read.read-hole"), library), library
-    )
+    tops = candy(t1, "check.type-check")(candy(t1, "program-tops")(ready, library), library)
     return core_nodes(t1, tops, [])
 
 

@@ -100,9 +100,6 @@
       ((ListOf items pos ty)
         (let (((Tup stmts vals n1) (value-seq items n)))
           (Low stmts (Tuple vals pos ty) n1)))
-      ((Fmt parts pos ty)
-        (let (((Tup stmts vals n1) (value-seq (holes parts) n)))
-          (Low stmts (Fmt (fill-holes parts vals empty-list) pos ty) n1)))
       ((Field obj field pos ty)
         (let ((low (value obj n)))
           (Low (get low stmts) (Field (get low expr) field pos ty) (get low n))))
@@ -166,20 +163,6 @@
       ((SReturn result) (Low empty-list (Lambda params result pos ty) n1))
       (else
         (Low (List (SLocalFunc (Temp n1 ty) params stmts ty)) (Temp n1 ty) (+ n1 1))))))
-
-(sig holes (Fn ((List FPart)) (List Expr)))
-(defn holes (parts)
-  (fold (fn (acc part) (match part ((FHole e) (++ acc (List e))) ((FText _) acc))) empty-list parts))
-
-;; The parts again, with the holes' lowered values in place.
-(sig fill-holes (Fn ((List FPart) (List Expr) (List FPart)) (List FPart)))
-(defn fill-holes (parts vals acc)
-  (if (= (len parts) 0)
-    acc
-    (match (at parts 0)
-      ((FHole _)
-        (fill-holes (rest parts) (rest vals) (++ acc (List (FHole (at vals 0))))))
-      ((FText text) (fill-holes (rest parts) vals (++ acc (List (FText text))))))))
 
 (sig field-vals (Fn ((List (Tup String Expr))) (List Expr)))
 (defn field-vals (fields)
@@ -560,7 +543,6 @@
     ((Do body _ _) (any-lambda body))
     ((Tuple items _ _) (any-lambda items))
     ((ListOf items _ _) (any-lambda items))
-    ((Fmt parts _ _) (any-lambda (holes parts)))
     ((Field obj _ _ _) (has-lambda obj))
     ((Assoc obj fields _ _) (or (has-lambda obj) (any-lambda (field-vals fields))))
     ((MatchE subject _ _ _ _) (has-lambda subject))

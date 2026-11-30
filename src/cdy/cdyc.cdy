@@ -26,11 +26,10 @@
 ;; The program `ready` (doc/hl_rqmt/modules.md), read and expanded (expand.cdy,
 ;; read-program), the top module last, as one Python module. Each module is analysed on
 ;; its own, seeing what it imports; then their definitions are type-checked (check.cdy),
-;; lowered and emitted together. `parse` reads the forms in `format` holes, at the hole's
-;; position: read-hole (see translate-text).
-(sig translate-ready (Fn ((List Ready) (Fn (String Pos) (List Form)) (Map String Builtin)) String))
-(defn translate-ready (ready parse builtins)
-  (python-of (type-check (program-tops ready parse builtins) builtins) (top-stem ready)))
+;; lowered and emitted together.
+(sig translate-ready (Fn ((List Ready) (Map String Builtin)) String))
+(defn translate-ready (ready builtins)
+  (python-of (type-check (program-tops ready builtins) builtins) (top-stem ready)))
 
 ;; The top module's stem, whose names have no prefix.
 (sig top-stem (Fn ((List Ready)) String))
@@ -57,16 +56,17 @@
 (deft MacroBase ((imports (List Import)) (modules (List Loaded))))
 
 ;; The macro world's base. The prelude and form import nothing but each other and
-;; translator, and use no macros, so they need no expanding: loading them needs no macros,
-;; and so no cycle with the prelude's macros (prelude_macros.cdy).
+;; translator, and use no macros, so they are expanded with none (for their `format`s):
+;; loading them needs no macros, and so no cycle with the prelude's macros
+;; (prelude_macros.cdy).
 (sig macro-base (Fn ((Map String Builtin)) MacroBase))
 (defn macro-base (builtins)
   (let ((prelude-path (library-path "prelude.cdy"))
-        (prelude-forms (read-source prelude-path (slurp prelude-path)))
+        (prelude-forms (expand-all (read-source prelude-path (slurp prelude-path)) map.empty))
         (prelude-exports (module-exports prelude-forms "prelude"))
         (translator (declaration-exports "translator"))
         (form-path (library-path "form.cdy"))
-        (form-forms (filter (fn (f) (not (is-import f))) (read-source form-path (slurp form-path))))
+        (form-forms (expand-all (filter (fn (f) (not (is-import f))) (read-source form-path (slurp form-path))) map.empty))
         (form-exports (module-exports form-forms "form")))
     (MacroBase
       (macro-imports form-exports translator)
@@ -74,7 +74,7 @@
         (Loaded
           (path-resolve prelude-path)
           prelude-exports
-          (analyse-module prelude-forms prelude-exports empty-list map.empty builtins read-hole map.empty false ""))
+          (analyse-module prelude-forms prelude-exports empty-list map.empty builtins map.empty false ""))
         (Loaded
           (path-resolve form-path)
           form-exports
@@ -82,7 +82,7 @@
             form-forms
             form-exports
             (List (Import prelude-exports NOWHERE None) (Import translator NOWHERE None))
-            map.empty builtins read-hole map.empty false ""))))))
+            map.empty builtins map.empty false ""))))))
 
 ;; What the library's declaration module `name` declares, its built-ins.
 (sig declaration-exports (Fn (String) Exports))
@@ -138,8 +138,7 @@
                    key
                    exports
                    (analyse-module
-                     forms exports own-imports map.empty builtins
-                     (fn (text where) (expand-all (read-hole text where) macros)) macros true stem)))))
+                     forms exports own-imports map.empty builtins macros true stem)))))
           (all (add-loaded mine deps))
           (run (load-macro-tops builtins (++ (get base modules) all) empty-list)))
       (Tup
@@ -173,7 +172,6 @@
         (++ (imported (get m imports) by-key) (implicit-imports base (get m imports) by-key))
         map.empty
         builtins
-        (fn (text where) (expand-all (read-hole text where) macros))
         macros
         true
         ""))))
@@ -193,7 +191,7 @@
       (load-macro-tops
         builtins
         (++ (get base modules) deps)
-        (analyse-module forms (module-exports forms "") imports map.empty builtins read-hole map.empty true "")))))
+        (analyse-module forms (module-exports forms "") imports map.empty builtins map.empty true "")))))
 
 ;; The macro program of the modules `loaded` and the definitions `tops`, type-checked as a
 ;; program is (check.cdy; doc/hl_rqmt/host_macros.md, "What checking macro code checks")
@@ -229,9 +227,9 @@
 
 ;; The definitions of the program `ready`, analysed (see translate-ready); not yet
 ;; type-checked (check.cdy).
-(sig program-tops (Fn ((List Ready) (Fn (String Pos) (List Form)) (Map String Builtin)) (List Top)))
-(defn program-tops (ready parse builtins)
-  (analyse-modules ready (exports-by-key ready) (elsewhere-names (exports-of ready)) builtins parse))
+(sig program-tops (Fn ((List Ready) (Map String Builtin)) (List Top)))
+(defn program-tops (ready builtins)
+  (analyse-modules ready (exports-by-key ready) (elsewhere-names (exports-of ready)) builtins))
 
 (sig exports-by-key (Fn ((List Ready)) (Map String Exports)))
 (defn exports-by-key (ready)
@@ -241,10 +239,8 @@
 (defn exports-of (ready) (map (fn (r) (get r exports)) ready))
 
 ;; The definitions of all the modules, in order.
-(sig analyse-modules
-  (Fn ((List Ready) (Map String Exports) (Map String String) (Map String Builtin) (Fn (String Pos) (List Form)))
-      (List Top)))
-(defn analyse-modules (ready by-key elsewhere builtins parse)
+(sig analyse-modules (Fn ((List Ready) (Map String Exports) (Map String String) (Map String Builtin)) (List Top)))
+(defn analyse-modules (ready by-key elsewhere builtins)
   (concat
     (map
       (fn (r)
@@ -255,7 +251,6 @@
             (imported (get (get r module) imports) by-key)
             elsewhere
             builtins
-            (fn (text where) (expand-all (parse text where) macros))
             macros
             false
             "")))
@@ -289,20 +284,20 @@
        (emit-stmts stmts 0 env)
        (if (has-main tops top) (emit-main env) ""))))
 
-;; Candy text in, Python source out, read by the Candy reader (read.cdy), which also
-;; reads the forms in `format` holes. Its imports are found in the current directory.
+;; Candy text in, Python source out, read by the Candy reader (read.cdy). Its imports are
+;; found in the current directory.
 (sig translate-text (Fn (String) String))
 (defn translate-text (text)
   (let ((builtins (library-builtins nil))
         ((Tup ready _ex) (read-text text (expander builtins))))
-    (translate-ready ready read-hole builtins)))
+    (translate-ready ready builtins)))
 
 ;; The Candy file at `path` as Python source; its imports are found next to it.
 (sig translate-file (Fn (String) String))
 (defn translate-file (path)
   (let ((builtins (library-builtins nil))
         ((Tup ready _ex) (read-program path (expander builtins))))
-    (translate-ready ready read-hole builtins)))
+    (translate-ready ready builtins)))
 
 ;; Runs the Candy file at `path` on the interpreter (interp.cdy), with `args` for its
 ;; `main`, after the front end has read, expanded, analysed and checked it as for a
@@ -327,7 +322,7 @@
 (defn interpret-ready (ready args builtins)
   (do
     (check-interp-builtins builtins)
-    (interpret (type-check (program-tops ready read-hole builtins) builtins) (top-stem ready) args BUILTINS)))
+    (interpret (type-check (program-tops ready builtins) builtins) (top-stem ready) args BUILTINS)))
 
 ;; --- the driver ---
 

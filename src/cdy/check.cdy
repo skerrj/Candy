@@ -259,7 +259,6 @@
     ((Lambda _ _ pos _) pos)
     ((Tuple _ pos _) pos)
     ((ListOf _ pos _) pos)
-    ((Fmt _ pos _) pos)
     ((Field _ _ pos _) pos)
     ((Assoc _ _ pos _) pos)
     ((MatchE _ _ _ pos _) pos)
@@ -309,7 +308,6 @@
         (let (((Tup ts st1) (infer-all items ctx st)))
           (Res (TCon SYSTEM "Tup" ts) st1)))
       ((ListOf items _ _) (infer-list-of items ctx st))
-      ((Fmt parts _ _) (Res (tcon "String") (infer-holes parts ctx st)))
       ((Field obj field _ _) (infer-field obj field ctx st))
       ((Assoc obj fields _ _) (infer-assoc obj fields ctx st))
       ((MatchE subject clauses default _ _) (infer-match subject clauses default ctx st))
@@ -443,17 +441,7 @@
 (defn infer-do (body ctx start)
   (fold (fn (last e) (infer e ctx (get last st))) start body))
 
-(sig infer-holes (Fn ((List FPart) Ctx St) St))
-(defn infer-holes (parts ctx start)
-  (fold
-    (fn (st p)
-      (match p
-        ((FHole e) (get (infer e ctx st) st))
-        (else st)))
-    start
-    parts))
 
-;; A fn as a value: fresh types for its parameters.
 (sig infer-lambda (Fn ((List Expr) Expr Ctx St) Res))
 (defn infer-lambda (params body ctx st)
   (let (((Tup ptypes st1) (fresh-types (len params) st empty-list))
@@ -990,9 +978,6 @@
       ((ListOf items pos t)
         (let (((Tup xs n1) (retype-all items f k)))
           (Tup (ListOf xs pos (f t n)) n1)))
-      ((Fmt parts pos t)
-        (let (((Tup ps n1) (retype-parts parts f k)))
-          (Tup (Fmt ps pos (f t n)) n1)))
       ((Field obj field pos t)
         (let (((Tup o n1) (retype obj f k)))
           (Tup (Field o field pos (f t n)) n1)))
@@ -1020,17 +1005,6 @@
           (map-acc (fn (k pair) (let (((Tup name e) pair) ((Tup e1 k1) (retype e f k))) (Tup k1 (Tup name e1)))) n pairs)))
     (Tup out n1)))
 
-(sig retype-parts (Fn ((List FPart) (Fn (CType Int) CType) Int) (Tup (List FPart) Int)))
-(defn retype-parts (parts f n)
-  (let (((Tup n1 out)
-          (map-acc
-            (fn (k part)
-              (match part
-                ((FHole e) (let (((Tup e1 k1) (retype e f k))) (Tup k1 (FHole e1))))
-                (else (Tup k part))))
-            n
-            parts)))
-    (Tup out n1)))
 
 (sig retype-clauses (Fn ((List Clause) (Fn (CType Int) CType) Int) (Tup (List Clause) Int)))
 (defn retype-clauses (clauses f n)
@@ -1374,7 +1348,6 @@
     ((Lambda _ body _ _) (uses body acc))
     ((Tuple items _ _) (uses-all items acc))
     ((ListOf items _ _) (uses-all items acc))
-    ((Fmt parts _ _) (fold (fn (a p) (match p ((FHole x) (uses x a)) (else a))) acc parts))
     ((Field obj _ _ _) (uses obj acc))
     ((Assoc obj fields _ _) (uses-all (map (fn (f) (let (((Tup _name v) f)) v)) fields) (uses obj acc)))
     ((MatchE subject clauses default _ _)
