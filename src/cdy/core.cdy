@@ -1790,6 +1790,7 @@
         (field-forms (if (= (len items) 3) (list-items (at items 2)) empty-list)))
     (cond
       ((= name "") (fail (located scope "deft: expected (deft Name ((field Type)+)) or (deft Name variant+)")))
+      ((not (is-upper name)) (fail (located scope (format "deft: type names are Capitalised, not {name}"))))
       ((>= dup 0)
         (fail
           (++ (pos-text (form-pos (at tvar-forms dup)))
@@ -1933,18 +1934,25 @@
     ((TCon module name args) (if (and (= module SYSTEM) (= name "Rest")) args empty-list))
     (else empty-list)))
 
-;; Fresh Locals for the parameter names, and the scope that includes them.
+;; Fresh Locals for the parameter names, and the scope that includes them. The names are
+;; one pattern list, so each but `_` is there once (B8).
 (sig bind-params (Fn ((List Form) Scope Int) (Tup (List Expr) Scope Int)))
 (defn bind-params (forms scope n)
-  (let (((last locs)
+  (let ((names (map sym-name forms))
+        (dup (find-index (fn (i) (and (!= (at names i) "_") (contains (at names i) (take i names)))) (range 0 (len names))))
+        ((last locs)
           (map-acc
             (fn (s form)
               (let (((sc k) s)
                     (name (sym-name form))
                     (loc (Local name k (form-pos form) ANY)))
-                (if (= name "")
-                  (fail (located sc "a parameter must be a name"))
-                  (Tup (Tup (bind-local sc name loc) (+ k 1)) loc))))
+                (cond
+                  ((= name "") (fail (located sc "a parameter must be a name")))
+                  ((>= dup 0)
+                    (fail
+                      (++ (pos-text (form-pos (at forms dup)))
+                         (format "names in a pattern must be different: {(at names dup)} is a parameter twice"))))
+                  (else (Tup (Tup (bind-local sc name loc) (+ k 1)) loc)))))
             (Tup scope n)
             forms))
         ((sc k) last))

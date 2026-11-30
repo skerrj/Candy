@@ -3381,6 +3381,8 @@ def core__top_deft(items: tuple[form__Form, ...], scope: core__Scope, prog: core
     field_forms = (form__list_items(cdy_rt.primitives.at(items, 2)) if (len(items) == 3) else ())
     if (name == ''):
         return cdy_rt.primitives.fail(core__located(scope, 'deft: expected (deft Name ((field Type)+)) or (deft Name variant+)'))
+    elif (not core__is_upper(name)):
+        return cdy_rt.primitives.fail(core__located(scope, ('deft: type names are Capitalised, not ' + name)))
     elif (dup >= 0):
         return cdy_rt.primitives.fail((form__pos_text(form__form_pos(cdy_rt.primitives.at(tvar_forms, dup))) + ('deft ' + name + ': type variables must be different (' + cdy_rt.primitives.at(tvars, dup) + ')')))
     elif (constrained >= 0):
@@ -3543,22 +3545,26 @@ def core__rest_item(t: core__CType) -> tuple[core__CType, ...]:
         return ()
 
 def core__bind_params(forms: tuple[form__Form, ...], scope: core__Scope, n: int) -> tuple[tuple[core__Expr, ...], core__Scope, int]:
+    names = cdy_rt.primitives.list_map(form__sym_name, forms)
+    dup = cdy_rt.primitives.list_find_index((lambda i: ((cdy_rt.primitives.at(names, i) != '_') and cdy_rt.primitives.list_contains(cdy_rt.primitives.at(names, i), cdy_rt.primitives.list_take(i, names)))), cdy_rt.primitives.list_range(0, len(names)))
     def _cdy_t116(s: tuple[core__Scope, int], form: form__Form) -> tuple[tuple[core__Scope, int], core__Expr]:
-        _cdy__tup_924 = s
-        _cdy_sc_925 = _cdy__tup_924[0]
-        _cdy_k_926 = _cdy__tup_924[1]
+        _cdy__tup_927 = s
+        _cdy_sc_928 = _cdy__tup_927[0]
+        _cdy_k_929 = _cdy__tup_927[1]
         name = form__sym_name(form)
-        loc = core__Local(name, _cdy_k_926, form__form_pos(form), core__ANY)
+        loc = core__Local(name, _cdy_k_929, form__form_pos(form), core__ANY)
         if (name == ''):
-            return cdy_rt.primitives.fail(core__located(_cdy_sc_925, 'a parameter must be a name'))
+            return cdy_rt.primitives.fail(core__located(_cdy_sc_928, 'a parameter must be a name'))
+        elif (dup >= 0):
+            return cdy_rt.primitives.fail((form__pos_text(form__form_pos(cdy_rt.primitives.at(forms, dup))) + ('names in a pattern must be different: ' + cdy_rt.primitives.at(names, dup) + ' is a parameter twice')))
         else:
-            return ((core__bind_local(_cdy_sc_925, name, loc), cdy_rt.primitives.int_add(_cdy_k_926, 1)), loc)
+            return ((core__bind_local(_cdy_sc_928, name, loc), cdy_rt.primitives.int_add(_cdy_k_929, 1)), loc)
     _tup = cdy_rt.primitives.list_map_acc(_cdy_t116, (scope, n), forms)
     last = _tup[0]
     locs = _tup[1]
-    _cdy__tup_932 = last
-    sc = _cdy__tup_932[0]
-    k = _cdy__tup_932[1]
+    _cdy__tup_935 = last
+    sc = _cdy__tup_935[0]
+    k = _cdy__tup_935[1]
     return (locs, sc, k)
 core__MAIN_TYPE: core__CType = core__TFn((core__TCon(core__SYSTEM, 'List', (core__TCon(core__SYSTEM, 'String', ()),)),), core__TCon(core__SYSTEM, 'Int', ()))
 
@@ -3586,11 +3592,11 @@ def core__is_main(t0: core__Top, top: str) -> bool:
         else:
             return cdy_rt.primitives.fail((form__pos_text(pos) + 'main must be typed (Fn ((List String)) Int)'))
     elif isinstance(_cdy_t117, core__TDef):
-        _cdy_module_943 = _cdy_t117.module
-        _cdy_name_944 = _cdy_t117.name
-        _cdy_pos_945 = _cdy_t117.pos
-        if ((_cdy_module_943 == top) and (_cdy_name_944 == 'main')):
-            return cdy_rt.primitives.fail((form__pos_text(_cdy_pos_945) + 'main must be a defn'))
+        _cdy_module_946 = _cdy_t117.module
+        _cdy_name_947 = _cdy_t117.name
+        _cdy_pos_948 = _cdy_t117.pos
+        if ((_cdy_module_946 == top) and (_cdy_name_947 == 'main')):
+            return cdy_rt.primitives.fail((form__pos_text(_cdy_pos_948) + 'main must be a defn'))
         else:
             return False
     else:
@@ -6081,7 +6087,11 @@ def expand__expand_form(form: form__Form, macros: _cdy_Mapping[str, form__Macro]
                 form = expand__expand_call(cdy_rt.primitives.map_get(macros, head, 'String'), prelude__rest(items), pos)
                 continue
             elif cdy_rt.primitives.map_has(include__SHAPES, head):
-                return form__Lst((cdy_rt.primitives.list_take(1, items) + expand__expand_by(cdy_rt.primitives.map_get(include__SHAPES, head, 'String'), prelude__rest(items), macros)), pos)
+                shape = cdy_rt.primitives.map_get(include__SHAPES, head, 'String')
+                if syntax__fits_shape(shape, prelude__rest(items)):
+                    return form__Lst((cdy_rt.primitives.list_take(1, items) + expand__expand_by(shape, prelude__rest(items), macros)), pos)
+                else:
+                    return cdy_rt.primitives.fail((form__pos_text(pos) + head + ': expected ' + syntax__shape_text(head, shape)))
             else:
                 return form__Lst(expand__expand_all(items, macros), pos)
         else:
@@ -6098,8 +6108,8 @@ def expand__expand_by(shape: tuple[syntax__Syntax, ...], args: tuple[form__Form,
             item = _cdy_t236.item
             return expand__expand_by(((item,) + prelude__rest(shape)), args, macros)
         elif isinstance(_cdy_t236, syntax__SynRest):
-            _cdy_item_255 = _cdy_t236.item
-            return cdy_rt.primitives.list_map((lambda a: expand__expand_as(_cdy_item_255, a, macros)), args)
+            _cdy_item_256 = _cdy_t236.item
+            return cdy_rt.primitives.list_map((lambda a: expand__expand_as(_cdy_item_256, a, macros)), args)
         else:
             return ((expand__expand_as(cdy_rt.primitives.at(shape, 0), cdy_rt.primitives.at(args, 0), macros),) + expand__expand_by(prelude__rest(shape), prelude__rest(args), macros))
 
@@ -6120,17 +6130,17 @@ def expand__expand_as(c: syntax__Syntax, form: form__Form, macros: _cdy_Mapping[
         cats = _cdy_t237.items
         _cdy_t239: object = form
         if isinstance(_cdy_t239, form__Lst):
-            _cdy_items_265 = _cdy_t239.items
-            _cdy_p_266 = _cdy_t239.pos
-            return form__Lst(expand__expand_by(cats, _cdy_items_265, macros), _cdy_p_266)
+            _cdy_items_266 = _cdy_t239.items
+            _cdy_p_267 = _cdy_t239.pos
+            return form__Lst(expand__expand_by(cats, _cdy_items_266, macros), _cdy_p_267)
         else:
             return expand__expand_form(form, macros)
     elif isinstance(_cdy_t237, syntax__SynOpt):
-        _cdy_item_267 = _cdy_t237.item
-        return expand__expand_as(_cdy_item_267, form, macros)
-    elif isinstance(_cdy_t237, syntax__SynRest):
         _cdy_item_268 = _cdy_t237.item
         return expand__expand_as(_cdy_item_268, form, macros)
+    elif isinstance(_cdy_t237, syntax__SynRest):
+        _cdy_item_269 = _cdy_t237.item
+        return expand__expand_as(_cdy_item_269, form, macros)
     else:
         return form
 
@@ -6160,29 +6170,29 @@ def expand__form_at(form: form__Form, pos: form__Pos) -> form__Form:
         v = _cdy_t241.name
         return form__Sym(v, pos)
     elif isinstance(_cdy_t241, form__Txt):
-        _cdy_v_281 = _cdy_t241.val
-        return form__Txt(_cdy_v_281, pos)
-    elif isinstance(_cdy_t241, form__IntLit):
         _cdy_v_282 = _cdy_t241.val
-        return form__IntLit(_cdy_v_282, pos)
-    elif isinstance(_cdy_t241, form__LongLit):
+        return form__Txt(_cdy_v_282, pos)
+    elif isinstance(_cdy_t241, form__IntLit):
         _cdy_v_283 = _cdy_t241.val
-        return form__LongLit(_cdy_v_283, pos)
-    elif isinstance(_cdy_t241, form__ByteLit):
+        return form__IntLit(_cdy_v_283, pos)
+    elif isinstance(_cdy_t241, form__LongLit):
         _cdy_v_284 = _cdy_t241.val
-        return form__ByteLit(_cdy_v_284, pos)
-    elif isinstance(_cdy_t241, form__FloatLit):
+        return form__LongLit(_cdy_v_284, pos)
+    elif isinstance(_cdy_t241, form__ByteLit):
         _cdy_v_285 = _cdy_t241.val
-        return form__FloatLit(_cdy_v_285, pos)
-    elif isinstance(_cdy_t241, form__DoubleLit):
+        return form__ByteLit(_cdy_v_285, pos)
+    elif isinstance(_cdy_t241, form__FloatLit):
         _cdy_v_286 = _cdy_t241.val
-        return form__DoubleLit(_cdy_v_286, pos)
-    elif isinstance(_cdy_t241, form__CharLit):
+        return form__FloatLit(_cdy_v_286, pos)
+    elif isinstance(_cdy_t241, form__DoubleLit):
         _cdy_v_287 = _cdy_t241.val
-        return form__CharLit(_cdy_v_287, pos)
-    elif isinstance(_cdy_t241, form__BoolLit):
+        return form__DoubleLit(_cdy_v_287, pos)
+    elif isinstance(_cdy_t241, form__CharLit):
         _cdy_v_288 = _cdy_t241.val
-        return form__BoolLit(_cdy_v_288, pos)
+        return form__CharLit(_cdy_v_288, pos)
+    elif isinstance(_cdy_t241, form__BoolLit):
+        _cdy_v_289 = _cdy_t241.val
+        return form__BoolLit(_cdy_v_289, pos)
     else:
         return form
 

@@ -397,6 +397,6 @@ apart. The example with two modules is `tst/cdy/cdyc/private.cdy`.
 (private x) => private: x isn't defined in this file
 (sig x Int) (def x 1) (private x x) => private: x is listed twice
 (deft S (A) (B)) (private A) => private: A is a variant, private only with its type: (private S)
-(private "x") => private: expected (private name ...)
+(private "x") => private: expected (private Name*)
 (sig f (Fn (Int) Int)) (defn f (n) (do (private n) n)) => private is only allowed at top level
 ```

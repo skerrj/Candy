@@ -219,6 +219,17 @@ step 1 was.
 1. **The defects** ([[B4]], [[B7]], [[B8]]): every special form checked against its
    shape in `analyse`; a record's name Capitalised; a parameter twice an error; their
    repros pass.
+   *Done (2026-11-28). As built:* the check is the expander's, not `analyse`'s: it
+   already walks every special form by its shape, at top level and nested, macro
+   expansions too, so `expand-form` fails on one that doesn't fit, `def: expected (def
+   Name Expr)`, the shape's text (`shape-text`). `assoc`'s shape grows to `(Expr Name
+   Expr (Rest Expr))`, since it takes several pairs (its own rule checks them). 18 of
+   the spec's messages became the shape's (`(if test then else?)` is `(if Expr Expr
+   [Expr])`, `let: binding must be (name init)` is `let: expected (let ((Pattern
+   Expr)*) Expr)`); `core.cdy`'s own checks for what a shape says are left, now not
+   reached. A type's name is Capitalised, a record's and a sum's (`deft: type names are
+   Capitalised, not v`); a parameter twice, `_` excepted, is `names in a pattern must be
+   different: x is a parameter twice` (`bind-params`). The three repros are spec rows.
 2. **A pattern node** ([[B17]]): `Pat` in Core, `Clause` a pattern and a body; the
    `Tup` clause and `let`'s tuple binding as one-clause `MatchE`s; `check`, `lower`,
    `emit` and the interpreter on `Pat`; the `_tup` Local gone. No change a program can

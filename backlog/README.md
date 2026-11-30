@@ -13,9 +13,9 @@ By kind, then priority.
 
 | Item | | Kind | State | Priority |
 |---|---|---|---|---|
-| [B4](B4-def-name-not-a-name.md) | `(def (x) 1)` says " needs a (sig  Type)", with no name | defect | open | normal |
-| [B7](B7-record-name-lowercase.md) | A lowercase record name is accepted | defect | open | normal |
-| [B8](B8-fn-argument-twice.md) | A function with the same argument twice is accepted | defect | open | normal |
+| [B4](B4-def-name-not-a-name.md) | `(def (x) 1)` says " needs a (sig  Type)", with no name | defect | review | normal |
+| [B7](B7-record-name-lowercase.md) | A lowercase record name is accepted | defect | review | normal |
+| [B8](B8-fn-argument-twice.md) | A function with the same argument twice is accepted | defect | review | normal |
 | [B184](B184-empty-start-fails-mypy.md) | An empty list or map as a `fold`'s or `map-acc`'s start fails mypy | defect | open | normal |
 | [B185](B185-list-literal-temp-fails-mypy.md) | A `(List x)` in a `match` clause's value can fail mypy | defect | open | normal |
 | [B9](B9-nil-redefinable.md) | `nil` can be defined | defect | open | low |
@@ -65,7 +65,7 @@ By kind, then priority.
 
 | Item | | Kind | State | Priority |
 |---|---|---|---|---|
-| [B258](B258-patterns-defects.md) | patterns step 1: defects | task | open | normal |
+| [B258](B258-patterns-defects.md) | patterns step 1: defects | task | review | normal |
 | [B259](B259-patterns-a-pattern-node.md) | patterns step 2: a pattern node | task | open | normal |
 | [B260](B260-patterns-nested-patterns.md) | patterns step 3: nested patterns | task | open | normal |
 | [B261](B261-patterns-patterns-everywhere.md) | patterns step 4: patterns everywhere | task | open | normal |

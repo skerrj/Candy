@@ -510,13 +510,16 @@
         (cond
           ((map.has macros head)
             (expand-form (expand-call (map.at macros head) (rest items) pos) macros))
-          ((map.has SHAPES head) (Lst (++ (take 1 items) (expand-by (map.at SHAPES head) (rest items) macros)) pos))
+          ((map.has SHAPES head)
+            (let ((shape (map.at SHAPES head)))
+              (if (fits-shape shape (rest items))
+                (Lst (++ (take 1 items) (expand-by shape (rest items) macros)) pos)
+                (fail (++ (pos-text pos) head ": expected " (shape-text head shape))))))
           (else (Lst (expand-all items macros) pos)))))
     (else form)))
 
-;; `args`, a special form's parts, expanded by its shape. Parts the shape doesn't account
-;; for, in a form that doesn't fit it, are expanded as expressions; analyse rejects the
-;; form.
+;; `args`, a special form's parts, which fit its shape (expand-form checks), expanded by
+;; it.
 (sig expand-by (Fn ((List Syntax) (List Form) (Map String Macro)) (List Form)))
 (defn expand-by (shape args macros)
   (cond

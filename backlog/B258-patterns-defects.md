@@ -1,10 +1,10 @@
 # B258: patterns step 1: defects
 
 kind: task
-state: open
+state: review
 priority: normal
 found: patterns, 2026-11-28
-fixed:
+fixed: patterns, 2026-11-28
 where: `src/cdy/core.cdy`
 refs: [[B4]], [[B7]], [[B8]]
 
@@ -15,3 +15,4 @@ their repros pass.
 ## Notes
 
 - 2026-11-28, Claude: filed on the HLD's acceptance (the owner, 2026-11-28).
+- 2026-11-28, Claude: built (the HLD's step 1, "Done").

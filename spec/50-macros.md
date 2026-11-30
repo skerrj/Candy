@@ -176,7 +176,7 @@ a macro is defined once; a special form can't be a macro. A macro is its file's 
 ([[programs.sees]]).
 
 ```candy errors
-(defmacro m) => defmacro: expected (defmacro name (params) body) or (defmacro name args body)
+(defmacro m) => defmacro: expected (defmacro Name Form Expr)
 (defmacro m (1) a) => defmacro: a parameter must be a name
 (defmacro if (a) a) => defmacro: if is a special form
 (defmacro m (a) a) (defmacro m (a) a) => defmacro: m is defined twice
@@ -201,7 +201,7 @@ in the form it returns are all reported at the call (so these rows give the posi
 (defmacro m (a) a)
 ---
 (m 1 2) => line 2, column 1: m: expected 1 argument(s), got 2
-(defmacro bad () (quo (if))) (put 1) (bad) => line 2, column 38: if: expected (if test then else?)
+(defmacro bad () (quo (if))) (put 1) (bad) => line 2, column 38: if: expected (if Expr Expr [Expr])
 (defmacro f (a) (fail "no")) (f 1) => line 2, column 30: f: no
 (defmacro f (a) (at (list-items a) 5)) (f x) => line 2, column 40: f: at: index out of range: 5, for length 0
 ```
@@ -233,8 +233,8 @@ reserved for later, as a reader macro (`00-syntax.md`).
 (put (unq x)) => unq: only inside quasi
 (put (quote x)) => unknown name quote
 (defmacro m () (quo (quo x))) (m) => quo: only in macro code
-(defmacro m () (quo)) => quo: expected (quo form)
-(defmacro m () (quo a b)) => quo: expected (quo form)
+(defmacro m () (quo)) => quo: expected (quo Form)
+(defmacro m () (quo a b)) => quo: expected (quo Form)
 (defmacro m () (quasi (f (unq)))) => unq: expected (unq expr)
 (defmacro m () (unq-sp x)) => unq-sp: only inside quasi
 (defmacro m () (quasi (unq-sp x))) => unq-sp: only inside a list in quasi

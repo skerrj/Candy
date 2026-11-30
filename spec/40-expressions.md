@@ -421,8 +421,8 @@ then zero positive
 ```
 
 ```candy errors
-(put (if 1)) => if: expected (if test then else?)
-(put (if 1 2 3 4)) => if: expected (if test then else?)
+(put (if 1)) => if: expected (if Expr Expr [Expr])
+(put (if 1 2 3 4)) => if: expected (if Expr Expr [Expr])
 (put (cond)) => cond: needs at least one (test expr) clause
 (put (cond (else 1) (true 2))) => must be the last clause
 ```
@@ -456,10 +456,10 @@ tuple apart, as a `Tup` pattern does (`30-match.md`).
 ```
 
 ```candy errors
-(put (let ((x)) x)) => let: binding must be (name init)
-(put (let (x 1) x)) => let: binding must be (name init)
-(put (let (((a b))) a)) => binding must be
-(put (let ((x 1)) 1 2)) => let: expected (let ((name init)*) body)
+(put (let ((x)) x)) => let: expected (let ((Pattern Expr)*) Expr)
+(put (let (x 1) x)) => let: expected (let ((Pattern Expr)*) Expr)
+(put (let (((a b))) a)) => let: expected (let ((Pattern Expr)*) Expr)
+(put (let ((x 1)) 1 2)) => let: expected (let ((Pattern Expr)*) Expr)
 ```
 
 <a id="expr.functions"></a>
@@ -544,9 +544,11 @@ A `fn` or `defn` with no argument, or a body of more than one form, is an error:
 
 ```candy errors
 (put (fn () 1)) => at least one
-(put (fn (x) 1 2)) => fn: expected (fn (args+) body), with exactly one body form
+(put (fn (x) 1 2)) => fn: expected (fn (Pattern*) Expr)
+(put ((fn (x x) x) 1 2)) => names in a pattern must be different: x is a parameter twice
+(sig f (Fn (Int Int) Int)) (defn f (x x) x) => names in a pattern must be different: x is a parameter twice
 (sig f (Fn (Int) Int)) (defn f () 1) => defn f: at least one argument is needed
-(sig f (Fn (Int) Int)) (defn f (x) 1 2) => with exactly one body form
+(sig f (Fn (Int) Int)) (defn f (x) 1 2) => defn: expected (defn Name (Pattern*) Expr)
 ```
 
 <a id="expr.unit"></a>
