@@ -520,8 +520,12 @@ a `(List t)` of the arguments from there on; each of those is checked against `t
 too few arguments is an error. A list isn't spread over it: `(sum (List 1 2))` passes one
 argument (no `apply`, *for now*). `(Rest t)` is only for the last argument of a `sig`'s
 function type, or a `the`'s, and a `fn` takes one under `the` ([[expr.the]]; since
-`patterns`). Used as a value, a function with a rest parameter is the function of its
-arguments before the rest: `sum` below is an `(Fn (Int) Int)`.
+`patterns`). Used as a value, a function with a rest parameter is the function of as
+many arguments as the type expected there takes, if that is at least those before the
+rest, the others going into the rest (since `patterns`): `(twice sum)` below passes an
+`(Fn (Int) Int)`, `(on-pair sum)` an `(Fn (Int Int) Int)`. With no such type it is the
+function of its arguments before the rest. An operator as a value is always that, *for
+now* ([[B266]]): `(fold + 0 xs)`.
 
 ```candy run
 (sig sum (Fn (Int (Rest Int)) Int))
@@ -530,10 +534,12 @@ arguments before the rest: `sum` below is an `(Fn (Int) Int)`.
 (defn names (ns) ns)
 (sig twice (Fn ((Fn (Int) Int)) Int))
 (defn twice (f) (f (f 1)))
-(put (sum 1) (sum 1 2 3) (names) (names "a" "b") (twice sum))
+(sig on-pair (Fn ((Fn (Int Int) Int)) Int))
+(defn on-pair (f) (f 3 4))
+(put (sum 1) (sum 1 2 3) (names) (names "a" "b") (twice sum) (on-pair sum))
 ```
 ```expect
-1 6 (List) (List "a" "b") 1
+1 6 (List) (List "a" "b") 1 7
 ```
 
 ```candy errors
@@ -544,6 +550,8 @@ arguments before the rest: `sum` below is an `(Fn (Int) Int)`.
 (sig f (Fn ((Fn ((Rest Int)) Int)) Int)) (defn f (g) 1) => (Rest t) is only for the last argument of a sig's or a the's function type
 (sig f (Fn ((Rest Int Int)) Int)) (defn f (ns) 1) => bad rest type: expected (Rest Type)
 (sig f (Fn ((Rest Int)) Int)) (def f 3) => def f: only a fn takes a rest parameter
+(sig sum (Fn (Int Int (Rest Int)) Int)) (defn sum (a b ns) a) (put (map sum (List 1))) => got (Fn (Int Int) Int)
+(put (map + (List 1 2))) => got (Fn (number number) number)
 ```
 
 <a id="expr.the"></a>

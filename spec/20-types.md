@@ -207,10 +207,12 @@ in order ([[types.records]], [[match.sum-types]]), and the built-in types' too. 
 item*)` is a list, its items one type (`(List)` is empty, and `(List x)` the one way to
 make a list of one item: `to-list` is gone, [[B174]]), as if `List` had a rest
 parameter, `(Fn ((Rest a)) (List a))` ([[expr.rest]]), and `(Tup item+)` a tuple. A
-record's or variant's constructor is also a value; `List` and `Tup` aren't (*for now*:
-[[B171]]). A value is shown as its constructor applied to its parts ([[library.show]]). Literals for
-the collections, as sugar over these, are for later (`doc/hl_rqmt/python_complete.md`,
-`collections`).
+record's or variant's constructor is also a value, and so is `List` (since `patterns`):
+a function with a rest parameter, which as a value takes as many items as the type
+expected there asks for, `(map List xs)` one ([[expr.rest]]). `Tup` is no value,
+*lasting*: its type is its number of items. A value is shown as its constructor applied
+to its parts ([[library.show]]). Literals for the collections, as sugar over these, are
+for later (`doc/hl_rqmt/python_complete.md`, `collections`).
 
 ```candy run
 (sig xs (List Int))
@@ -225,7 +227,19 @@ the collections, as sugar over these, are for later (`doc/hl_rqmt/python_complet
 (Tup 1 "a") 3
 ```
 
+```candy run
+(put (map List (List 1 2)))
+(put (map (fn ((Tup a b)) ((the (Fn (Int Int) (List Int)) List) a b)) (zip (List 1 2) (List 3 4))))
+(let ((one List)) (put (the (List Int) (one))))
+```
+```expect
+(List (List 1) (List 2))
+(List (List 1 3) (List 2 4))
+(List)
+```
+
 ```candy errors
 (put (List 1 "a")) => List: an item: expected Int, got String
-(put List) => unknown name List
+(put List) => show: a function can't be shown
+(put (len Tup)) => unknown name Tup
 ```

@@ -232,12 +232,8 @@
               (infer-expect e want what ctx st)))
           (else (infer-expect e want what ctx st))))
       ((Lambda _ _ _ _) (check-lambda e want what ctx st))
-      ;; Expected to take a rest parameter (a def's sig), a the keeps its own.
-      ((The ty x _ _)
-        (if (is-variadic (prune want (get st subst)))
-          (let ((r (infer-the ty x ctx st)))
-            (expect want (get r t) what ctx (typed e (get (as-value r) t) (get r st))))
-          (infer-expect e want what ctx st)))
+      ((The ty x _ _) (check-rest-value e (infer-the ty x ctx st) want what ctx))
+      ((Global _ _ _ _) (check-rest-value e (name-type e ctx st) want what ctx))
       ((MatchE subject clauses default _ _)
         (if (is-any (prune want (get st subst)))
           (get (infer e ctx st) st)
@@ -373,6 +369,31 @@
     ((TVar name) (if (and (is-flexible name) (= (constraint-of name) "equatable")) (List name) empty-list))
     ((TCon _ _ args) (concat (map all-equatable args)))
     ((TFn params ret) (++ (concat (map all-equatable params)) (all-equatable ret)))))
+
+;; `e`, a name or a the whose type `r` may take a rest parameter, checked against `want`
+;; (expr.rest's value rule): expected to take a rest parameter too (a def's sig), it keeps
+;; its own; expected to be a function of `n` arguments, at least those before its rest, it
+;; is that function, the arguments past those going into the rest; else it is the
+;; function of the arguments before the rest (as-value). A built-in, an operator, is
+;; always that, *for now* ([[B266]]).
+(sig check-rest-value (Fn (Expr Res CType String Ctx) St))
+(defn check-rest-value (e r want what ctx)
+  (let ((full (get r t))
+        (w (prune want (get (get r st) subst))))
+    (match full
+      ((TFn params ret)
+        (cond
+          ((not (is-variadic full)) (expect want full what ctx (typed e full (get r st))))
+          ((is-variadic w) (expect want full what ctx (typed e (get (as-value r) t) (get r st))))
+          (else
+            (match w
+              ((TFn wparams _)
+                (if (>= (len wparams) (- (len params) 1))
+                  (let ((spread (TFn (spread-rest params (len wparams)) ret)))
+                    (expect want spread what ctx (typed e spread (get r st))))
+                  (expect want (get (as-value r) t) what ctx (typed e (get (as-value r) t) (get r st)))))
+              (else (expect want (get (as-value r) t) what ctx (typed e (get (as-value r) t) (get r st))))))))
+      (else (expect want full what ctx (typed e full (get r st)))))))
 
 ;; A variadic function as a value is the function of its arguments before the rest
 ;; (types.rest).

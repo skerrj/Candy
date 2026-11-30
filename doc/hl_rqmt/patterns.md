@@ -301,6 +301,14 @@ step 1 was.
    the arguments). `expr.the` is new; the translator's time: 1.52 s.
 6. **`List` a value** ([[B171]]): the built-in, the value rule by the expected type;
    [[types.constructors]], [[expr.rest]].
+   *Done (2026-11-30). As built:* not a built-in value beside the type, as planned (one
+   name both in `Builtin`, `spelling.py` and the interpreter's table, each checked
+   against the others): `List` in value position is analysed as `(the (Fn ((Rest a))
+   (List a)) (fn (items) items))` (`list-value`), step 5's machinery, Python's `lambda
+   *items: items`, *lasting*. The value rule is `check-rest-value`, for a name and a
+   `the`: against an `(Fn (t1 ... tn) r)`, n at least the fixed arguments, the function
+   of n. An operator as a value keeps the old rule, its runtime function taking two,
+   *for now* ([[B266]], filed). The translator's time: 1.52 s.
 7. **`format`** ([[B16]]): expanded by the expander, holes read as forms, `Fmt` out of
    Core; [[library.format]].
 8. **Docs:** CLAUDE.md, the epic's eleventh branch *done*; "Looking back".

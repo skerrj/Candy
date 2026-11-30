@@ -352,9 +352,32 @@
 (sig analyse-expr (Fn (Form Scope Int) (Tup Expr Int)))
 (defn analyse-expr (form scope n)
   (match form
-    ((Sym name pos) (Tup (resolve name (at-pos scope pos)) n))
+    ((Sym name pos)
+      (if (is-list-value name scope)
+        (list-value pos n)
+        (Tup (resolve name (at-pos scope pos)) n)))
     ((Lst items pos) (analyse-list items (at-pos scope pos) n))
     (else (Tup (Lit form ANY) n))))
+
+;; Whether `name`, not a call's head, is the built-in `List` as a value
+;; (types.constructors): not a local, nor a name of the file's, and the built-in type's
+;; name (`List`, `system.List`).
+(sig is-list-value (Fn (String Scope) Bool))
+(defn is-list-value (name scope)
+  (and (not (map.has (get scope env) name))
+       (or (and (= name "List") (not (map.has (get scope names) name))) (= name "system.List"))))
+
+;; `List` as a value, at `pos`: the fn of any number of items that is their list, (the
+;; (Fn ((Rest a)) (List a)) (fn (items) items)), whose arity is the expected type's
+;; (expr.rest).
+;; Not the built-in type's entry, which a name can't share with a value (*lasting*, as
+;; built, doc/hl_rqmt/patterns.md, step 6).
+(sig list-value (Fn (Pos Int) (Tup Expr Int)))
+(defn list-value (pos n)
+  (let ((items (Local "items" n pos ANY))
+        (a (TVar "a"))
+        (t (TFn (List (TCon SYSTEM "Rest" (List a))) (TCon SYSTEM "List" (List a)))))
+    (Tup (The t (Lambda (List items) items pos ANY) pos ANY) (+ n 1))))
 
 (sig analyse-all (Fn ((List Form) Scope Int) (Tup (List Expr) Int)))
 (defn analyse-all (forms scope n)
@@ -424,8 +447,8 @@
 
 ;; The built-in types whose name is also their constructor, taking any number of items
 ;; (spec/20-types.md, types.constructors): a form of their own, since a type's name is in
-;; the built-ins as a type (`List` is system.cdy's), which can't also be a value (*for now*,
-;; B171); the checker types their items.
+;; the built-ins as a type (`List` is system.cdy's); the checker types their items.
+;; `List` as a value is a fn (list-value); `Tup` is none, *lasting*.
 (sig BUILTIN_CONSTRUCTORS (List String))
 (def BUILTIN_CONSTRUCTORS (List "List" "Tup"))
 
