@@ -109,6 +109,8 @@
       ((Assoc obj fields pos ty)
         (let (((Tup stmts vals n1) (value-seq (++ (List obj) (field-vals fields)) n)))
           (Low stmts (Assoc (at vals 0) (refill fields (rest vals) empty-list) pos ty) n1)))
+      ;; the's type is the checker's: its expression is all that is left.
+      ((The _ x _ _) (value x n))
       ((MatchE _ _ _ _ ty)
         (let ((tmp (Temp n ty))
               ((Tup stmts n1) (lower-match e "value" tmp (+ n 1))))
@@ -562,6 +564,7 @@
     ((Field obj _ _ _) (has-lambda obj))
     ((Assoc obj fields _ _) (or (has-lambda obj) (any-lambda (field-vals fields))))
     ((MatchE subject _ _ _ _) (has-lambda subject))
+    ((The _ x _ _) (has-lambda x))
     (else false)))
 
 (sig lower-program (Fn ((List Top) Int) (List Stmt)))

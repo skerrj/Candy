@@ -32,7 +32,7 @@ examples use features a later file specifies (`00-syntax.md` uses `defn`, `if` a
 | `20-types.md` | the types, `sig`, `def`, records (`deft`, `get`, `assoc`), `Tup` |
 | `25-checking.md` | type checking: calls, definitions, generics, locals, `if`, the operators, records, `match`, `Maybe`, `Any` |
 | `30-match.md` | patterns and match: sum types (`deft` with variants), `match`, `Tup` patterns |
-| `40-expressions.md` | names and calls, the operators, `do`, `if`, `cond`, `let`, `fn`, `defn`, `Unit` |
+| `40-expressions.md` | names and calls, the operators, `do`, `if`, `cond`, `let`, `fn`, `defn`, `the`, `Unit` |
 | `50-macros.md` | `defmacro`, quoting, `gensym`, macro files (`import-macros`), `cond` as a macro |
 | `60-library.md` | the built-ins, the prelude, `format`, and errors (panics and `Result`) |
 

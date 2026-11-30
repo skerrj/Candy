@@ -519,8 +519,8 @@ the parameters are bound once each.
 a `(List t)` of the arguments from there on; each of those is checked against `t`, and
 too few arguments is an error. A list isn't spread over it: `(sum (List 1 2))` passes one
 argument (no `apply`, *for now*). `(Rest t)` is only for the last argument of a `sig`'s
-function type, and only a `defn` takes one: a `fn` has no `sig` to say so (*for now*:
-[[B169]]). Used as a value, a function with a rest parameter is the function of its
+function type, or a `the`'s, and a `fn` takes one under `the` ([[expr.the]]; since
+`patterns`). Used as a value, a function with a rest parameter is the function of its
 arguments before the rest: `sum` below is an `(Fn (Int) Int)`.
 
 ```candy run
@@ -540,10 +540,52 @@ arguments before the rest: `sum` below is an `(Fn (Int) Int)`.
 (sig sum (Fn (Int (Rest Int)) Int)) (defn sum (n ns) n) (put (sum)) => (sum ...) takes at least 1 argument(s), got 0
 (sig sum (Fn (Int (Rest Int)) Int)) (defn sum (n ns) n) (put (sum 1 2 "x")) => argument 3 of sum: expected Int, got String
 (sig sum (Fn (Int (Rest Int)) Int)) (defn sum (n ns) n) (put (sum (List 1 2))) => argument 1 of sum: expected Int, got (List Int)
-(sig f (Fn ((Rest Int) Int) Int)) (defn f (ns n) n) => (Rest t) is only for the last argument of a sig's function type
-(sig f (Fn ((Fn ((Rest Int)) Int)) Int)) (defn f (g) 1) => (Rest t) is only for the last argument of a sig's function type
+(sig f (Fn ((Rest Int) Int) Int)) (defn f (ns n) n) => (Rest t) is only for the last argument of a sig's or a the's function type
+(sig f (Fn ((Fn ((Rest Int)) Int)) Int)) (defn f (g) 1) => (Rest t) is only for the last argument of a sig's or a the's function type
 (sig f (Fn ((Rest Int Int)) Int)) (defn f (ns) 1) => bad rest type: expected (Rest Type)
-(sig f (Fn ((Rest Int)) Int)) (def f (fn (n) 1)) => def f: only a defn can take a rest parameter
+(sig f (Fn ((Rest Int)) Int)) (def f 3) => def f: only a fn takes a rest parameter
+```
+
+<a id="expr.the"></a>
+## the
+
+`(the Type expr)` is `expr`, checked as `Type` (Common Lisp's and Idris's `the`; since
+`patterns`). Its type is written as a `sig`'s is, and its type variables are fresh at each
+`the`, as a `sig`'s are where its name is used. Anywhere a type helps, it says one: `(the
+(List Int) empty-list)`. A `fn` under `the` whose type's last argument is `(Rest t)`
+takes a rest parameter ([[expr.rest]]), and so does a `def` whose `sig` says so, its
+value a `fn`: called by its name, or as the `the` itself, it takes any number of `t`s
+there; as a value, bound by `let` or passed on, it is the function of the arguments
+before the rest, as a `defn`'s is.
+
+```candy run
+(sig total (Fn ((Rest Int)) Int))
+(def total (the (Fn ((Rest Int)) Int) (fn (ns) (fold + 0 ns))))
+(sig count (Fn ((Rest String)) Int))
+(def count (fn (xs) (len xs)))
+(sig on-five (Fn ((Fn (Int) Int)) Int))
+(defn on-five (f) (f 5))
+
+(put (total) (total 1 2 3) (count "a" "b"))
+(put ((the (Fn (Int (Rest Int)) Int) (fn (a more) (+ a (len more)))) 10 1 1))
+(put (on-five (the (Fn (Int (Rest Int)) Int) (fn (a more) (* a 2)))))
+(put (len (the (List Int) empty-list)) (the Int 3))
+```
+```expect
+0 6 2
+12
+10
+0 3
+```
+
+```candy errors
+(put (the Int "a")) => the: the expression: expected Int, got String
+(put (the Int)) => the: expected (the Type Expr)
+(put (the Nope 1)) => unknown type Nope
+(put (the (Fn ((Rest Int)) Int) 3)) => the: only a fn takes a rest parameter, (Rest t)
+(put (the (Fn ((Rest Int) Int) Int) (fn (a b) b))) => (Rest t) is only for the last argument of a sig's or a the's function type
+(put ((the (Fn (Int (Rest Int)) Int) (fn (a m) a)) 1 "x")) => argument 2 of the function: expected Int, got String
+(put (let ((g (the (Fn (Int (Rest Int)) Int) (fn (a m) a)))) (g 1 2))) => (g ...) takes 1 argument(s), got 2
 ```
 
 <a id="expr.tail-calls"></a>

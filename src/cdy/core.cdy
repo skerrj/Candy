@@ -40,6 +40,8 @@
   (Assoc ((obj Expr) (fields (List (Tup String Expr))) (pos Pos) (t CType)))
   ;; `default` is the else clause: empty, or one expression.
   (MatchE ((subject Expr) (clauses (List Clause)) (default (List Expr)) (pos Pos) (t CType)))
+  ;; (the type expr): `expr` checked as `type`, which `lower` drops (expr.the).
+  (The ((type CType) (expr Expr) (pos Pos) (t CType)))
   (Temp ((id Int) (t CType))))
 
 ;; The module of the built-ins, system.cdy's (doc/hl_rqmt/library_layers.md): every file
@@ -481,6 +483,7 @@
     ((= head "do") (an-do args scope n))
     ((= head "let") (an-let args scope n))
     ((= head "fn") (an-fn args scope n))
+    ((= head "the") (an-the args scope n))
     ((= head "Tup") (an-tup args scope n))
     ((= head "List") (an-list args scope n))
     ((= head "format") (an-format args scope n))
@@ -583,6 +586,26 @@
       (if (= (len params) 0)
         (fail (located scope "fn arguments: at least one is needed"))
         (Tup (Lambda params (with-param-pats wraps body (get scope here)) (get scope here) ANY) n2)))))
+
+;; (the Type expr): its type resolved and checked as a sig's is, so that a function type
+;; may end with (Rest t), and then only for a fn, which takes a rest parameter (expr.the).
+(sig an-the (Fn ((List Form) Scope Int) (Tup Expr Int)))
+(defn an-the (args scope n)
+  (let ((written (analyse-type (at args 0)))
+        (checked (check-sig-type written scope))
+        (t (rename-type written (get scope names)))
+        ((Tup e n1) (analyse-expr (at args 1) scope n)))
+    (if (and (is-variadic t) (not (is-fn-expr e)))
+      (fail (located scope "the: only a fn takes a rest parameter, (Rest t)"))
+      (Tup (The t e (get scope here) ANY) n1))))
+
+;; Whether `e` is a fn, or a fn under `the`.
+(sig is-fn-expr (Fn (Expr) Bool))
+(defn is-fn-expr (e)
+  (match e
+    ((Lambda _ _ _ _) true)
+    ((The _ inner _ _) (is-fn-expr inner))
+    (else false)))
 
 (sig an-tup (Fn ((List Form) Scope Int) (Tup Expr Int)))
 (defn an-tup (args scope n)
@@ -1767,7 +1790,7 @@
                 ((= name "Tup") (len args))
                 ((!= (use-error name scope) "") (fail (located scope (use-error name scope))))
                 ((= name "Rest")
-                  (fail (located scope "(Rest t) is only for the last argument of a sig's function type")))
+                  (fail (located scope "(Rest t) is only for the last argument of a sig's or a the's function type")))
                 ((>= (type-arity name scope) 0) (type-arity name scope))
                 ((is-builtin-type (declared-name name scope) builtins)
                   (match (map.at builtins (declared-name name scope)) ((BType n) n) (else 0)))
@@ -1904,8 +1927,8 @@
     (let ((name (sym-name (at items 1)))
           (t (needs-sig name prog scope))
           ((Tup init n) (analyse-expr (at items 2) scope (get prog n))))
-      (if (is-variadic t)
-        (fail (located scope (format "def {name}: only a defn can take a rest parameter, (Rest t)")))
+      (if (and (is-variadic t) (not (is-fn-expr init)))
+        (fail (located scope (format "def {name}: only a fn takes a rest parameter, (Rest t)")))
         (mark-defined (add-top prog (TDef "" name init t (get scope here)) n) name)))))
 
 (sig top-defn (Fn ((List Form) Scope Prog) Prog))

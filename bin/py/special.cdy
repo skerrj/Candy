@@ -34,6 +34,7 @@
 (special if (Expr Expr (Opt Expr)))
 (special let ((List (Tup Pattern Expr)) Expr))
 (special fn ((List Pattern) Expr))
+(special the (Type Expr))
 (special format (Form))
 (special get (Expr Name))
 (special assoc (Expr Name Expr (Rest Expr)))

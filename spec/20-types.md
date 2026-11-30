@@ -116,8 +116,8 @@ A top-level function can call one defined after it, but a value is only there on
 (sig x (Fn Int)) (def x 1) => bad function type: expected (Fn (Arg+) Ret)
 (sig f Int) (defn f (x) x) => its sig must be a function type with one type per argument
 (sig f (Fn (Int) Int)) (defn f (x y) x) => one type per argument
-(sig x (Rest Int)) (def x 1) => (Rest t) is only for the last argument of a sig's function type
-(deft R ((xs (Rest Int)))) => (Rest t) is only for the last argument of a sig's function type
+(sig x (Rest Int)) (def x 1) => (Rest t) is only for the last argument of a sig's or a the's function type
+(deft R ((xs (Rest Int)))) => (Rest t) is only for the last argument of a sig's or a the's function type
 ```
 
 <a id="types.records"></a>

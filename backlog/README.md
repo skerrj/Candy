@@ -38,7 +38,7 @@ By kind, then priority.
 | [B113](B113-field-leading-underscore.md) | A field can't start with `_`, because Python's `NamedTuple` can't | leak | open | low |
 | [B114](B114-field-tuple-method.md) | A field named like a tuple method fails mypy | leak | open | low |
 | [B134](B134-one-type-error-at-a-time.md) | Translation stops at the first type error | leak | open | low |
-| [B169](B169-fn-not-variadic.md) | A `fn` can't be variadic | leak | open | low |
+| [B169](B169-fn-not-variadic.md) | A `fn` can't be variadic | leak | review | low |
 | [B171](B171-list-not-a-value.md) | `List` isn't a value | leak | open | low |
 | [B216](B216-number-zero.md) | A number type variable has no zero | leak | open | low |
 | [B246](B246-nan-in-containers.md) | `=` on a list, tuple, map or record holding not a number is Python's | leak | open | low |
@@ -69,7 +69,7 @@ By kind, then priority.
 | [B259](B259-patterns-a-pattern-node.md) | patterns step 2: a pattern node | task | review | normal |
 | [B260](B260-patterns-nested-patterns.md) | patterns step 3: nested patterns | task | review | normal |
 | [B261](B261-patterns-patterns-everywhere.md) | patterns step 4: patterns everywhere | task | review | normal |
-| [B262](B262-patterns-the.md) | patterns step 5: the | task | open | normal |
+| [B262](B262-patterns-the.md) | patterns step 5: the | task | review | normal |
 | [B263](B263-patterns-list-a-value.md) | patterns step 6: List a value | task | open | normal |
 | [B264](B264-patterns-format.md) | patterns step 7: format | task | open | normal |
 | [B265](B265-patterns-docs.md) | patterns step 8: docs | task | open | normal |

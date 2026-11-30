@@ -288,6 +288,17 @@ step 1 was.
    names`, and `tup-pats` is gone. The translator's time: 1.52 s.
 5. **`the`** ([[B169]]): the special form, its shape; a `fn` with a rest parameter;
    [[expr.rest]].
+   *Done (2026-11-30). As built:* `(special the (Type Expr))`; Core's `The` holds the
+   type, resolved and checked as a `sig`'s (`an-the`), and `lower` drops it, so `emit`
+   and the interpreter see only its expression. The checker checks the expression as
+   the type, its variables fresh (`infer-the`); as a value a `the` is the function of the
+   arguments before a rest, as a callee, or for a `def` whose `sig` has one, it keeps
+   it. A `fn` checked against a type with a rest parameter takes one, so `(def f (fn (ns)
+   ...))` under a variadic `sig` does too; `def`'s rule is now that its value is a `fn`.
+   A variadic `fn` is Python's `lambda a, *more:`, the interpreter's `VFn` with `rest`,
+   both read from the `Lambda`'s type; a function type with a rest parameter is spelled
+   `Callable[..., R]`, since `Callable` can't say `*args: T` (the checker has checked
+   the arguments). `expr.the` is new; the translator's time: 1.52 s.
 6. **`List` a value** ([[B171]]): the built-in, the value rule by the expected type;
    [[types.constructors]], [[expr.rest]].
 7. **`format`** ([[B16]]): expanded by the expander, holes read as forms, `Fmt` out of

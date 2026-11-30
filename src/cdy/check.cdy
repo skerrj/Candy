@@ -232,6 +232,12 @@
               (infer-expect e want what ctx st)))
           (else (infer-expect e want what ctx st))))
       ((Lambda _ _ _ _) (check-lambda e want what ctx st))
+      ;; Expected to take a rest parameter (a def's sig), a the keeps its own.
+      ((The ty x _ _)
+        (if (is-variadic (prune want (get st subst)))
+          (let ((r (infer-the ty x ctx st)))
+            (expect want (get r t) what ctx (typed e (get (as-value r) t) (get r st))))
+          (infer-expect e want what ctx st)))
       ((MatchE subject clauses default _ _)
         (if (is-any (prune want (get st subst)))
           (get (infer e ctx st) st)
@@ -261,6 +267,7 @@
     ((Field _ _ pos _) pos)
     ((Assoc _ _ pos _) pos)
     ((MatchE _ _ _ pos _) pos)
+    ((The _ _ pos _) pos)
     (else NOWHERE)))
 
 ;; Whether an if's `other` is the `nil` analysis writes for a missing else (`NIL`, at no
@@ -310,7 +317,15 @@
       ((Field obj field _ _) (infer-field obj field ctx st))
       ((Assoc obj fields _ _) (infer-assoc obj fields ctx st))
       ((MatchE subject clauses default _ _) (infer-match subject clauses default ctx st))
+      ((The ty x _ _) (as-value (infer-the ty x ctx st)))
       (else (Res ANY st)))))
+
+;; (the ty x): x checked as `ty` (its type variables fresh, as a sig's at a use), and
+;; `ty`, which keeps a rest parameter, for a call (expr.the).
+(sig infer-the (Fn (CType Expr Ctx St) Res))
+(defn infer-the (ty x ctx st)
+  (let ((ri (instantiate ty st)))
+    (Res (get ri t) (check-expr x (get ri t) "the: the expression" ctx (get ri st)))))
 
 (sig literal-type (Fn (Form) CType))
 (defn literal-type (form)
@@ -375,6 +390,7 @@
   (match callee
     ((Global _ _ _ _) (callee-typed callee (name-type callee ctx st)))
     ((Prim _ _ _) (callee-typed callee (name-type callee ctx st)))
+    ((The ty x _ _) (callee-typed callee (infer-the ty x ctx st)))
     (else (infer callee ctx st))))
 
 (sig callee-typed (Fn (Expr Res) Res))
@@ -530,7 +546,7 @@
     (else false)))
 
 ;; A fn checked against the type it is expected to have: a function type of its arity
-;; gives its parameters their types.
+;; gives its parameters their types, a rest parameter's a list (types.rest).
 (sig check-lambda (Fn (Expr CType String Ctx St) St))
 (defn check-lambda (lam expected what ctx st)
   (match lam
@@ -538,7 +554,8 @@
       (match (prune expected (get st subst))
         ((TFn ptypes ret)
           (if (= (len ptypes) (len params))
-            (check-expr body ret (format "{what}'s result") (assoc ctx env (bind-all params ptypes (get ctx env) 0)) (typed-all params ptypes (typed lam expected st)))
+            (let ((inner (body-types ptypes)))
+              (check-expr body ret (format "{what}'s result") (assoc ctx env (bind-all params inner (get ctx env) 0)) (typed-all params inner (typed lam expected st))))
             (let ((r (infer lam ctx st))) (expect expected (get r t) what ctx (get r st)))))
         (else (let ((r (infer lam ctx st))) (expect expected (get r t) what ctx (get r st))))))
     (else st)))
@@ -966,7 +983,10 @@
         (let (((Tup s n1) (retype subject f k))
               ((Tup cs n2) (retype-clauses clauses f n1))
               ((Tup d n3) (retype-all default f n2)))
-          (Tup (MatchE s cs d pos (f t n)) n3))))))
+          (Tup (MatchE s cs d pos (f t n)) n3)))
+      ((The ty x pos t)
+        (let (((Tup x1 n1) (retype x f k)))
+          (Tup (The ty x1 pos (f t n)) n1))))))
 
 (sig retype-all (Fn ((List Expr) (Fn (CType Int) CType) Int) (Tup (List Expr) Int)))
 (defn retype-all (es f n)
@@ -1338,6 +1358,7 @@
     ((Assoc obj fields _ _) (uses-all (map (fn (f) (let (((Tup _name v) f)) v)) fields) (uses obj acc)))
     ((MatchE subject clauses default _ _)
       (uses-all default (uses-all (map (fn (c) (get c body)) clauses) (uses subject acc))))
+    ((The _ x _ _) (uses x acc))
     (else acc)))
 
 (sig uses-all (Fn ((List Expr) (List (Tup String Pos))) (List (Tup String Pos))))

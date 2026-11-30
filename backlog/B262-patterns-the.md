@@ -1,10 +1,10 @@
 # B262: patterns step 5: the
 
 kind: task
-state: open
+state: review
 priority: normal
 found: patterns, 2026-11-28
-fixed:
+fixed: patterns, 2026-11-30
 where: `src/cdy/special.cdy`, `src/cdy/core.cdy`, `src/cdy/check.cdy`
 refs: [[B169]], [[expr.rest]]
 
@@ -14,3 +14,4 @@ under it with a rest parameter.
 ## Notes
 
 - 2026-11-28, Claude: filed on the HLD's acceptance (the owner, 2026-11-28).
+- 2026-11-30, Claude: built (the HLD's step 5, "Done").

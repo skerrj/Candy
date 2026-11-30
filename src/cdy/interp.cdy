@@ -117,7 +117,8 @@
     ;; Each form in order, the last one's value. (Not a fold from VUnit, which mypy would
     ;; type as that variant alone, B184.)
     ((Do body _ _) (let ((vals (map (fn (x) (eval cx env x)) body))) (at vals (- (len vals) 1))))
-    ((Lambda params body _ _) (VFn params body env "" false))
+    ((Lambda params body _ t) (VFn params body env "" (is-variadic t)))
+    ((The _ x _ _) (eval cx env x))
     ((Tuple items _ _) (VTup (map (fn (x) (eval cx env x)) items)))
     ((ListOf items _ _) (VList (map (fn (x) (eval cx env x)) items)))
     ((Fmt parts _ _) (VStr (string.join (map (fn (p) (part-text cx env p)) parts) "")))
