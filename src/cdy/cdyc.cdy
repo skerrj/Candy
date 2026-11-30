@@ -294,14 +294,14 @@
 (sig translate-text (Fn (String) String))
 (defn translate-text (text)
   (let ((builtins (library-builtins nil))
-        ((ready _ex) (read-text text (expander builtins))))
+        ((Tup ready _ex) (read-text text (expander builtins))))
     (translate-ready ready read-hole builtins)))
 
 ;; The Candy file at `path` as Python source; its imports are found next to it.
 (sig translate-file (Fn (String) String))
 (defn translate-file (path)
   (let ((builtins (library-builtins nil))
-        ((ready _ex) (read-program path (expander builtins))))
+        ((Tup ready _ex) (read-program path (expander builtins))))
     (translate-ready ready read-hole builtins)))
 
 ;; Runs the Candy file at `path` on the interpreter (interp.cdy), with `args` for its
@@ -310,7 +310,7 @@
 (sig interpret-file (Fn (String (List String)) Int))
 (defn interpret-file (path args)
   (let ((builtins (library-builtins nil))
-        ((ready _ex) (read-program path (expander builtins))))
+        ((Tup ready _ex) (read-program path (expander builtins))))
     (interpret-ready ready args builtins)))
 
 ;; Candy text run on the interpreter, as translate-text translates it; its imports are
@@ -318,7 +318,7 @@
 (sig interpret-text (Fn (String (List String)) Int))
 (defn interpret-text (text args)
   (let ((builtins (library-builtins nil))
-        ((ready _ex) (read-text text (expander builtins))))
+        ((Tup ready _ex) (read-text text (expander builtins))))
     (interpret-ready ready args builtins)))
 
 ;; The program `ready`, the top module last, run on the interpreter with `args`; first

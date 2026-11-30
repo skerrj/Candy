@@ -227,7 +227,7 @@ A `Tup` pattern matches a tuple's items by position, each by its pattern
 ([[match.patterns]]; `_` skips one), and it names as many items as the tuple has
 ([[checking.match]]). One whose items' patterns are all irrefutable matches every tuple,
 so it is the last clause reached. It works wherever an expression goes, and in a `let`
-binding as `((a b) init)`.
+binding or a parameter as any pattern does ([[expr.let]]), `((Tup a b) init)`.
 
 ```candy run
 (sig divmod (Fn (Int Int) (Tup Int Int)))

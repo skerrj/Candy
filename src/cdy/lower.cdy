@@ -66,7 +66,7 @@
     ((Call callee args _ _)
       (match callee
         ((Lambda params body _ _)
-          (let (((stmts vals n1) (value-seq args n)))
+          (let (((Tup stmts vals n1) (value-seq args n)))
             (Tup (++ stmts (assigns params vals empty-list)) body n1)))
         (else (fail "internal error: lower: not an applied fn"))))
     (else (fail "internal error: lower: not an applied fn"))))
@@ -85,7 +85,7 @@
 (sig value (Fn (Expr Int) Low))
 (defn value (e n)
   (if (is-applied e)
-    (let (((stmts body n1) (bind-applied e n))
+    (let (((Tup stmts body n1) (bind-applied e n))
           (low (value body n1)))
       (Low (++ stmts (get low stmts)) (get low expr) (get low n)))
     (match e
@@ -94,24 +94,24 @@
       ((Do body _ _) (value-do body n))
       ((Lambda params body pos ty) (value-fn params body pos ty n))
       ((Tuple items pos ty)
-        (let (((stmts vals n1) (value-seq items n)))
+        (let (((Tup stmts vals n1) (value-seq items n)))
           (Low stmts (Tuple vals pos ty) n1)))
       ;; A list is a Python tuple, as a Tup is.
       ((ListOf items pos ty)
-        (let (((stmts vals n1) (value-seq items n)))
+        (let (((Tup stmts vals n1) (value-seq items n)))
           (Low stmts (Tuple vals pos ty) n1)))
       ((Fmt parts pos ty)
-        (let (((stmts vals n1) (value-seq (holes parts) n)))
+        (let (((Tup stmts vals n1) (value-seq (holes parts) n)))
           (Low stmts (Fmt (fill-holes parts vals empty-list) pos ty) n1)))
       ((Field obj field pos ty)
         (let ((low (value obj n)))
           (Low (get low stmts) (Field (get low expr) field pos ty) (get low n))))
       ((Assoc obj fields pos ty)
-        (let (((stmts vals n1) (value-seq (++ (List obj) (field-vals fields)) n)))
+        (let (((Tup stmts vals n1) (value-seq (++ (List obj) (field-vals fields)) n)))
           (Low stmts (Assoc (at vals 0) (refill fields (rest vals) empty-list) pos ty) n1)))
       ((MatchE _ _ _ _ ty)
         (let ((tmp (Temp n ty))
-              ((stmts n1) (lower-match e "value" tmp (+ n 1))))
+              ((Tup stmts n1) (lower-match e "value" tmp (+ n 1))))
           (Low stmts tmp n1)))
       (else (Low empty-list e n)))))
 
@@ -122,8 +122,8 @@
     ((MatchE subject clauses default _ _)
       (let ((low (value subject n))
             (temp (Temp (get low n) ANY))
-            ((cases n2) (lower-cases clauses mode tmp (+ (get low n) 1)))
-            ((default-stmts n3) (lower-default default mode tmp n2)))
+            ((Tup cases n2) (lower-cases clauses mode tmp (+ (get low n) 1)))
+            ((Tup default-stmts n3) (lower-default default mode tmp n2)))
         (Tup (++ (get low stmts) (List (SMatch temp (get low expr) cases default-stmts))) n3)))
     (else (fail "internal error: lower: not a match"))))
 
@@ -132,15 +132,15 @@
 (defn lower-default (default mode tmp n)
   (if (= (len default) 0)
     (Tup empty-list n)
-    (let (((stmts n1) (lower-body (at default 0) mode tmp n)))
+    (let (((Tup stmts n1) (lower-body (at default 0) mode tmp n)))
       (Tup (List stmts) n1))))
 
 (sig lower-cases (Fn ((List Clause) String Expr Int) (Tup (List Case) Int)))
 (defn lower-cases (clauses mode tmp n)
-  (let (((n1 cases)
+  (let (((Tup n1 cases)
           (map-acc
             (fn (k clause)
-              (let (((body k1) (lower-body (get clause body) mode tmp k)))
+              (let (((Tup body k1) (lower-body (get clause body) mode tmp k)))
                 (Tup k1 (Case (get clause pat) body))))
             n
             clauses)))
@@ -159,7 +159,7 @@
 ;; nested Python def; Candy has no nested def or defn).
 (sig value-fn (Fn ((List Expr) Expr Pos CType Int) Low))
 (defn value-fn (params body pos ty n)
-  (let (((stmts n1) (tail body n)))
+  (let (((Tup stmts n1) (tail body n)))
     (match (if (= (len stmts) 1) (at stmts 0) (SExpr NIL))
       ((SReturn result) (Low empty-list (Lambda params result pos ty) n1))
       (else
@@ -181,20 +181,20 @@
 
 (sig field-vals (Fn ((List (Tup String Expr))) (List Expr)))
 (defn field-vals (fields)
-  (map (fn (field) (let (((_ v) field)) v)) fields))
+  (map (fn (field) (let (((Tup _ v) field)) v)) fields))
 
 (sig refill (Fn ((List (Tup String Expr)) (List Expr) (List (Tup String Expr))) (List (Tup String Expr))))
 (defn refill (fields vals acc)
   (if (= (len fields) 0)
     acc
-    (let (((f _) (at fields 0)))
+    (let (((Tup f _) (at fields 0)))
       (refill (rest fields) (rest vals) (++ acc (List (Tup f (at vals 0))))))))
 
 (sig value-call (Fn (Expr (List Expr) Pos CType Int) Low))
 (defn value-call (callee args pos ty n)
   (if (contains (prim-name callee) (List "and" "or"))
     (value-boolop callee args pos ty n)
-    (let (((stmts items n1) (value-seq (++ (List callee) args) n)))
+    (let (((Tup stmts items n1) (value-seq (++ (List callee) args) n)))
       (Low stmts (Call (at items 0) (rest items) pos ty) n1))))
 
 (sig prim-name (Fn (Expr) String))
@@ -208,7 +208,7 @@
 ;; (not t).
 (sig value-boolop (Fn (Expr (List Expr) Pos CType Int) Low))
 (defn value-boolop (op args pos ty n)
-  (let (((lows n1) (low-all args n))
+  (let (((Tup lows n1) (low-all args n))
         (first (at lows 0))
         (later (rest lows)))
     (if (has-stmts later)
@@ -243,12 +243,12 @@
 ;; simple goes in a Temp if a later one needs statements.
 (sig value-seq (Fn ((List Expr) Int) (Tup (List Stmt) (List Expr) Int)))
 (defn value-seq (exprs n)
-  (let (((lows n1) (low-all exprs n)))
+  (let (((Tup lows n1) (low-all exprs n)))
     (seq-build lows n1 empty-list empty-list)))
 
 (sig low-all (Fn ((List Expr) Int) (Tup (List Low) Int)))
 (defn low-all (exprs n)
-  (let (((n1 lows) (map-acc (fn (k e) (let ((low (value e k))) (Tup (get low n) low))) n exprs)))
+  (let (((Tup n1 lows) (map-acc (fn (k e) (let ((low (value e k))) (Tup (get low n) low))) n exprs)))
     (Tup lows n1)))
 
 (sig has-stmts (Fn ((List Low)) Bool))
@@ -326,7 +326,7 @@
 
 (sig value-do (Fn ((List Expr) Int) Low))
 (defn value-do (body n)
-  (let (((stmts n1) (effect-all (all-but-last body) n))
+  (let (((Tup stmts n1) (effect-all (all-but-last body) n))
         (low (value (last-of body) n1)))
     (Low (++ stmts (get low stmts)) (get low expr) (get low n))))
 
@@ -335,8 +335,8 @@
 (sig tail (Fn (Expr Int) (Tup (List Stmt) Int)))
 (defn tail (e n)
   (if (is-applied e)
-    (let (((stmts body n1) (bind-applied e n))
-          ((more n2) (tail body n1)))
+    (let (((Tup stmts body n1) (bind-applied e n))
+          ((Tup more n2) (tail body n1)))
       (Tup (++ stmts more) n2))
     (tail-plain e n)))
 
@@ -345,12 +345,12 @@
   (match e
     ((If test then other _ _)
       (let ((t (value test n))
-            ((a n1) (tail then (get t n)))
-            ((b n2) (tail other n1)))
+            ((Tup a n1) (tail then (get t n)))
+            ((Tup b n2) (tail other n1)))
         (Tup (++ (get t stmts) (List (SIf (get t expr) a b))) n2)))
     ((Do body _ _)
-      (let (((stmts n1) (effect-all (all-but-last body) n))
-            ((last n2) (tail (last-of body) n1)))
+      (let (((Tup stmts n1) (effect-all (all-but-last body) n))
+            ((Tup last n2) (tail (last-of body) n1)))
         (Tup (++ stmts last) n2)))
     ((MatchE _ _ _ _ _) (lower-match e "tail" NIL n))
     (else
@@ -360,8 +360,8 @@
 (sig effect (Fn (Expr Int) (Tup (List Stmt) Int)))
 (defn effect (e n)
   (if (is-applied e)
-    (let (((stmts body n1) (bind-applied e n))
-          ((more n2) (effect body n1)))
+    (let (((Tup stmts body n1) (bind-applied e n))
+          ((Tup more n2) (effect body n1)))
       (Tup (++ stmts more) n2))
     (effect-plain e n)))
 
@@ -370,8 +370,8 @@
   (match e
     ((If test then other _ _)
       (let ((t (value test n))
-            ((a n1) (effect then (get t n)))
-            ((b n2) (effect other n1)))
+            ((Tup a n1) (effect then (get t n)))
+            ((Tup b n2) (effect other n1)))
         (Tup (++ (get t stmts) (List (SIf (get t expr) a b))) n2)))
     ((Do body _ _) (effect-all body n))
     ((MatchE _ _ _ _ _) (lower-match e "effect" NIL n))
@@ -383,7 +383,7 @@
 
 (sig effect-all (Fn ((List Expr) Int) (Tup (List Stmt) Int)))
 (defn effect-all (exprs n)
-  (let (((n1 parts) (map-acc (fn (k e) (let (((stmts k1) (effect e k))) (Tup k1 stmts))) n exprs)))
+  (let (((Tup n1 parts) (map-acc (fn (k e) (let (((Tup stmts k1) (effect e k))) (Tup k1 stmts))) n exprs)))
     (Tup (concat parts) n1)))
 
 ;; --- top level ---
@@ -407,7 +407,7 @@
       (let ((low (value init n)))
         (Tup (++ (get low stmts) (List (SDefAssign m name (get low expr) t))) (get low n))))
     ((TDefn m name params body t _)
-      (let (((stmts n1) (if (returns-unit t) (effect body n) (tail body n))))
+      (let (((Tup stmts n1) (if (returns-unit t) (effect body n) (tail body n))))
         (Tup
           (List
             ;; A variadic defn's self call would rebind its rest parameter from a list.
@@ -476,7 +476,7 @@
 ;; go round.
 (sig jump (Fn ((List Expr) (List Expr)) (List Stmt)))
 (defn jump (params args)
-  (let (((targets vals) (changed params args empty-list empty-list)))
+  (let (((Tup targets vals) (changed params args empty-list empty-list)))
     (if (= (len targets) 0)
       (List SContinue)
       (++ (List (SRebind targets vals)) (List SContinue)))))
@@ -566,5 +566,5 @@
 
 (sig lower-program (Fn ((List Top) Int) (List Stmt)))
 (defn lower-program (tops n)
-  (let (((last parts) (map-acc (fn (k top) (let (((stmts k1) (lower-top top k))) (Tup k1 stmts))) n tops)))
+  (let (((Tup last parts) (map-acc (fn (k top) (let (((Tup stmts k1) (lower-top top k))) (Tup k1 stmts))) n tops)))
     (concat parts)))

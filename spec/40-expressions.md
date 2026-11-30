@@ -439,15 +439,15 @@ parameter, and a `match` clause's name. A binding's name can be a pattern
 ([[match.patterns]]) that matches every value of its type, an irrefutable one, which
 takes the value apart: `((Tup q r) init)`, `((Vec x y) init)` (since `patterns`). One
 that may not match, a literal or a variant of a sum, is an error: that is a `match`'s.
-The old `((a b ...) init)` takes a tuple apart too, *for now*, until the translator's
-own bindings are rewritten ([[B261]]).
+The old `((a b ...) init)`, a list of names, is an error since `patterns`: a tuple's
+pattern is `(Tup a b ...)`.
 
 ```candy run
 (sig x Int)
 (def x 100)
 (put (let ((x 1) (y (+ x 1))) (* x y)))
 (put x)
-(put (let (((q r) (Tup 17 5))) (- q r)))
+(put (let (((Tup q r) (Tup 17 5))) (- q r)))
 (deft Vec ((x Int) (y Int)))
 (put (let (((Tup q (Vec a b)) (Tup 2 (Vec 3 4)))) (* q (+ a b))))
 (sig f (Fn (Int) Int))
@@ -466,6 +466,7 @@ own bindings are rewritten ([[B261]]).
 (put (let ((x)) x)) => let: expected (let ((Pattern Expr)*) Expr)
 (put (let (x 1) x)) => let: expected (let ((Pattern Expr)*) Expr)
 (put (let (((a b))) a)) => let: expected (let ((Pattern Expr)*) Expr)
+(put (let (((q r) (Tup 17 5))) q)) => let: a tuple's pattern is (Tup q r), not a list of names
 (put (let ((x 1)) 1 2)) => let: expected (let ((Pattern Expr)*) Expr)
 (put (let (((Some v) (Some 1))) v)) => let: the pattern doesn't match every value: take it apart with match
 (put (let (((Tup 0 b) (Tup 0 1))) b)) => let: the pattern doesn't match every value

@@ -134,7 +134,7 @@ a `Tup` pattern ([[match.tup]]):
 (sig number-words (Fn (Int String) (Tup Int String)))
 (defn number-words (n w) (Tup (+ n 1) (format "{n}:{w}")))
 
-(let (((n words) (map-acc number-words 1 (List "a" "b" "c"))))
+(let (((Tup n words) (map-acc number-words 1 (List "a" "b" "c"))))
   (put n words))
 (put (map-acc number-words 7 empty-list))
 ```
@@ -150,7 +150,7 @@ a `Tup` pattern ([[match.tup]]):
 (import string ())
 (sig pairs (List (Tup Int String)))
 (def pairs (zip (range 1 6) (List "a" "b" "c")))
-(put (len pairs) (string.join (map (fn (p) (let (((n s) p)) (format "{n}{s}"))) pairs) " "))
+(put (len pairs) (string.join (map (fn (p) (let (((Tup n s) p)) (format "{n}{s}"))) pairs) " "))
 ```
 ```expect
 3 1a 2b 3c

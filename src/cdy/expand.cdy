@@ -88,7 +88,7 @@
   (let ((bare (Expander builtins load-file load-own (Imports empty-list empty-list map.empty) map.empty))
         (path (library-path "prelude_macros.cdy"))
         (form (Lst (List (Sym "import-macros" NOWHERE) (Txt path NOWHERE)) NOWHERE))
-        ((imports ex) (import-file form bare empty-list (get bare prelude))))
+        ((Tup imports ex) (import-file form bare empty-list (get bare prelude))))
     (assoc ex prelude imports)))
 
 ;; --- reading a program: include and expand as one loop ---
@@ -144,7 +144,7 @@
           (Pass forms empty-list empty-list prelude empty-list (macro-map (get prelude macros) map.empty)
             empty-list false (assoc r seen (map.set (get r seen) key true))))
         (inside (++ stack (List key)))
-        (p (fold (fn (acc i) (let (((path imp) i)) (with-import acc path imp inside))) start (prelude-module key))))
+        (p (fold (fn (acc i) (let (((Tup path imp) i)) (with-import acc path imp inside))) start (prelude-module key))))
     (if macro-file (run-pass p dir inside true loading) (load-own (run-pass p dir inside false loading)))))
 
 ;; `p` with its forms read, one top-level form at a time (a loop: no closure here).
@@ -215,10 +215,10 @@
 (sig with-use (Fn (Pass String (List String)) Pass))
 (defn with-use (p stem inside)
   (let ((uses (concat (map (fn (f) (get f uses)) (get (get p imported) files))))
-        (found (filter (fn (u) (let (((s _path) u)) (= s stem))) uses)))
+        (found (filter (fn (u) (let (((Tup s _path) u)) (= s stem))) uses)))
     (if (= (len found) 0)
       (fail (format "internal error: expand: no module {stem} for a template's name"))
-      (let (((_s path) (at found 0))
+      (let (((Tup _s path) (at found 0))
             (key (path-resolve path)))
         (if (any (fn (imp) (= (get imp key) key)) (get p imports))
           p
@@ -256,7 +256,7 @@
 ;; already, its names visible to the whole module (analysed after it is read).
 (sig add-import (Fn (Pass Form String (List String)) Pass))
 (defn add-import (p form dir inside)
-  (let (((name only) (import-parts (import-shape nil) form))
+  (let (((Tup name only) (import-parts (import-shape nil) form))
         (pos (form-pos form))
         (path (import-path "import" dir name pos)))
     (with-import p path (Imp (path-resolve path) pos only) inside)))
@@ -278,7 +278,7 @@
 (sig add-macro-file (Fn (Pass Form (List String)) Pass))
 (defn add-macro-file (p form loading)
   (let ((r (get p r))
-        ((imported ex1) (import-file form (get r ex) loading (get p imported))))
+        ((Tup imported ex1) (import-file form (get r ex) loading (get p imported))))
     (assoc (assoc (assoc p imported imported) r (assoc r ex ex1))
       macros (macro-map (get p own) (macro-map (get imported macros) map.empty)))))
 
@@ -353,7 +353,7 @@
       ((contains key loading)
         (fail (format "{(pos-text (form-pos form))}import-macros: {path} imports itself")))
       (else
-        (let (((file ex1) (if (map.has (get ex loaded) key) (Tup (map.at (get ex loaded) key) ex) (load-new path key ex loading))))
+        (let (((Tup file ex1) (if (map.has (get ex loaded) key) (Tup (map.at (get ex loaded) key) ex) (load-new path key ex loading))))
           (Tup
             (Imports
               (++ (get acc macros) (get file macros))
@@ -364,7 +364,7 @@
 ;; The macro file at `path` (its key `key`) loaded, and `ex` with it kept.
 (sig load-new (Fn (String String Expander (List String)) (Tup MacroFile Expander)))
 (defn load-new (path key ex loading)
-  (let (((file ex1) ((get ex load-file) path ex (++ loading (List key)))))
+  (let (((Tup file ex1) ((get ex load-file) path ex (++ loading (List key)))))
     (Tup file (assoc ex1 loaded (map.set (get ex1 loaded) key file)))))
 
 ;; The path in (import-macros "path"), which include.cdy put there.
@@ -458,7 +458,7 @@
 (sig arg-binds (Fn ((List Form) Form Pos) (List Form)))
 (defn arg-binds (params args pos)
   (map
-    (fn (ip) (let (((i p) ip)) (Lst (List p (Lst (List (Sym "at" pos) args (IntLit i pos)) pos)) pos)))
+    (fn (ip) (let (((Tup i p) ip)) (Lst (List p (Lst (List (Sym "at" pos) args (IntLit i pos)) pos)) pos)))
     (zip (range 0 (len params)) params)))
 
 ;; The name of the function a macro is compiled into.

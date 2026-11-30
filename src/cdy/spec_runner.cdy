@@ -137,14 +137,14 @@
 ;; The kind of example the block `info` starts, or "" if it starts none.
 (sig pair-kind (Fn (String) String))
 (defn pair-kind (info)
-  (with-default "" (find (fn (k) (!= k "")) (map (fn (p) (let (((i k) p)) (if (= i info) k ""))) PAIRS))))
+  (with-default "" (find (fn (k) (!= k "")) (map (fn (p) (let (((Tup i k) p)) (if (= i info) k ""))) PAIRS))))
 
 ;; The examples of the spec file `name`, whose text is `text`. Blocks that don't pair up
 ;; are an error, at `name:line`.
 (sig examples (Fn (String String) (List Example)))
 (defn examples (text name)
   (let ((all (blocks text))
-        ((found pending) (fold (fn (acc b) (example-step acc b name)) (Tup NO_EXAMPLES NO_BLOCK) all)))
+        ((Tup found pending) (fold (fn (acc b) (example-step acc b name)) (Tup NO_EXAMPLES NO_BLOCK) all)))
     (match pending
       ((Some p) (fail (format "{name}:{(get p line)}: {(get p info)} at the end, with no expect")))
       ((None) found))))
@@ -159,7 +159,7 @@
 ;; The examples so far and the block waiting for its expect, after the block `b`.
 (sig example-step (Fn ((Tup (List Example) (Maybe Block)) Block String) (Tup (List Example) (Maybe Block))))
 (defn example-step (acc b name)
-  (let (((found pending) acc)
+  (let (((Tup found pending) acc)
         (info (get b info)))
     (match pending
       ((Some p)
@@ -243,7 +243,7 @@
 
 (sig check-run (Fn ((Tup (Result Int String) String) String) (Maybe String)))
 (defn check-run (done expected)
-  (let (((result out) done))
+  (let (((Tup result out) done))
     (match result
       ((Err msg) (Some (format "it panicked: candy: {msg}")))
       ((Ok status)
@@ -254,7 +254,7 @@
 
 (sig check-panic (Fn ((Tup (Result Int String) String) String) (Maybe String)))
 (defn check-panic (done expected)
-  (let (((result _out) done))
+  (let (((Tup result _out) done))
     (match result
       ((Ok _) (Some (format "it didn't panic; expected: {expected}")))
       ((Err msg)
@@ -302,8 +302,8 @@
 (sig run-files (Fn (Runner (List String)) Int))
 (defn run-files (r paths)
   (let ((checked (map (fn (p) (check-file r p)) paths))
-        (count (fold (fn (n c) (let (((k _) c)) (+ n k))) 0 checked))
-        (failed (concat (map (fn (c) (let ((( _k fs) c)) fs)) checked))))
+        (count (fold (fn (n c) (let (((Tup k _) c)) (+ n k))) 0 checked))
+        (failed (concat (map (fn (c) (let (((Tup  _k fs) c)) fs)) checked))))
     (do
       (if (> (len failed) 0) (put-line (string.join failed "\n")))
       (put-line (format "spec: {(len paths)} files, {count} examples, {(len failed)} failed"))

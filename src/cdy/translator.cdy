@@ -25,7 +25,7 @@
 ;; range), with the panic's message. Any other host error is a bug, not caught.
 (sig catch-panic (Fn ((Fn (Unit) a)) (Result a String)))
 (defn catch-panic (f)
-  (let (((done msg) (run-caught f)))
+  (let (((Tup done msg) (run-caught f)))
     (if (= (len done) 1) (Ok (at done 0)) (Err msg))))
 ;; `f` applied to nil: its value, in a list of one, and ""; or, if it panicked, no value
 ;; and the panic's message. catch-panic's host part, since the runtime can't build the

@@ -1,10 +1,10 @@
 # B261: patterns step 4: patterns everywhere
 
 kind: task
-state: in-progress
+state: review
 priority: normal
 found: patterns, 2026-11-28
-fixed:
+fixed: patterns, 2026-11-29
 where: `src/cdy/core.cdy`, `src/cdy/*.cdy` (the rewrite)
 refs: [[B17]], [[expr.let]], [[expr.functions]]
 
@@ -17,3 +17,5 @@ refutable one an error (Question 5); `((a b) init)` an error, `((Tup a b) init)`
 - 2026-11-28, Claude: filed on the HLD's acceptance (the owner, 2026-11-28).
 - 2026-11-29, Claude: 4a built: `let` and parameters take irrefutable patterns, the old
   `((a b) init)` kept for the translator until 4b rewrites it.
+- 2026-11-29, Claude: 4b built: the 244 old bindings rewritten, `((a b) init)` an error
+  (the HLD's step 4, "Done").

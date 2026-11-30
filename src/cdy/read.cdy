@@ -59,7 +59,7 @@
 (defn read-all (src text pos acc)
   (if (>= pos (string.len text))
     acc
-    (let (((form next) (read-form src text pos)))
+    (let (((Tup form next) (read-form src text pos)))
       (read-all src text (skip text next) (++ acc (List form))))))
 
 ;; --- whitespace and comments ---
@@ -110,7 +110,7 @@
     ((>= pos (string.len text)) (fail (parse-error src text start "( is never closed")))
     ((= (string.at text pos) \)) (Tup (Lst acc (pos-at src start)) (+ pos 1)))
     (else
-      (let (((form next) (read-form src text pos)))
+      (let (((Tup form next) (read-form src text pos)))
         (read-list src text (skip text next) (++ acc (List form)) start)))))
 
 ;; A char literal: `\` and one character that isn't whitespace, then a delimiter.
@@ -244,7 +244,7 @@
     ((>= pos (string.len text)) (fail (parse-error src text start "string is never closed")))
     ((= (string.at text pos) \") (Tup (Txt acc (pos-at src start)) (+ pos 1)))
     ((= (string.at text pos) \\)
-      (let (((ch next) (escape src text pos)))
+      (let (((Tup ch next) (escape src text pos)))
         (read-str src text next (++ acc ch) start)))
     (else (read-str src text (+ pos 1) (++ acc (char-text text pos)) start))))
 
@@ -274,7 +274,7 @@
 
 (sig parse-error (Fn (Source String Int String) String))
 (defn parse-error (src text pos msg)
-  (let (((row col) (row-col text 0 pos 1 1)))
+  (let (((Tup row col) (row-col text 0 pos 1 1)))
     (format "{(pos-text (Pos (get src file) row col))}parse error: {msg}")))
 
 ;; The line and column of `pos`, counting from character `i` at line `row`, column `col`.

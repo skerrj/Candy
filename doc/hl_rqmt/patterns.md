@@ -279,6 +279,13 @@ step 1 was.
    pattern that may not match every value is an error (`must-match-all`), and the names
    of all the parameters are one pattern's, each once. The old `((a b) init)` stays
    until 4b. The translator's time: 1.52 s.
+   *4b done (2026-11-29). As built:* a script (reading the forms, not their text, and
+   not kept) rewrote 244 old bindings to `((Tup a b) init)`: 236 in the translator and
+   its library, 5 in the test programs and spec examples (not the `errors` tables'
+   rows), and B184's repro; it took a template's `((unq x) (unq e))`, a name spliced in,
+   for one too, set back by hand in two files, and missed one in a `format` hole, done by
+   hand. `((a b) init)` is now `let: a tuple's pattern is (Tup a b), not a list of
+   names`, and `tup-pats` is gone. The translator's time: 1.52 s.
 5. **`the`** ([[B169]]): the special form, its shape; a `fn` with a rest parameter;
    [[expr.rest]].
 6. **`List` a value** ([[B171]]): the built-in, the value rule by the expected type;

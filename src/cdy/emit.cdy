@@ -273,7 +273,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 
 (sig generic-fields (Fn ((List (Tup String CType))) (List String)))
 (defn generic-fields (fields)
-  (map (fn (f) (let (((name _t) f)) name)) (filter (fn (f) (let (((_name t) f)) (> (len (type-vars (List t) empty-list)) 0))) fields)))
+  (map (fn (f) (let (((Tup name _t) f)) name)) (filter (fn (f) (let (((Tup _name t) f)) (> (len (type-vars (List t) empty-list)) 0))) fields)))
 
 ;; A local's Python name, chosen when its scope was entered (bind-locals).
 (sig local-py (Fn (String Int Env) String))
@@ -359,7 +359,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 (sig emit-obj (Fn (Expr Env) String))
 (defn emit-obj (obj env)
   (match obj
-    ((Local _ id _ _) (if (map.has (get env narrowed) id) (let (((tmp _fields) (map.at (get env narrowed) id))) tmp) (emit-expr obj env)))
+    ((Local _ id _ _) (if (map.has (get env narrowed) id) (let (((Tup tmp _fields) (map.at (get env narrowed) id))) tmp) (emit-expr obj env)))
     (else (emit-expr obj env))))
 
 ;; A get: of a field with a type variable, on a local narrowed from a generic sum, cast to
@@ -370,7 +370,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
   (let ((text (format "{(emit-obj obj env)}.{(py-mangle field)}")))
     (match obj
       ((Local _ id _ _)
-        (if (and (map.has (get env narrowed) id) (let (((_tmp fields) (map.at (get env narrowed) id))) (contains field fields)))
+        (if (and (map.has (get env narrowed) id) (let (((Tup _tmp fields) (map.at (get env narrowed) id))) (contains field fields)))
           (format "_cdy_cast('{(emit-type t env)}', {text})")
           text))
       (else text))))
@@ -477,7 +477,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 (sig register-line (Fn (String String (List String) (List (Tup String CType)) Int Env) String))
 (defn register-line (module name tvars fields level env)
   (line level
-    (format "cdy_rt.primitives.register_type({(global-py module name env)}, {(py-str name)}, {(py-tuple (map py-str tvars))}, {(py-tuple (map (fn (f) (let (((_name t) f)) (field-show-type t env))) fields))})")))
+    (format "cdy_rt.primitives.register_type({(global-py module name env)}, {(py-str name)}, {(py-tuple (map py-str tvars))}, {(py-tuple (map (fn (f) (let (((Tup _name t) f)) (field-show-type t env))) fields))})")))
 
 ;; Python's text for a tuple of the texts `items`: `()`, `(a,)`, `(a, b)`.
 (sig py-tuple (Fn ((List String)) String))
@@ -485,7 +485,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 
 (sig emit-fields (Fn ((List (Tup String Expr)) Env) (List String)))
 (defn emit-fields (fields env)
-  (map (fn (fv) (let (((f v) fv)) (format "{(py-mangle f)}={(emit-expr v env)}"))) fields))
+  (map (fn (fv) (let (((Tup f v) fv)) (format "{(py-mangle f)}={(emit-expr v env)}"))) fields))
 
 (sig emit-exprs (Fn ((List Expr) Env) (List String)))
 (defn emit-exprs (exprs env) (map (fn (e) (emit-expr e env)) exprs))
@@ -817,7 +817,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 
 (sig emit-record-fields (Fn ((List (Tup String CType)) Int Env) String))
 (defn emit-record-fields (fields level env)
-  (string.join (map (fn (ft) (let (((f t) ft)) (line level (format "{(py-mangle f)}: {(emit-type t env)}")))) fields) ""))
+  (string.join (map (fn (ft) (let (((Tup f t) ft)) (line level (format "{(py-mangle f)}: {(emit-type t env)}")))) fields) ""))
 
 ;; Fail unless a record's or variant's fields are Python fields: no two are one Python name,
 ;; and none starts with `_`, which NamedTuple forbids (for now, a leak: B113). `owner` names
@@ -828,7 +828,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
   (let ((_seen
           (fold
             (fn (seen ft)
-              (let (((f _t) ft)
+              (let (((Tup f _t) ft)
                     (py (py-mangle f)))
                 (cond
                   ((map.has seen py)
@@ -847,7 +847,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 (defn used-tvars (tvars used) (filter (fn (v) (contains v used)) tvars))
 
 (sig field-types (Fn ((List (Tup String CType))) (List CType)))
-(defn field-types (fields) (map (fn (f) (let (((_ t) f)) t)) fields))
+(defn field-types (fields) (map (fn (f) (let (((Tup _ t) f)) t)) fields))
 
 (sig variant-tvars (Fn (Variant (List String)) (List String)))
 (defn variant-tvars (v tvars)
@@ -892,7 +892,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
       ""
       (++ (line level "else:") (emit-block (at default 0) (+ level 1) env)))
     (let ((c (at cases 0))
-          ((tests binds k1) (emit-pat (get c pat) subj true subj false k env))
+          ((Tup tests binds k1) (emit-pat (get c pat) subj true subj false k env))
           (cenv (case-env subject subj (case-key c) env))
           (conj (string.join tests " and ")))
       (cond
@@ -940,7 +940,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
                 (record empty-list)
                 (simple (List (format "isinstance({at}, {cls})")))
                 (else (List (format "isinstance(({w} := {at}), {cls})")))))
-            ((ts bs k2)
+            ((Tup ts bs k2)
               (emit-sub-pats args (map (fn (f) (format "{w}.{(py-mangle f)}")) fields) temp (map.has (get env generic) (global-key m v)) k1 env)))
         (Tup (++ test ts) bs k2)))
     (else (Tup empty-list empty-list k))))
@@ -951,9 +951,9 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 (defn emit-sub-pats (ps ats temp ann k env)
   (fold
     (fn (acc pa)
-      (let (((ts bs n) acc)
-            ((p at) pa)
-            ((ts1 bs1 n1) (emit-pat p at false temp ann n env)))
+      (let (((Tup ts bs n) acc)
+            ((Tup p at) pa)
+            ((Tup ts1 bs1 n1) (emit-pat p at false temp ann n env)))
         (Tup (++ ts ts1) (++ bs bs1) n1)))
     (Tup NO_TEXT NO_TEXT k)
     (zip ps ats)))

@@ -187,7 +187,7 @@ since a tuple item's type depends on its position, and a tuple's size is its typ
 ```candy run
 (sig p (Tup Int String Int))
 (def p (Tup 1 "two" 3))
-(put (let (((_ name _) p)) name))
+(put (let (((Tup _ name _) p)) name))
 ```
 ```expect
 two

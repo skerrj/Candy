@@ -3,7 +3,7 @@
 (deft P ((x Int) (y Int)))
 
 (sig swap (Fn ((Tup Int String)) (Tup String Int)))
-(defn swap (p) (let (((a b) p)) (Tup b a)))
+(defn swap (p) (let (((Tup a b) p)) (Tup b a)))
 
 (sig twice (Fn ((Fn (Int) Int) Int) Int))
 (defn twice (f x) (f (f x)))

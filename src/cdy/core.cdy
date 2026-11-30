@@ -79,7 +79,7 @@
 (defn clause-binds (c)
   (match (get c pat)
     ((PCon _ _ _ fields args)
-      (concat (map (fn (fa) (let (((f a) fa)) (match a ((PBind loc) (List (Tup f loc))) (else empty-list)))) (zip fields args))))
+      (concat (map (fn (fa) (let (((Tup f a) fa)) (match a ((PBind loc) (List (Tup f loc))) (else empty-list)))) (zip fields args))))
     (else empty-list)))
 
 ;; The Locals a pattern binds, in order.
@@ -356,7 +356,7 @@
 
 (sig analyse-all (Fn ((List Form) Scope Int) (Tup (List Expr) Int)))
 (defn analyse-all (forms scope n)
-  (let (((n1 es) (map-acc (fn (k form) (let (((e k1) (analyse-expr form scope k))) (Tup k1 e))) n forms)))
+  (let (((Tup n1 es) (map-acc (fn (k form) (let (((Tup e k1) (analyse-expr form scope k))) (Tup k1 e))) n forms)))
     (Tup es n1)))
 
 (sig resolve (Fn (String Scope) Expr))
@@ -393,7 +393,7 @@
 ;; The top-level name `name`, as written (`m.x` too), here: a Global.
 (sig global-of (Fn (String Scope) Expr))
 (defn global-of (name scope)
-  (let (((module own) (global-ref name (get scope names))))
+  (let (((Tup module own) (global-ref name (get scope names))))
     (Global module own (get scope here) ANY)))
 
 ;; The module that defines the top-level name `name`, as written, and its name there; or
@@ -435,8 +435,8 @@
       (if (is-special-head head scope)
         (analyse-special head (rest items) scope n)
         (let ((checked (check-variant-call head (- (len items) 1) scope))
-              ((callee n1) (analyse-expr (at items 0) scope n))
-              ((args n2) (analyse-all (rest items) scope n1))
+              ((Tup callee n1) (analyse-expr (at items 0) scope n))
+              ((Tup args n2) (analyse-all (rest items) scope n1))
               (arity-ok (check-call callee (len args) scope)))
           (Tup (Call callee args (get scope here) ANY) n2))))))
 
@@ -496,7 +496,7 @@
 
 (sig an-if (Fn ((List Form) Scope Int) (Tup Expr Int)))
 (defn an-if (args scope n)
-  (let (((parts n1) (analyse-all args scope n)))
+  (let (((Tup parts n1) (analyse-all args scope n)))
     (cond
       ((= (len parts) 2) (Tup (If (at parts 0) (at parts 1) NIL (get scope here) ANY) n1))
       ((= (len parts) 3) (Tup (If (at parts 0) (at parts 1) (at parts 2) (get scope here) ANY) n1))
@@ -507,7 +507,7 @@
 
 (sig an-do (Fn ((List Form) Scope Int) (Tup Expr Int)))
 (defn an-do (args scope n)
-  (let (((body n1) (analyse-all args scope n)))
+  (let (((Tup body n1) (analyse-all args scope n)))
     (cond
       ((= (len body) 0) (Tup NIL n1))
       ((= (len body) 1) (Tup (at body 0) n1))
@@ -528,8 +528,8 @@
     (else false)))
 
 ;; `bindings`, then `body`: each (name init) an applied Lambda round the rest, ((fn (name)
-;; rest) init), and each ((a b) init) a one-clause MatchE on its init, with a Tup
-;; pattern.
+;; rest) init), and each (pattern init) a one-clause MatchE on its init (expr.let); the
+;; old ((a b) init) is an error, since `patterns` (a tuple's pattern is (Tup a b)).
 (sig let-nest (Fn ((List Form) Form Scope Int) (Tup Expr Int)))
 (defn let-nest (bindings body scope n)
   (if (= (len bindings) 0)
@@ -538,24 +538,23 @@
           (pos (get scope here)))
       (if (!= (len items) 2)
         (fail (located scope "let: binding must be (name init)"))
-        (let (((init n1) (analyse-expr (at items 1) scope n))
+        (let (((Tup init n1) (analyse-expr (at items 1) scope n))
               (target (at items 0)))
           (match target
             ((Lst names _)
-              (if (is-pattern-head (if (> (len names) 0) (sym-name (at names 0)) "") scope)
-                (let (((pat inner n2 _seen) (analyse-pattern target scope n1 "let" NO_NAMES))
-                      (checked (must-match-all pat "let: the pattern" target))
-                      ((more n3) (let-nest (rest bindings) body inner n2)))
-                  (Tup (MatchE init (List (Clause pat more)) empty-list pos ANY) n3))
-                (let (((pats inner n2) (tup-pats names scope n1 "let"))
-                      ((more n3) (let-nest (rest bindings) body inner n2)))
-                  (Tup (MatchE init (List (Clause (PTup pats) more)) empty-list pos ANY) n3))))
+              (let ((head (if (> (len names) 0) (sym-name (at names 0)) "")))
+                (if (and (!= head "") (not (is-pattern-head head scope)))
+                  (fail (located scope (format "let: a tuple's pattern is (Tup {(string.join (map sym-name names) \" \")}), not a list of names")))
+                  (let (((Tup pat inner n2 _seen) (analyse-pattern target scope n1 "let" NO_NAMES))
+                        (checked (must-match-all pat "let: the pattern" target))
+                        ((Tup more n3) (let-nest (rest bindings) body inner n2)))
+                    (Tup (MatchE init (List (Clause pat more)) empty-list pos ANY) n3)))))
             (else
               (let ((name (sym-name target))
                     (loc (Local name n1 (form-pos target) ANY)))
                 (if (or (= name "") (is-special name (get scope builtins)))
                   (fail (located scope "let name must be a name, not a special form"))
-                  (let (((more n2) (let-nest (rest bindings) body (bind-local scope name loc) (+ n1 1))))
+                  (let (((Tup more n2) (let-nest (rest bindings) body (bind-local scope name loc) (+ n1 1))))
                     (Tup (Call (Lambda (List loc) more pos ANY) (List init) pos ANY) n2)))))))))))
 
 ;; No names, typed: a fold's start (mypy types a literal one by its shape, [[B184]]).
@@ -563,7 +562,7 @@
 (def NO_NAMES empty-list)
 
 ;; Whether a list form whose head is `head` is a pattern, `(Tup p ...)` or a record's or a
-;; variant's, not the old `((a b) init)`'s list of names.
+;; variant's, not the old `((a b) init)`'s list of names, an error.
 (sig is-pattern-head (Fn (String Scope) Bool))
 (defn is-pattern-head (head scope) (or (= head "Tup") (is-variant head scope) (is-record head scope)))
 
@@ -575,33 +574,12 @@
   (or (irrefutable pat)
       (fail (++ (pos-text (form-pos form)) what " doesn't match every value: take it apart with match"))))
 
-;; The patterns of a Tup's or a variant's names (`_` binds nothing), each name once, and
-;; the scope with them; `what` (let, match) starts an error.
-(sig tup-pats (Fn ((List Form) Scope Int String) (Tup (List Pat) Scope Int)))
-(defn tup-pats (forms scope n what)
-  (let (((last pats)
-          (map-acc
-            (fn (state form)
-              (let (((sc k seen) state)
-                    (name (sym-name form)))
-                (cond
-                  ((= name "") (fail (located sc (format "{what} name must be a name"))))
-                  ((= name "_") (Tup state PWild))
-                  ((contains name seen) (fail (located sc (format "{what}: names in a pattern must be different"))))
-                  (else
-                    (let ((loc (Local name k (form-pos form) ANY)))
-                      (Tup (Tup (bind-local sc name loc) (+ k 1) (++ seen (List name))) (PBind loc)))))))
-            (Tup scope n NO_NAMES)
-            forms))
-        ((sc k _seen) last))
-    (Tup pats sc k)))
-
 (sig an-fn (Fn ((List Form) Scope Int) (Tup Expr Int)))
 (defn an-fn (args scope n)
   (if (!= (len args) 2)
     (fail (located scope "fn: expected (fn (args+) body), with exactly one body form"))
-    (let (((params inner n1 wraps) (bind-params (list-items (at args 0)) scope n))
-          ((body n2) (analyse-expr (at args 1) inner n1)))
+    (let (((Tup params inner n1 wraps) (bind-params (list-items (at args 0)) scope n))
+          ((Tup body n2) (analyse-expr (at args 1) inner n1)))
       (if (= (len params) 0)
         (fail (located scope "fn arguments: at least one is needed"))
         (Tup (Lambda params (with-param-pats wraps body (get scope here)) (get scope here) ANY) n2)))))
@@ -610,28 +588,28 @@
 (defn an-tup (args scope n)
   (if (= (len args) 0)
     (fail (located scope "Tup: needs at least one item"))
-    (let (((items n1) (analyse-all args scope n)))
+    (let (((Tup items n1) (analyse-all args scope n)))
       (Tup (Tuple items (get scope here) ANY) n1))))
 
 ;; (List item*): a list, its items one type (the checker's); (List) is the empty list.
 (sig an-list (Fn ((List Form) Scope Int) (Tup Expr Int)))
 (defn an-list (args scope n)
-  (let (((items n1) (analyse-all args scope n)))
+  (let (((Tup items n1) (analyse-all args scope n)))
     (Tup (ListOf items (get scope here) ANY) n1)))
 
 (sig an-get (Fn ((List Form) Scope Int) (Tup Expr Int)))
 (defn an-get (args scope n)
   (if (or (!= (len args) 2) (= (sym-name (at args 1)) ""))
     (fail (located scope "get: expected (get obj field)"))
-    (let (((obj n1) (analyse-expr (at args 0) scope n)))
+    (let (((Tup obj n1) (analyse-expr (at args 0) scope n)))
       (Tup (Field obj (sym-name (at args 1)) (get scope here) ANY) n1))))
 
 (sig an-assoc (Fn ((List Form) Scope Int) (Tup Expr Int)))
 (defn an-assoc (args scope n)
   (if (< (len args) 3)
     (fail (located scope "assoc: expected (assoc obj field value ...)"))
-    (let (((obj n1) (analyse-expr (at args 0) scope n))
-          ((fields n2) (assoc-fields (rest args) scope n1 empty-list)))
+    (let (((Tup obj n1) (analyse-expr (at args 0) scope n))
+          ((Tup fields n2) (assoc-fields (rest args) scope n1 empty-list)))
       (Tup (Assoc obj fields (get scope here) ANY) n2))))
 
 (sig assoc-fields
@@ -642,7 +620,7 @@
     ((= (len forms) 1) (fail (located scope "assoc: expected (assoc obj field value ...)")))
     (else
     (let ((field (sym-name (at forms 0)))
-          ((val n1) (analyse-expr (at forms 1) scope n)))
+          ((Tup val n1) (analyse-expr (at forms 1) scope n)))
       (if (= field "")
         (fail (located scope "assoc field must be a name"))
         (assoc-fields (drop 2 forms) scope n1 (++ acc (List (Tup field val)))))))))
@@ -654,7 +632,7 @@
     (fail (located scope "format: expected one string literal"))
     (match (at args 0)
       ((Txt text where)
-        (let (((parts n1) (format-parts text where 0 "" scope n empty-list)))
+        (let (((Tup parts n1) (format-parts text where 0 "" scope n empty-list)))
           (Tup (Fmt parts (get scope here) ANY) n1)))
       (else (fail (located scope "format: expected one string literal"))))))
 
@@ -674,7 +652,7 @@
               (forms ((get scope parse) (string.slice text (+ pos 1) end) (text-pos text (+ pos 1) where))))
           (if (!= (len forms) 1)
             (fail (located scope "format: a {hole} must hold exactly one form"))
-            (let (((e n1) (analyse-expr (at forms 0) scope n)))
+            (let (((Tup e n1) (analyse-expr (at forms 0) scope n)))
               (format-parts text where (+ end 1) "" scope n1 (++ (add-text parts acc) (List (FHole e))))))))
       (else (format-parts text where (+ pos 1) (++ acc c) scope n parts)))))
 
@@ -711,8 +689,8 @@
 (defn an-match (args scope n)
   (if (< (len args) 2)
     (fail (located scope "match: expected (match subject (pattern expr)+ (else expr)?)"))
-    (let (((subject n1) (analyse-expr (at args 0) scope n))
-          ((m n2) (match-clauses (rest args) scope n1 (MatchE subject empty-list empty-list (get scope here) ANY) ""))
+    (let (((Tup subject n1) (analyse-expr (at args 0) scope n))
+          ((Tup m n2) (match-clauses (rest args) scope n1 (MatchE subject empty-list empty-list (get scope here) ANY) ""))
           (checked (check-coverage (rest args) m scope)))
       (Tup m n2))))
 
@@ -741,7 +719,7 @@
           ((= head "Tup")
             (if (= (len items) 1)
               (fail (located scope (format "{what}: a (Tup p+) pattern needs at least one item")))
-              (let (((pats sc k sn) (analyse-patterns (rest items) scope n what seen))) (Tup (PTup pats) sc k sn))))
+              (let (((Tup pats sc k sn) (analyse-patterns (rest items) scope n what seen))) (Tup (PTup pats) sc k sn))))
           ((= head "") (fail (located scope (format "{what}: {PATTERN_HELP}"))))
           ((!= (use-error head scope) "") (fail (located scope (use-error head scope))))
           ((or (is-variant head scope) (is-record head scope)) (con-pattern head (rest items) scope n what seen))
@@ -751,15 +729,15 @@
 ;; `forms`' patterns, in order, as analyse-pattern.
 (sig analyse-patterns (Fn ((List Form) Scope Int String (List String)) (Tup (List Pat) Scope Int (List String))))
 (defn analyse-patterns (forms scope n what seen)
-  (let (((last pats)
+  (let (((Tup last pats)
           (map-acc
             (fn (state f)
-              (let (((sc k sn) state)
-                    ((p sc1 k1 sn1) (analyse-pattern f sc k what sn)))
+              (let (((Tup sc k sn) state)
+                    ((Tup p sc1 k1 sn1) (analyse-pattern f sc k what sn)))
                 (Tup (Tup sc1 k1 sn1) p)))
             (Tup scope n seen)
             forms))
-        ((sc k sn) last))
+        ((Tup sc k sn) last))
     (Tup pats sc k sn)))
 
 ;; The variant's or record's pattern `(name arg ...)`, one pattern per field.
@@ -769,8 +747,8 @@
         (fields (if record (record-fields name scope) (variant-fields name scope))))
     (if (!= (len args) (len fields))
       (fail (located scope (format "{what}: {name} has {(len fields)} field(s), so the pattern needs that many names")))
-      (let (((pats sc k sn) (analyse-patterns args scope n what seen))
-            ((module own) (global-ref name (get scope names))))
+      (let (((Tup pats sc k sn) (analyse-patterns args scope n what seen))
+            ((Tup module own) (global-ref name (get scope names))))
         (Tup (PCon module own record fields pats) sc k sn)))))
 
 ;; Whether `name` is a record the module defines or imports (not a local).
@@ -813,11 +791,11 @@
   (match m
     ((MatchE _ clauses default _ _)
       (let ((pairs (zip (take (len clauses) forms) clauses))
-            ((done covered)
+            ((Tup done covered)
               (fold
                 (fn (state fc)
-                  (let (((all-done cov) state)
-                        ((f c) fc)
+                  (let (((Tup all-done cov) state)
+                        ((Tup f c) fc)
                         (p (get c pat))
                         (v (pattern-variant (first-item f) scope)))
                     (cond
@@ -857,7 +835,7 @@
         ((is-else (at items 0))
           (if (or (> (len forms) 1) (= (len (match-clause-list m)) 0))
             (fail (located scope "match: (else expr) must be the last clause, after a pattern"))
-            (let (((e n1) (analyse-expr (at items 1) scope n)))
+            (let (((Tup e n1) (analyse-expr (at items 1) scope n)))
               (Tup (set-default m e) n1))))
         (else
           (let ((v (pattern-variant (at items 0) scope))
@@ -866,8 +844,8 @@
                   (if (and (!= sum "") (!= vsum "") (!= sum vsum))
                     (fail (located scope (format "match: clauses mix variants of {sum} and {vsum}")))
                     true))
-                ((pat inner n1 _seen) (analyse-pattern (at items 0) scope n "match" NO_NAMES))
-                ((body n2) (analyse-expr (at items 1) inner n1)))
+                ((Tup pat inner n1 _seen) (analyse-pattern (at items 0) scope n "match" NO_NAMES))
+                ((Tup body n2) (analyse-expr (at items 1) inner n1)))
             (match-clauses (rest forms) scope n2 (add-clause m (Clause pat body)) (if (= vsum "") sum vsum))))))))
 
 (sig match-clause-list (Fn (Expr) (List Clause)))
@@ -1026,7 +1004,7 @@
 ;; of plain items (each a ListOf) and spliced lists, joined with ++.
 (sig quasi-list (Fn ((List Form) Scope Int) (Tup Expr Int)))
 (defn quasi-list (items scope n)
-  (let (((parts n1) (quasi-parts items scope n empty-list empty-list))
+  (let (((Tup parts n1) (quasi-parts items scope n empty-list empty-list))
         (here (get scope here)))
     (Tup (Call (Global FORM "Lst" NOWHERE ANY) (List (join-parts parts here) (Global FORM "NOWHERE" NOWHERE ANY)) here ANY) n1)))
 
@@ -1037,9 +1015,9 @@
     (Tup (close-run run parts (get scope here)) n)
     (let ((item (at items 0)))
       (if (= (head-name item) "unq-sp")
-        (let (((e n1) (unq-arg item (at-pos scope (form-pos item)) n)))
+        (let (((Tup e n1) (unq-arg item (at-pos scope (form-pos item)) n)))
           (quasi-parts (rest items) scope n1 empty-list (++ (close-run run parts (get scope here)) (List e))))
-        (let (((e n1) (quasi-form item scope n)))
+        (let (((Tup e n1) (quasi-form item scope n)))
           (quasi-parts (rest items) scope n1 (++ run (List e)) parts))))))
 
 (sig close-run (Fn ((List Expr) (List Expr) Pos) (List Expr)))
@@ -1231,25 +1209,25 @@
 (defn read-builtins (decls files spellings)
   (let ((builtins
           (fold
-            (fn (acc file) (let (((name forms) file)) (read-sigs name forms spellings acc)))
+            (fn (acc file) (let (((Tup name forms) file)) (read-sigs name forms spellings acc)))
             (read-decls decls spellings)
             files))
-        (checked (all-declared (map.keys spellings) builtins (map (fn (f) (let (((name _) f)) name)) files))))
+        (checked (all-declared (map.keys spellings) builtins (map (fn (f) (let (((Tup name _) f)) name)) files))))
     builtins))
 
 ;; The built-in `name`'s entry in `spellings`, the target's (spelling.py's Spelling: each
 ;; built-in's Python text, its kind, and an operator's value), each part "" if it has none.
 (sig spelling-py (Fn ((Map String (Tup String String String)) String) String))
 (defn spelling-py (spellings name)
-  (if (map.has spellings name) (let (((py _kind _value) (map.at spellings name))) py) ""))
+  (if (map.has spellings name) (let (((Tup py _kind _value) (map.at spellings name))) py) ""))
 
 (sig spelling-kind (Fn ((Map String (Tup String String String)) String) String))
 (defn spelling-kind (spellings name)
-  (if (map.has spellings name) (let (((_py kind _value) (map.at spellings name))) kind) ""))
+  (if (map.has spellings name) (let (((Tup _py kind _value) (map.at spellings name))) kind) ""))
 
 (sig spelling-value (Fn ((Map String (Tup String String String)) String) String))
 (defn spelling-value (spellings name)
-  (if (map.has spellings name) (let (((_py _kind value) (map.at spellings name))) value) ""))
+  (if (map.has spellings name) (let (((Tup _py _kind value) (map.at spellings name))) value) ""))
 
 ;; The spelling kinds of each built-in class: an entry's kind must be one of its class's. A
 ;; special form has no entry (""): only the target's spellings are in spelling.py.
@@ -1278,7 +1256,7 @@
                 ((and (= head "special") (= (len items) 3) (shape-read (at items 2) where))
                   (Tup "special" Special))
                 (else (Tup "" Special))))
-            ((class kind) decl))
+            ((Tup class kind) decl))
         (cond
           ((= class "")
             (fail (++ where "special.cdy: expected (special name) or (special name shape)")))
@@ -1675,17 +1653,17 @@
 ;; The module that defines `name`, one of this module's own.
 (sig top-module (Fn (String (Map String Entry)) String))
 (defn top-module (name names)
-  (let (((module _own) (global-ref name names))) module))
+  (let (((Tup module _own) (global-ref name names))) module))
 
 (sig rename-fields (Fn ((List (Tup String CType)) (Map String Entry)) (List (Tup String CType))))
 (defn rename-fields (fields names)
-  (map (fn (field) (let (((name t) field)) (Tup name (rename-type t names)))) fields))
+  (map (fn (field) (let (((Tup name t) field)) (Tup name (rename-type t names)))) fields))
 
 (sig rename-type (Fn (CType (Map String Entry)) CType))
 (defn rename-type (t names)
   (match t
     ((TCon _ name args)
-      (let (((module own) (global-ref name names))) (TCon module own (rename-types args names))))
+      (let (((Tup module own) (global-ref name names))) (TCon module own (rename-types args names))))
     ((TVar _) t)
     ((TFn params ret) (TFn (rename-types params names) (rename-type ret names)))))
 
@@ -1731,7 +1709,7 @@
       ((= head "deft") (top-deft items here prog))
       ((= head "private") prog)
       (else
-        (let (((e n) (analyse-expr form here (get prog n))))
+        (let (((Tup e n) (analyse-expr form here (get prog n))))
           (add-top prog (TExpr e) n))))))
 
 ;; The names the deft `items` defines: its type's, and a sum's variants'.
@@ -1854,7 +1832,7 @@
 (defn check-fields (fields scope)
   (if (= (len fields) 0)
     true
-    (let (((_name t) (at fields 0)))
+    (let (((Tup _name t) (at fields 0)))
       (and (check-type t scope) (check-fields (rest fields) scope)))))
 
 (sig check-variants (Fn ((List Variant) Scope) Bool))
@@ -1903,7 +1881,7 @@
 ;; Whether `fields` has one named `name`.
 (sig has-field (Fn (String (List (Tup String CType))) Bool))
 (defn has-field (name fields)
-  (any (fn (f) (let (((field _t) f)) (= field name))) fields))
+  (any (fn (f) (let (((Tup field _t) f)) (= field name))) fields))
 
 ;; The index of the first of `forms` (from `i`) whose name one before it has, or -1.
 (sig repeated (Fn ((List Form) (List String) Int) Int))
@@ -1925,7 +1903,7 @@
     (fail (located scope "def: expected (def name init); the initial value is required"))
     (let ((name (sym-name (at items 1)))
           (t (needs-sig name prog scope))
-          ((init n) (analyse-expr (at items 2) scope (get prog n))))
+          ((Tup init n) (analyse-expr (at items 2) scope (get prog n))))
       (if (is-variadic t)
         (fail (located scope (format "def {name}: only a defn can take a rest parameter, (Rest t)")))
         (mark-defined (add-top prog (TDef "" name init t (get scope here)) n) name)))))
@@ -1937,8 +1915,8 @@
     (let ((name (sym-name (at items 1)))
           (t (needs-sig name prog scope))
           (arg-forms (list-items (at items 2)))
-          ((params inner n1 wraps) (bind-params arg-forms scope (get prog n)))
-          ((body0 n2) (analyse-expr (at items 3) inner n1))
+          ((Tup params inner n1 wraps) (bind-params arg-forms scope (get prog n)))
+          ((Tup body0 n2) (analyse-expr (at items 3) inner n1))
           (body (with-param-pats wraps body0 (get scope here))))
       (cond
         ((= (len params) 0) (fail (located scope (format "defn {name}: at least one argument is needed"))))
@@ -1982,14 +1960,14 @@
 ;; (B8).
 (sig bind-params (Fn ((List Form) Scope Int) (Tup (List Expr) Scope Int (List (Tup Expr Pat)))))
 (defn bind-params (forms scope n)
-  (let (((last out)
+  (let (((Tup last out)
           (map-acc
             (fn (s form)
-              (let (((sc k seen) s))
+              (let (((Tup sc k seen) s))
                 (match form
                   ((Lst _ _)
                     (let ((loc (Local (format "_arg{k}") k (form-pos form) ANY))
-                          ((p sc1 k1 seen1) (analyse-pattern form sc (+ k 1) "a parameter" seen))
+                          ((Tup p sc1 k1 seen1) (analyse-pattern form sc (+ k 1) "a parameter" seen))
                           (checked (must-match-all p "a parameter's pattern" form)))
                       (Tup (Tup sc1 k1 seen1) (Tup loc (List (Tup loc p))))))
                   (else
@@ -2006,12 +1984,12 @@
                             (Tup loc NO_PARAM_PATS)))))))))
             (Tup scope n NO_NAMES)
             forms))
-        ((sc k _seen) last))
+        ((Tup sc k _seen) last))
     (Tup
-      (map (fn (o) (let (((l _ps) o)) l)) out)
+      (map (fn (o) (let (((Tup l _ps) o)) l)) out)
       sc
       k
-      (concat (map (fn (o) (let (((_l ps) o)) ps)) out)))))
+      (concat (map (fn (o) (let (((Tup _l ps) o)) ps)) out)))))
 
 ;; No pattern parameters, typed (mypy types a literal empty list by its shape, [[B184]]).
 (sig NO_PARAM_PATS (List (Tup Expr Pat)))
@@ -2022,7 +2000,7 @@
 (sig with-param-pats (Fn ((List (Tup Expr Pat)) Expr Pos) Expr))
 (defn with-param-pats (wraps body pos)
   (fold
-    (fn (acc lp) (let (((loc p) lp)) (MatchE loc (List (Clause p acc)) empty-list pos ANY)))
+    (fn (acc lp) (let (((Tup loc p) lp)) (MatchE loc (List (Clause p acc)) empty-list pos ANY)))
     body
     (reverse wraps)))
 
