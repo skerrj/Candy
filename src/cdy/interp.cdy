@@ -272,22 +272,44 @@
 (defn eval-match (cx env v clauses default)
   (let (((inner body) (choose-clause env v clauses default))) (eval cx inner body)))
 
-;; The body of the clause of `clauses` whose variant `v` is, with `env` and its fields
-;; bound; else `default`'s, with `env`.
+;; The body of the first clause of `clauses` whose pattern `v` matches, with `env` and its
+;; names bound; else `default`'s, with `env`.
 (sig choose-clause (Fn ((Map Int Value) Value (List Clause) (List Expr)) (Tup (Map Int Value) Expr)))
 (defn choose-clause (env v clauses default)
-  (match v
-    ((VRec module name _)
-      (let ((i (find-index (fn (c) (and (= (get c module) module) (= (get c variant) name))) clauses)))
-        (cond
-          ((>= i 0)
-            (let ((c (at clauses i)))
-              (Tup
-                (fold (fn (m b) (let (((field loc) b)) (map.set m (local-id loc) (field-of v field)))) env (get c binds))
-                (get c body))))
-          ((= (len default) 1) (Tup env (at default 0)))
-          (else (fail "internal error: interp: no clause matches")))))
-    (else (fail "internal error: interp: a match on a value that isn't a variant"))))
+  (let ((i (find-index (fn (c) (pat-matches (get c pat) v)) clauses)))
+    (cond
+      ((>= i 0) (let ((c (at clauses i))) (Tup (pat-bind env (get c pat) v) (get c body))))
+      ((= (len default) 1) (Tup env (at default 0)))
+      (else (fail "internal error: interp: no clause matches")))))
+
+;; Whether the pattern `p` matches `v`.
+(sig pat-matches (Fn (Pat Value) Bool))
+(defn pat-matches (p v)
+  (match p
+    ((PTup items)
+      (match v
+        ((VTup xs) (all-match items xs))
+        (else false)))
+    ((PCon module name fields args)
+      (match v
+        ((VRec m n _) (and (= m module) (= n name) (all-match args (map (fn (f) (field-of v f)) fields))))
+        (else false)))
+    (else true)))
+
+(sig all-match (Fn ((List Pat) (List Value)) Bool))
+(defn all-match (ps vs) (all (fn (pv) (let (((p v) pv)) (pat-matches p v))) (zip ps vs)))
+
+;; `env` with the names `p` binds bound to the parts of `v`, which `p` matches.
+(sig pat-bind (Fn ((Map Int Value) Pat Value) (Map Int Value)))
+(defn pat-bind (env p v)
+  (match p
+    ((PBind loc) (map.set env (local-id loc) v))
+    ((PTup items) (match v ((VTup xs) (bind-all env items xs)) (else env)))
+    ((PCon _ _ fields args) (bind-all env args (map (fn (f) (field-of v f)) fields)))
+    (else env)))
+
+(sig bind-all (Fn ((Map Int Value) (List Pat) (List Value)) (Map Int Value)))
+(defn bind-all (env ps vs) (fold (fn (m pv) (let (((p v) pv)) (pat-bind m p v))) env (zip ps vs)))
 
 ;; `e` evaluated in tail position: a call there is left to `apply`'s loop, not made; an
 ;; `if`'s branch, a `do`'s last form, an applied `fn`'s body (a let) and a clause's body

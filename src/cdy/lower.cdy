@@ -30,7 +30,8 @@
   (SRebind ((targets (List Expr)) (vals (List Expr))))
   (SContinue))
 
-(deft Case ((module String) (variant String) (binds (List (Tup String Expr))) (body (List Stmt))))
+;; A match's case: a clause's pattern (core.cdy, Pat) and its body's statements.
+(deft Case ((pat Pat) (body (List Stmt))))
 
 ;; An expression lowered in value mode: statements to run first, the value, the next Temp id.
 (deft Low ((stmts (List Stmt)) (expr Expr) (n Int)))
@@ -140,7 +141,7 @@
           (map-acc
             (fn (k clause)
               (let (((body k1) (lower-body (get clause body) mode tmp k)))
-                (Tup k1 (Case (get clause module) (get clause variant) (get clause binds) body))))
+                (Tup k1 (Case (get clause pat) body))))
             n
             clauses)))
     (Tup cases n1)))

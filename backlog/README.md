@@ -66,7 +66,7 @@ By kind, then priority.
 | Item | | Kind | State | Priority |
 |---|---|---|---|---|
 | [B258](B258-patterns-defects.md) | patterns step 1: defects | task | review | normal |
-| [B259](B259-patterns-a-pattern-node.md) | patterns step 2: a pattern node | task | open | normal |
+| [B259](B259-patterns-a-pattern-node.md) | patterns step 2: a pattern node | task | review | normal |
 | [B260](B260-patterns-nested-patterns.md) | patterns step 3: nested patterns | task | open | normal |
 | [B261](B261-patterns-patterns-everywhere.md) | patterns step 4: patterns everywhere | task | open | normal |
 | [B262](B262-patterns-the.md) | patterns step 5: the | task | open | normal |

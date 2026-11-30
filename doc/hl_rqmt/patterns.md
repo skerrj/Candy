@@ -234,6 +234,20 @@ step 1 was.
    `Tup` clause and `let`'s tuple binding as one-clause `MatchE`s; `check`, `lower`,
    `emit` and the interpreter on `Pat`; the `_tup` Local gone. No change a program can
    see.
+   *Done (2026-11-29). As built:* `Pat` (`PBind`, `PWild`, `PTup`, `PCon`, which carries
+   its fields' names, since `emit`, the checker and the interpreter read fields by
+   name) and `Clause` a pattern and a body; `let` built as applied `fn`s round the rest
+   (`let-nest`), a tuple binding a one-clause `MatchE`; one helper for a `Tup`'s or a
+   variant's names (`tup-pats`). The checker types a `Tup` match itself
+   (`infer-tup-match`), and its `_tup` case and `int-lit` go; `emit` writes a `Tup`
+   case's names from the temporary, typed as the tuple; the interpreter matches a
+   pattern against a value (`pat-matches`, `pat-bind`), nested already. What a program
+   sees, beyond the HLD's "no change": a name twice in a `let`'s tuple binding is an
+   error, and a `Tup` pattern must name as many items as the tuple has, fewer too
+   (`a (Tup Int Int Int) has 3 items, not 2`, a new row of [[checking.match]]; it took
+   the first ones before, which the spec's rule didn't allow). The translator's time is
+   unchanged (1.48 to 1.50 s); `bin` grew 124 lines (9915), a `let`'s tuple binding a
+   match's temporary.
 3. **Nested patterns** (`match.patterns`, new): records, literals, nesting; several
    clauses per variant, exhaustive and unreachable as above; [[match.flat-patterns]]
    gone.

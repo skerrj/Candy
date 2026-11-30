@@ -321,10 +321,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 
 (sig bound-in-cases (Fn ((List Case) (List Expr)) (List Expr)))
 (defn bound-in-cases (cases start)
-  (fold (fn (acc c) (bound-locals (get c body) (++ acc (bind-locs (get c binds))))) start cases))
-
-(sig bind-locs (Fn ((List (Tup String Expr))) (List Expr)))
-(defn bind-locs (binds) (map (fn (b) (let (((_ loc) b)) loc)) binds))
+  (fold (fn (acc c) (bound-locals (get c body) (++ acc (pat-locals (get c pat))))) start cases))
 
 (sig bound-in-lists (Fn ((List (List Stmt)) (List Expr)) (List Expr)))
 (defn bound-in-lists (lists start)
@@ -720,9 +717,10 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
     ((SMatch temp subject cases default)
       (let ((t (emit-expr temp env))
             (val (emit-expr subject env))
-            (generic (map.has (get env generic) (case-key (at cases 0)))))
-        (++ (line level (if generic (format "{t} = {val}") (format "{t}: object = {val}")))
-           (emit-match t cases default (and (not generic) (= (len default) 0)) "if" level env subject))))
+            (generic (map.has (get env generic) (case-key (at cases 0))))
+            (typed (or generic (is-tup-case (at cases 0)))))
+        (++ (line level (if typed (format "{t} = {val}") (format "{t}: object = {val}")))
+           (emit-match t cases default (and (not typed) (= (len default) 0)) "if" level env subject))))
     ((SLoop body) (++ (line level "while True:") (emit-block body (+ level 1) env)))
     ((SRebind targets vals)
       (line level
@@ -875,9 +873,23 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 (defn variant-refs (module variants tvars env)
   (map (fn (v) (++ (global-py module (get v name) env) (type-params (variant-tvars v tvars)))) variants))
 
-;; The key of a case's variant (global-key).
+;; The key of a case's variant (global-key); "" for a Tup pattern's.
 (sig case-key (Fn (Case) String))
-(defn case-key (c) (global-key (get c module) (get c variant)))
+(defn case-key (c) (match (get c pat) ((PCon m v _ _) (global-key m v)) (else "")))
+
+;; The module and the name of a case's variant.
+(sig case-module (Fn (Case) String))
+(defn case-module (c) (match (get c pat) ((PCon m _ _ _) m) (else "")))
+(sig case-variant (Fn (Case) String))
+(defn case-variant (c) (match (get c pat) ((PCon _ v _ _) v) (else "")))
+
+;; A case's (field, Local) pairs, each field its pattern binds a name to.
+(sig case-binds (Fn (Case) (List (Tup String Expr))))
+(defn case-binds (c) (clause-binds (Clause (get c pat) NIL)))
+
+;; Whether a case's pattern is a Tup's.
+(sig is-tup-case (Fn (Case) Bool))
+(defn is-tup-case (c) (match (get c pat) ((PTup _) true) (else false)))
 
 ;; match as an isinstance chain on the temporary `subj` (mypy keeps generic type arguments
 ;; that way), each named field bound by attribute. The temporary is typed object unless the
@@ -891,19 +903,22 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
       (if (= (len default) 0)
         ""
         (++ (line level "else:") (emit-block (at default 0) (+ level 1) env))))
+    ((is-tup-case (at cases 0))
+      (let ((c (at cases 0)))
+        (++ (emit-tup-binds (get c pat) subj level env) (emit-stmts (get c body) level env))))
     ((and assert-last (= (len cases) 1))
       (let ((c (at cases 0))
             (cenv (case-env subject subj (case-key c) env))
             (inner (if (= keyword "if") level (+ level 1))))
         (++ (if (= keyword "if") "" (line level "else:"))
-           (line inner (format "assert isinstance({subj}, {(global-py (get c module) (get c variant) env)})"))
-           (emit-binds (get c binds) (case-key c) subj inner cenv)
+           (line inner (format "assert isinstance({subj}, {(global-py (case-module c) (case-variant c) env)})"))
+           (emit-binds (case-binds c) (case-key c) subj inner cenv)
            (emit-stmts (get c body) inner cenv))))
     (else
       (let ((c (at cases 0))
             (cenv (case-env subject subj (case-key c) env))
-            (test (format "{keyword} isinstance({subj}, {(global-py (get c module) (get c variant) env)}):"))
-            (binds (emit-binds (get c binds) (case-key c) subj (+ level 1) cenv))
+            (test (format "{keyword} isinstance({subj}, {(global-py (case-module c) (case-variant c) env)}):"))
+            (binds (emit-binds (case-binds c) (case-key c) subj (+ level 1) cenv))
             (body (if (= (len (get c body)) 0)
                     (if (= binds "") (line (+ level 1) "pass") "")
                     (emit-stmts (get c body) (+ level 1) cenv))))
@@ -918,6 +933,23 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
       (let ((fields (if (map.has (get env generic) variant) (map.at (get env generic) variant) empty-list)))
         (assoc env narrowed (map.set (get env narrowed) id (Tup subj fields)))))
     (else env)))
+
+;; A Tup pattern's names, each read from its item of the temporary `subj`, which holds the
+;; tuple (so it is typed as the tuple: SMatch).
+(sig emit-tup-binds (Fn (Pat String Int Env) String))
+(defn emit-tup-binds (p subj level env)
+  (match p
+    ((PTup items)
+      (string.join
+        (map
+          (fn (ip)
+            (let (((i q) ip))
+              (match q
+                ((PBind loc) (line level (format "{(emit-expr loc env)} = {subj}[{i}]")))
+                (else ""))))
+          (zip (range 0 (len items)) items))
+        ""))
+    (else "")))
 
 ;; A clause's fields, each read into its name. A generic variant's names are annotated
 ;; with the types the checker found: mypy narrows `isinstance(x, Some)` on a `Maybe[a]` to

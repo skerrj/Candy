@@ -400,6 +400,7 @@ pattern takes a `(Tup ...)` with as many items as it has names, and only a tuple
 (deft S (A ((x Int))) (B)) (sig f (Fn (S) Int)) (defn f (s) (match s ((A x) x) ((B) "none"))) => match: the clauses are Int and String
 (deft S (A) (B)) (put (match 1 ((A) 1) ((B) 2))) => match: the subject is Int, not S
 (put (match (Tup 1 2) ((Tup a b c) a))) => a (Tup Int Int) has 2 items, not 3
+(put (match (Tup 1 2 3) ((Tup a b) a))) => a (Tup Int Int Int) has 3 items, not 2
 (deft P ((a Int) (b Int))) (put (let (((x y) (P 1 2))) x)) => a Tup pattern takes a tuple, not a P
 ```
 

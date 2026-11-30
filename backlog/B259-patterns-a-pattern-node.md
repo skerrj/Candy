@@ -1,10 +1,10 @@
 # B259: patterns step 2: a pattern node
 
 kind: task
-state: open
+state: review
 priority: normal
 found: patterns, 2026-11-28
-fixed:
+fixed: patterns, 2026-11-29
 where: `src/cdy/core.cdy`, `src/cdy/check.cdy`, `src/cdy/lower.cdy`, `src/cdy/emit.cdy`, `src/cdy/interp.cdy`
 refs: [[B17]]
 
@@ -15,3 +15,4 @@ Step 2 of `doc/hl_rqmt/patterns.md`. `Pat` in Core, `Clause` a pattern and a bod
 ## Notes
 
 - 2026-11-28, Claude: filed on the HLD's acceptance (the owner, 2026-11-28).
+- 2026-11-29, Claude: built (the HLD's step 2, "Done").

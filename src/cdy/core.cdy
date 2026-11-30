@@ -51,9 +51,43 @@
 (sig ANY CType)
 (def ANY (TCon SYSTEM "Any" empty-list))
 
-;; ((Variant a b) body): the (field, Local) pairs it binds (`_` binds nothing); `module`
-;; defines the variant.
-(deft Clause ((module String) (variant String) (binds (List (Tup String Expr))) (body Expr)))
+;; A pattern (doc/hl_rqmt/patterns.md): a name binds the value (its Local), `_` matches it
+;; with no binding, `(Tup p ...)` a tuple item by item, and `(Variant p ...)` a value
+;; built by the variant, field by field (`fields`, their names, in the deft's order;
+;; `module` defines it).
+(deft Pat
+  (PBind ((local Expr)))
+  (PWild)
+  (PTup ((items (List Pat))))
+  (PCon ((module String) (name String) (fields (List String)) (args (List Pat)))))
+
+;; A match clause, (pattern body). A `let`'s tuple binding and a Tup pattern are
+;; one-clause matches.
+(deft Clause ((pat Pat) (body Expr)))
+
+;; The module and the name of the variant a clause's pattern names; "" for a Tup's.
+(sig clause-module (Fn (Clause) String))
+(defn clause-module (c) (match (get c pat) ((PCon m _ _ _) m) (else "")))
+
+(sig clause-variant (Fn (Clause) String))
+(defn clause-variant (c) (match (get c pat) ((PCon _ v _ _) v) (else "")))
+
+;; A variant pattern's (field, Local) pairs, each field its pattern binds a name to.
+(sig clause-binds (Fn (Clause) (List (Tup String Expr))))
+(defn clause-binds (c)
+  (match (get c pat)
+    ((PCon _ _ fields args)
+      (concat (map (fn (fa) (let (((f a) fa)) (match a ((PBind loc) (List (Tup f loc))) (else empty-list)))) (zip fields args))))
+    (else empty-list)))
+
+;; The Locals a pattern binds, in order.
+(sig pat-locals (Fn (Pat) (List Expr)))
+(defn pat-locals (p)
+  (match p
+    ((PBind loc) (List loc))
+    ((PTup items) (concat (map pat-locals items)))
+    ((PCon _ _ _ args) (concat (map pat-locals args)))
+    (else empty-list)))
 
 ;; A piece of a format string: literal text, or a hole holding an expression.
 (deft FPart
@@ -483,11 +517,7 @@
   (cond
     ((or (!= (len args) 2) (not (is-list-form (at args 0))))
       (fail (located scope "let: expected (let ((name init)*) body)")))
-    ((= (len (list-items (at args 0))) 0) (analyse-expr (at args 1) scope n))
-    (else
-    (let (((pairs inner n1) (let-bindings (list-items (at args 0)) scope n))
-          ((body n2) (analyse-expr (at args 1) inner n1)))
-      (Tup (nest pairs body (get scope here)) n2)))))
+    (else (let-nest (list-items (at args 0)) (at args 1) scope n))))
 
 (sig is-list-form (Fn (Form) Bool))
 (defn is-list-form (form)
@@ -495,61 +525,56 @@
     ((Lst _ _) true)
     (else false)))
 
-;; Each binding's Local and init, in order, and the scope after them all.
-(sig let-bindings (Fn ((List Form) Scope Int) (Tup (List (Tup Expr Expr)) Scope Int)))
-(defn let-bindings (bindings scope n)
-  (let (((last pairs) (map-acc let-binding (Tup scope n) bindings))
-        ((sc k) last))
-    (Tup (concat pairs) sc k)))
+;; `bindings`, then `body`: each (name init) an applied Lambda round the rest, ((fn (name)
+;; rest) init), and each ((a b) init) a one-clause MatchE on its init, with a Tup
+;; pattern.
+(sig let-nest (Fn ((List Form) Form Scope Int) (Tup Expr Int)))
+(defn let-nest (bindings body scope n)
+  (if (= (len bindings) 0)
+    (analyse-expr body scope n)
+    (let ((items (list-items (at bindings 0)))
+          (pos (get scope here)))
+      (if (!= (len items) 2)
+        (fail (located scope "let: binding must be (name init)"))
+        (let (((init n1) (analyse-expr (at items 1) scope n))
+              (target (at items 0)))
+          (match target
+            ((Lst names _)
+              (let (((pats inner n2) (tup-pats names scope n1 "let"))
+                    ((more n3) (let-nest (rest bindings) body inner n2)))
+                (Tup (MatchE init (List (Clause (PTup pats) more)) empty-list pos ANY) n3)))
+            (else
+              (let ((name (sym-name target))
+                    (loc (Local name n1 (form-pos target) ANY)))
+                (if (or (= name "") (is-special name (get scope builtins)))
+                  (fail (located scope "let name must be a name, not a special form"))
+                  (let (((more n2) (let-nest (rest bindings) body (bind-local scope name loc) (+ n1 1))))
+                    (Tup (Call (Lambda (List loc) more pos ANY) (List init) pos ANY) n2)))))))))))
 
-;; One (name init) binding's (local init) pairs (a tuple pattern's temporary, then its
-;; names), with the scope and the next local's number after it.
-(sig let-binding (Fn ((Tup Scope Int) Form) (Tup (Tup Scope Int) (List (Tup Expr Expr)))))
-(defn let-binding (state binding)
-  (let (((scope n) state)
-        (items (list-items binding)))
-    (if (!= (len items) 2)
-      (fail (located scope "let: binding must be (name init)"))
-      (let (((init n1) (analyse-expr (at items 1) scope n))
-            (target (at items 0)))
-        (match target
-          ((Lst names _)
-            (let ((tmp (Local "_tup" n1 (get scope here) ANY))
-                  ((more inner n2) (destructure names tmp scope (+ n1 1))))
-              (Tup (Tup inner n2) (++ (List (Tup tmp init)) more))))
-          (else
-            (let ((name (sym-name target))
-                  (loc (Local name n1 (form-pos target) ANY)))
-              (if (or (= name "") (is-special name (get scope builtins)))
-                (fail (located scope "let name must be a name, not a special form"))
-                (Tup (Tup (bind-local scope name loc) (+ n1 1)) (List (Tup loc init)))))))))))
+;; No names, typed: a fold's start (mypy types a literal one by its shape, [[B184]]).
+(sig NO_NAMES (List String))
+(def NO_NAMES empty-list)
 
-;; ((x y) e): one binding per name, (at tmp i).
-(sig destructure (Fn ((List Form) Expr Scope Int) (Tup (List (Tup Expr Expr)) Scope Int)))
-(defn destructure (names tmp scope n)
-  (let (((last pairs)
+;; The patterns of a Tup's or a variant's names (`_` binds nothing), each name once, and
+;; the scope with them; `what` (let, match) starts an error.
+(sig tup-pats (Fn ((List Form) Scope Int String) (Tup (List Pat) Scope Int)))
+(defn tup-pats (forms scope n what)
+  (let (((last pats)
           (map-acc
-            (fn (state item)
-              (let (((sc k) state)
-                    ((i form) item)
-                    (name (sym-name form))
-                    (loc (Local name k (form-pos form) ANY))
-                    (read (Call (Prim "at" (get sc here) ANY) (List tmp (Lit (IntLit i (get sc here)) ANY)) (get sc here) ANY)))
-                (if (= name "")
-                  (fail (located sc "let name must be a name"))
-                  (Tup (Tup (bind-local sc name loc) (+ k 1)) (Tup loc read)))))
-            (Tup scope n)
-            (zip (range 0 (len names)) names)))
-        ((sc k) last))
-    (Tup pairs sc k)))
-
-;; ((fn (a) ((fn (b) body) e2)) e1), at `pos`.
-(sig nest (Fn ((List (Tup Expr Expr)) Expr Pos) Expr))
-(defn nest (pairs body pos)
-  (if (= (len pairs) 0)
-    body
-    (let (((loc init) (at pairs 0)))
-      (Call (Lambda (List loc) (nest (rest pairs) body pos) pos ANY) (List init) pos ANY))))
+            (fn (state form)
+              (let (((sc k seen) state)
+                    (name (sym-name form)))
+                (cond
+                  ((= name "") (fail (located sc (format "{what} name must be a name"))))
+                  ((= name "_") (Tup state PWild))
+                  ((contains name seen) (fail (located sc (format "{what}: names in a pattern must be different"))))
+                  (else
+                    (let ((loc (Local name k (form-pos form) ANY)))
+                      (Tup (Tup (bind-local sc name loc) (+ k 1) (++ seen (List name))) (PBind loc)))))))
+            (Tup scope n NO_NAMES)
+            forms))
+        ((sc k _seen) last))
+    (Tup pats sc k)))
 
 (sig an-fn (Fn ((List Form) Scope Int) (Tup Expr Int)))
 (defn an-fn (args scope n)
@@ -685,15 +710,18 @@
 
 (sig rename-clauses (Fn ((List Clause) (Map String Entry)) (List Clause)))
 (defn rename-clauses (clauses names)
-  (map (fn (c) (let (((module own) (global-ref (get c variant) names))) (assoc c module module variant own))) clauses))
+  (map
+    (fn (c)
+      (match (get c pat)
+        ((PCon _ v fields args) (let (((module own) (global-ref v names))) (assoc c pat (PCon module own fields args))))
+        (else c)))
+    clauses))
 
 ;; Whether a clause's pattern is (Tup ...).
 (sig is-tup-clause (Fn (Form) Bool))
 (defn is-tup-clause (clause) (= (sym-name (first-item (first-item clause))) "Tup"))
 
 ;; (match e ((Tup a b) body)): a tuple has one shape, so its pattern is the only clause.
-;; Like a let binding ((a b) e), it binds a Temp-like Local to e and each name to an item
-;; (`_` binds nothing): ((fn (t) ((fn (a) ((fn (b) body) (at t 1))) (at t 0))) e).
 (sig an-match-tup (Fn ((List Form) Scope Int) (Tup Expr Int)))
 (defn an-match-tup (args scope n)
   (let ((items (list-items (at args 1)))
@@ -704,51 +732,19 @@
       ((= (len names) 0) (fail (located scope "match: a (Tup name+) pattern needs at least one name")))
       (else
         (let (((subject n1) (analyse-expr (at args 0) scope n))
-              (tmp (Local "_tup" n1 (get scope here) ANY))
-              ((pairs inner n2) (tup-binds names tmp 0 scope (+ n1 1) empty-list))
+              ((pats inner n2) (tup-pats names scope n1 "match"))
               ((body n3) (analyse-expr (at items 1) inner n2)))
-          (Tup (nest (++ (List (Tup tmp subject)) pairs) body (get scope here)) n3))))))
-
-;; The (Local, (at tmp i)) pairs of a Tup pattern's names, and the scope with them.
-(sig tup-binds
-  (Fn ((List Form) Expr Int Scope Int (List (Tup Expr Expr))) (Tup (List (Tup Expr Expr)) Scope Int)))
-(defn tup-binds (names tmp i scope n acc)
-  (if (= (len names) 0)
-    (Tup acc scope n)
-    (let ((name (sym-name (at names 0)))
-          (loc (Local name n (form-pos (at names 0)) ANY))
-          (item (Call (Prim "at" (get scope here) ANY) (List tmp (Lit (IntLit i (get scope here)) ANY)) (get scope here) ANY)))
-      (cond
-        ((= name "") (fail (located scope "match name must be a name")))
-        ((= name "_") (tup-binds (rest names) tmp (+ i 1) scope n acc))
-        ((bound-in-pairs name acc) (fail (located scope "match: names in a pattern must be different")))
-        (else
-          (tup-binds
-            (rest names)
-            tmp
-            (+ i 1)
-            (bind-local scope name loc)
-            (+ n 1)
-            (++ acc (List (Tup loc item)))))))))
-
-(sig bound-in-pairs (Fn (String (List (Tup Expr Expr))) Bool))
-(defn bound-in-pairs (name pairs)
-  (if (= (len pairs) 0)
-    false
-    (let (((loc _) (at pairs 0)))
-      (match loc
-        ((Local other _ _ _) (or (= other name) (bound-in-pairs name (rest pairs))))
-        (else (bound-in-pairs name (rest pairs)))))))
+          (Tup (MatchE subject (List (Clause (PTup pats) body)) empty-list (get scope here) ANY) n3))))))
 
 ;; The sum that a clause list takes apart (all its clauses are of one sum, checked before).
 (sig match-sum (Fn ((List Clause) Scope) String))
-(defn match-sum (clauses scope) (variant-sum (get (at clauses 0) variant) scope))
+(defn match-sum (clauses scope) (variant-sum (clause-variant (at clauses 0)) scope))
 
 (sig check-exhaustive (Fn (Expr String Scope) Expr))
 (defn check-exhaustive (m sum scope)
   (match m
     ((MatchE _ clauses default _ _)
-      (let ((missing (missing-variants (sibling-variants (get (at clauses 0) variant) scope) clauses)))
+      (let ((missing (missing-variants (sibling-variants (clause-variant (at clauses 0)) scope) clauses)))
         (if (and (= (len default) 0) (> (len missing) 0))
           (fail (located scope (format "match on {sum}: no clause for {(string.join missing \", \")} (or add else)")))
           m)))
@@ -762,7 +758,7 @@
 (defn has-clause (name clauses)
   (cond
     ((= (len clauses) 0) false)
-    ((= (bare-name (get (at clauses 0) variant)) (bare-name name)) true)
+    ((= (bare-name (clause-variant (at clauses 0))) (bare-name name)) true)
     (else (has-clause name (rest clauses)))))
 
 ;; The clauses, added to `m` (a MatchE) one by one; `sum` is the sum seen so far.
@@ -782,13 +778,13 @@
           (let ((pattern (list-items (at items 0)))
                 (variant (if (> (len pattern) 0) (sym-name (at pattern 0)) ""))
                 (checked (check-pattern variant pattern sum m scope))
-                ((binds inner n1) (pattern-binds (variant-fields variant scope) (rest pattern) scope n empty-list))
+                ((pats inner n1) (tup-pats (rest pattern) scope n "match"))
                 ((body n2) (analyse-expr (at items 1) inner n1)))
             (match-clauses
               (rest forms)
               scope
               n2
-              (add-clause m (Clause "" variant binds body))
+              (add-clause m (Clause (PCon "" variant (variant-fields variant scope) pats) body))
               (variant-sum variant scope))))))))
 
 (sig check-pattern (Fn (String (List Form) String Expr Scope) Bool))
@@ -822,35 +818,6 @@
   (match m
     ((MatchE subject clauses _ pos _) (MatchE subject clauses (List e) pos ANY))
     (else m)))
-
-;; The (field, Local) pairs a pattern's names bind, and the scope with them.
-(sig pattern-binds
-  (Fn ((List String) (List Form) Scope Int (List (Tup String Expr))) (Tup (List (Tup String Expr)) Scope Int)))
-(defn pattern-binds (fields names scope n acc)
-  (if (= (len names) 0)
-    (Tup acc scope n)
-    (let ((name (sym-name (at names 0)))
-          (loc (Local name n (form-pos (at names 0)) ANY)))
-      (cond
-        ((= name "") (fail (located scope "match name must be a name")))
-        ((= name "_") (pattern-binds (rest fields) (rest names) scope n acc))
-        ((bound-in name acc) (fail (located scope "match: names in a pattern must be different")))
-        (else
-          (pattern-binds
-            (rest fields)
-            (rest names)
-            (bind-local scope name loc)
-            (+ n 1)
-            (++ acc (List (Tup (at fields 0) loc)))))))))
-
-(sig bound-in (Fn (String (List (Tup String Expr))) Bool))
-(defn bound-in (name binds)
-  (if (= (len binds) 0)
-    false
-    (let (((_ loc) (at binds 0)))
-      (match loc
-        ((Local other _ _ _) (or (= other name) (bound-in name (rest binds))))
-        (else (bound-in name (rest binds)))))))
 
 ;; --- quoting (doc/hl_rqmt/macros.md) ---
 
