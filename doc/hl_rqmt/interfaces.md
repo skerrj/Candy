@@ -1,0 +1,207 @@
+# Interfaces: the mechanism (HLD)
+
+**Status: draft (2026-12-01), for the owner's review; for branch `interfaces`. Epic:
+`python_complete.md` (its twelfth branch). After tag `patterns`.** Interfaces as a
+mechanism of the language: an interface declares operations over a type, an instance
+gives them for one type, and a `sig` constrains its type variables with `where`. The
+built-in constraints (`number`, `integer`, `float`, `comparable`, `appendable`) become
+interfaces; a number type's zero ([[B216]]); generic number code checked at each step on
+Python (`numbers.md`, Question 2); opaque host types ([[B49]]). A `Collection` interface
+([[B34]]) is not in it: the per-collection modules stay, *for now*, and the question waits
+for the kernel ([[B269]]).
+
+## Where things stand
+
+- **Constraint variables** (`collections`; [[checking.constraints]]): a type variable
+  named for a constraint, `number` (or `number2`), takes only the types `CONSTRAINTS`
+  lists (`core.cdy`): `number` the five number types, `integer` and `float` their
+  halves, `comparable` the numbers, `String` and `Char`, `appendable` `String` and
+  lists, `equatable` every type but one that is or holds a function. The constraint is
+  in the variable's name, one per variable; the checker carries it as `?N:number`.
+- **Where they are used:** 19 `sig`s in `system.cdy` (the operators and comparisons),
+  8 in the library and the translator (`math.abs`, `math.min`, `math.max`, `list.sort`,
+  `list.merge`, `list.sum`, the prelude's `index-of`, the interpreter's `cmp`), and 17
+  in the spec.
+- **Generic code on Python** (`numbers`): an operator on a type variable is spelled by
+  `spelling.py`'s generic function, so a `number`'s `+` can't check its size, and the
+  result is checked where a call gives it a known type (*for now*, `numbers.md`,
+  Question 2: "until the interfaces branch passes the number's operations"). The
+  interpreter's values carry their size, so it checks every step.
+- **No zero** ([[B216]]): a literal `0` is an `Int`, so `list.sum` of an empty list
+  panics (it starts from the first item) and `math.abs` writes `(- x x)`.
+- **Host objects** ([[B49]]): `translator.module-dir` takes a host function, typed
+  `Any`.
+- **What can't be said:** a program can't declare a constraint of its own (an ordering on
+  its records, a `show` of its own), nor give a built-in constraint to its own type.
+
+## Goals
+
+- An interface and its instances, declared in Candy, checked by the checker, the same
+  on both implementations.
+- `where` on a `sig`, several constraints on one variable.
+- The built-in constraints written as interfaces in `system.cdy`, the operators typed by
+  them; a number's zero.
+- Generic number code on Python checked at each step, as the interpreter's is.
+- Opaque host types.
+
+## Not goals
+
+- **`Collection`** ([[B34]]): one name for each collection's operations needs higher
+  kinds (`map` changes the item type), and `String` and `Map` don't fit `(f a)`; with
+  the kernel ([[B269]]) the library can try it without touching the translator. Left
+  open, *for now*.
+- **Higher kinds, associated types, default methods, instances for type constructors
+  with constraints of their own** (`(instance (Ord (List a)) (where (Ord a)))`): later,
+  each its own item (Question 7).
+- **`equatable` as a user interface:** `=` stays structural on every type but functions,
+  *lasting* (the epic's Question 12); it is a built-in interface no instance can be
+  written for.
+- **Overloaded literals** (Haskell's `fromInteger`): a literal keeps its type; generic
+  code writes `zero` (Question 9).
+
+## Proposal
+
+### An interface and an instance
+
+```candy
+(interface (Shape a)
+  (sig area (Fn (a) Double))
+  (sig name (Fn (a) String)))
+
+(deft Square ((side Double)))
+(instance (Shape Square)
+  (defn area (s) (* (get s side) (get s side)))
+  (defn name (_) "square"))
+
+(sig describe (Fn (a) String) (where (Shape a)))
+(defn describe (x) (format "{(name x)}: {(area x)}"))
+```
+
+An `interface` names one type variable and declares its operations, each a `sig` (a
+value too: `(sig zero a)`). An `instance` gives every operation for one type, a `defn`
+or `def` each, checked against the interface's `sig` with the type put in. An
+interface may require others (`(interface (Integer a) (requires (Number a)) ...)`), so
+a `where (Integer a)` gives `Number`'s operations too. An operation is a top-level name
+of the interface's module, `geometry.area` qualified, a call of it resolved by the type
+of its arguments (or, for a value like `zero`, of what is expected).
+
+### `where`
+
+`(sig f T (where (I a) (J b) ...))`: each type variable of `T` may have constraints;
+the checker checks the body with them (an operation of `I` on an `a` is allowed, and
+nothing else is), and each call of `f` with them met, at the end of the calling
+definition, when its types are known (as `check-compared` does for `equatable` today).
+A call whose type stays a variable passes its own constraint on, or is an error
+(`no instance of Shape for String`; an ambiguous one, `the type of x is never known: it
+needs Shape`).
+
+### The built-in constraints
+
+`system.cdy` declares `Number` (`+`, `-`, `*`, `zero`, `one`; the conversions stay
+built-ins, `to-int` and the rest, as conversions as an interface are later's),
+`Integer` (`quot`, `mod`), `Float` (`/`), `Comparable` (the orderings), `Appendable`
+(`++`), and their instances for the built-in types, bodiless (each spelled by
+`spelling.py`, as a built-in is). The operators keep their names and their rest
+parameters: `(sig + (Fn (a a (Rest a)) a) (where (Number a)))`. `equatable` is
+`Equatable`, built in, with no instance written (above). Whether the constraint
+variable names (`number`) stay as a shorthand is Question 5.
+
+### Dictionaries, after the checker (Question 3)
+
+A new pass, `elaborate` (after `type-check`, before `lower` and `interpret`), turns
+interfaces into plain Core: an interface is a record type of its operations, an
+instance a value of it (`Shape__Square`), a constrained function takes one more
+parameter per constraint, and each call passes the instance its types chose, or its own
+parameter in generic code. An operation on a known type is called directly, so
+non-generic code pays nothing: `(+ a b)` on `Int`s is today's checked `int_add`.
+`lower`, `emit` and the interpreter see only Core they know. On Python an instance is a
+`NamedTuple` of functions; generic `+` is the instance's, and `Number__Int`'s `add` is
+the checked one, so generic code checks each step. A Rust target would use traits
+instead, from the same Core before `elaborate`.
+
+### A number's zero ([[B216]])
+
+`Number` has `zero` and `one`, values chosen by the expected type: `list.sum` starts
+from `zero` (an empty list sums to it), `math.abs` compares with it.
+
+### Opaque host types ([[B49]])
+
+A bodiless `deft` in a declaration module, `(deft HostFn)`, is a type with no
+constructor and no fields, whose values only the host makes and takes: `module-dir`
+becomes `(Fn (HostFn) String)`. `=` and `show` on it are errors (it isn't data).
+
+## Pros and cons
+
+- **For:** the epic's type items close but `Collection`; one mechanism where there are
+  five special names and a constraint table; programs get constraints of their own; the
+  translator's generic code (few functions) checks overflow as the interpreter does;
+  `elaborate` keeps the back ends unchanged, and a Rust target free to use traits.
+- **Against:** the checker's biggest change since `type-checker`: predicates beside its
+  substitution, solved at a definition's end, with new errors (no instance,
+  ambiguous); dictionaries cost generic code a call per operation on Python (the
+  translator has almost none, the step measures it); the spec's constraint rules and
+  their 17 examples change; three new special forms.
+
+## Bootstrap
+
+Steps 1 to 3 add what a program can write, with nothing the translator's source uses:
+one commit and one `boot/NN` each. Step 4 retypes `system.cdy`'s operators by the
+interfaces, which the old `bin` reads from beside it: if the old `bin` can't read the
+new `system.cdy`, the step is staged `old-library`. If the constraint names go
+(Question 5), the library's 8 `sig`s and the translator's use are rewritten in the same
+step, by hand.
+
+## Steps
+
+1. **Declarations:** `interface`, `instance` and `where`, their shapes in `special.cdy`;
+   analysis into Core (`TInterface`, `TInstance`, a `sig`'s constraints); the checks an
+   instance needs (every operation, typed as the interface says, one instance per type
+   per interface, in the interface's module or the type's).
+2. **The checker:** constraints on a definition's type variables; an operation's call
+   resolved by its type; the constraints of a call solved at the definition's end;
+   errors for a missing instance and an ambiguous type.
+3. **`elaborate`:** dictionaries as plain Core; both implementations; spec examples
+   (`spec/26-interfaces.md`, a new file) run on both and pass `mypy --strict`.
+4. **The built-in constraints as interfaces:** `system.cdy`'s `Number`, `Integer`,
+   `Float`, `Comparable`, `Appendable`, `Equatable`; the operators typed by them;
+   `zero` and `one`; `list.sum` and `math.abs` on them; generic code checked at each
+   step on Python; `CONSTRAINTS` gone (or a shorthand, Question 5).
+5. **Opaque host types** ([[B49]]).
+6. **Docs:** CLAUDE.md, the epic's twelfth branch *done*; "Looking back".
+
+## Questions
+
+1. **Scope:** the mechanism, the built-in constraints on it, `zero`, overflow at each
+   step and opaque types, with `Collection` left for the kernel (proposed); or
+   `Collection` too (higher kinds, and the translator's ~700 list calls); or the
+   mechanism alone, the built-ins after.
+2. **The model:** nominal interfaces with explicit instances, Haskell's classes and
+   Rust's traits (proposed); or structural (Go: a type has an interface if it has its
+   operations), which needs no instance but can't give a value like `zero` and checks
+   by name.
+3. **Implementation:** dictionaries passed by a pass after the checker (proposed: the
+   back ends unchanged, generic code a call per operation); or each generic function
+   made once per type it is used at (monomorphized: no cost at run time, more code, and
+   a function used as a value at a variable type needs a dictionary anyway).
+4. **Syntax:** `interface`, `instance` and `(where (I a))` (proposed); or
+   `definterface` and `definstance`, as `defn`, `deft` and `defmacro` are named; or
+   Rust's `trait` and `impl`.
+5. **The constraint names:** `number`, `comparable` and the rest go, `where` the one way
+   (proposed: one spelling; 8 library `sig`s and 17 spec examples rewritten); or kept as
+   a shorthand for `(where (Number a))`, *lasting* (short, Elm's spelling).
+6. **The operators:** built-ins typed by the interfaces, called directly at a known type
+   and through the instance in generic code (proposed); or the interfaces' own
+   operations, `+` a name of `Number` (simpler to say, but every `+` would resolve
+   through the checker's instance search).
+7. **Instances for parameterised types:** for a type constructor with no constraint of
+   its own (`(instance (Shape (Box a)))`) in this branch, with constraints
+   (`(instance (Comparable (List a)) (where (Comparable a)))`) later, *for now*
+   (proposed); or both now.
+8. **Where an instance may be:** the interface's module or the type's (Rust's orphan
+   rule, proposed: one instance per type, found without a search); or anywhere, the
+   first imported winning.
+9. **A number's zero:** `zero` and `one` in `Number`, values chosen by the expected
+   type (proposed); or literals typed by what is expected, as Elm's `number` literals
+   are (`0` a `Long` where a `Long` is expected), which changes every literal's rule.
+10. **Opaque host types here** (proposed: small, and the epic lists them here); or left
+    to `porting-surface`.
