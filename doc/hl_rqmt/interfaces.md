@@ -1,6 +1,7 @@
 # Interfaces: the mechanism (HLD)
 
-**Status: draft (2026-12-01), for the owner's review; for branch `interfaces`. Epic:
+**Status: accepted (2026-12-01), with the answers to its questions, as proposed (tasks
+[[B270]] to [[B275]]); for branch `interfaces`. Epic:
 `python_complete.md` (its twelfth branch). After tag `patterns`.** Interfaces as a
 mechanism of the language: an interface declares operations over a type, an instance
 gives them for one type, and a `sig` constrains its type variables with `where`. The
@@ -175,33 +176,43 @@ step, by hand.
    step and opaque types, with `Collection` left for the kernel (proposed); or
    `Collection` too (higher kinds, and the translator's ~700 list calls); or the
    mechanism alone, the built-ins after.
+   *Answer (2026-12-01, the owner): as proposed.*
 2. **The model:** nominal interfaces with explicit instances, Haskell's classes and
    Rust's traits (proposed); or structural (Go: a type has an interface if it has its
    operations), which needs no instance but can't give a value like `zero` and checks
    by name.
+   *Answer (2026-12-01, the owner): as proposed.*
 3. **Implementation:** dictionaries passed by a pass after the checker (proposed: the
    back ends unchanged, generic code a call per operation); or each generic function
    made once per type it is used at (monomorphized: no cost at run time, more code, and
    a function used as a value at a variable type needs a dictionary anyway).
+   *Answer (2026-12-01, the owner): as proposed.*
 4. **Syntax:** `interface`, `instance` and `(where (I a))` (proposed); or
    `definterface` and `definstance`, as `defn`, `deft` and `defmacro` are named; or
    Rust's `trait` and `impl`.
+   *Answer (2026-12-01, the owner): as proposed.*
 5. **The constraint names:** `number`, `comparable` and the rest go, `where` the one way
    (proposed: one spelling; 8 library `sig`s and 17 spec examples rewritten); or kept as
    a shorthand for `(where (Number a))`, *lasting* (short, Elm's spelling).
+   *Answer (2026-12-01, the owner): as proposed.*
 6. **The operators:** built-ins typed by the interfaces, called directly at a known type
    and through the instance in generic code (proposed); or the interfaces' own
    operations, `+` a name of `Number` (simpler to say, but every `+` would resolve
    through the checker's instance search).
+   *Answer (2026-12-01, the owner): as proposed.*
 7. **Instances for parameterised types:** for a type constructor with no constraint of
    its own (`(instance (Shape (Box a)))`) in this branch, with constraints
    (`(instance (Comparable (List a)) (where (Comparable a)))`) later, *for now*
    (proposed); or both now.
+   *Answer (2026-12-01, the owner): as proposed.*
 8. **Where an instance may be:** the interface's module or the type's (Rust's orphan
    rule, proposed: one instance per type, found without a search); or anywhere, the
    first imported winning.
+   *Answer (2026-12-01, the owner): as proposed.*
 9. **A number's zero:** `zero` and `one` in `Number`, values chosen by the expected
    type (proposed); or literals typed by what is expected, as Elm's `number` literals
    are (`0` a `Long` where a `Long` is expected), which changes every literal's rule.
+   *Answer (2026-12-01, the owner): as proposed.*
 10. **Opaque host types here** (proposed: small, and the epic lists them here); or left
     to `porting-surface`.
+    *Answer (2026-12-01, the owner): as proposed.*

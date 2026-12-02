@@ -470,6 +470,11 @@ brackets:
     step, not only at its result (`numbers.md`, Question 2); then perhaps wrapping
     arithmetic as a type of its own, conversions as an interface, and number types a
     program defines. Perhaps an HLD with branches of its own. (T, L size)
+    *Planned (`interfaces.md`, accepted 2026-12-01):* the mechanism (`interface`,
+    `instance`, `where`), the built-in constraints as interfaces, the constraint names
+    gone; `zero` and `one` ([[B216]]); instances passed by a pass after the checker
+    (`elaborate`), so generic number code checks each step on Python; opaque host types
+    ([[B49]]). `Collection` ([[B34]]) left for the kernel ([[B269]]).
 13. **`porting-surface`:** what is left of `Any` ([[B18]]), fixed or decided *lasting*,
     most of it gone with 11 and 12; the per-target files (`system`, spelling, runtime,
     spec extensions) in a layout a second target fills in; the porting surface's own

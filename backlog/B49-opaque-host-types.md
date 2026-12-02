@@ -35,3 +35,5 @@ gives, so it is typed `(Fn (Any) String)`. Fix: opaque types. From
   ```
 - 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `interfaces`
   (`python_complete.md`, "The branches").
+- 2026-12-01, Claude: planned in `interfaces` step 5 (`doc/hl_rqmt/interfaces.md`, accepted): a
+  bodiless `deft` in a declaration module, an opaque type.

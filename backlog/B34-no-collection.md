@@ -31,3 +31,5 @@ and `doc/archive/leaks_system_prelude.md` ("Built-ins typed `Any`").
 
 - 2026-11-25, the owner: to be fixed before the epic ends (its exit test), in `interfaces`
   (`python_complete.md`, "The branches").
+- 2026-12-01, Claude: not in `interfaces` (`doc/hl_rqmt/interfaces.md`, Question 1): the
+  per-collection modules stay, *for now*; `Collection` waits for the kernel ([[B269]]).
