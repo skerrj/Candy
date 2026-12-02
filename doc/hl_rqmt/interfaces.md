@@ -158,6 +158,20 @@ step, by hand.
    analysis into Core (`TInterface`, `TInstance`, a `sig`'s constraints); the checks an
    instance needs (every operation, typed as the interface says, one instance per type
    per interface, in the interface's module or the type's).
+   *Done (2026-12-01). As built:* `special.cdy` declares `interface` and `instance`, and
+   `sig` takes an optional last form, its `where`. Core has three new `Top`s,
+   `TInterface` (its type variable, its `requires` and its operations' types),
+   `TInstance` (the interface's key, the type, its definitions, a `TDef` or `TDefn` each,
+   typed `Any` until the checker) and `TWhere` (a `sig`'s constraints, each a `Pred`, an
+   interface's key and a type), and the table a new `Entry`, `Interface`; an operation is
+   a `Value` of the interface's module. The checks are `core.cdy`'s (`top-interface`,
+   `top-instance`, `where-preds`), but one instance per type per interface, which is the
+   whole program's (`check-instances`, `check.cdy`). An instance's definitions typed as
+   the interface says moves to step 2, which has the types. *For now* `type-check` sets
+   the three aside after that check (`is-interface-top`), so an operation is a name with
+   no definition, until steps 2 and 3. `spec/26-interfaces.md` is new, a draft: its
+   error tables pass, its `run` examples wait for step 3. `sig`'s shape message is
+   `(sig Name Type [Form])`. The translator translates itself in 1.63 s (1.57 before).
 2. **The checker:** constraints on a definition's type variables; an operation's call
    resolved by its type; the constraints of a call solved at the definition's end;
    errors for a missing instance and an ambiguous type.

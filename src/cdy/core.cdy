@@ -98,12 +98,24 @@
 
 ;; A definition's `module` is the module that defines it ("" in macro code), and a sum's
 ;; variants are its module's too.
+;; A constraint (doc/hl_rqmt/interfaces.md): the interface, by key (global-key), on a type,
+;; `(Shape a)`.
+(deft Pred ((iface String) (t CType)))
+
 (deft Top
   (TDeft ((module String) (name String) (tvars (List String)) (fields (List (Tup String CType)))))
   (TDeftSum ((module String) (name String) (tvars (List String)) (variants (List Variant))))
   (TDef ((module String) (name String) (init Expr) (t CType) (pos Pos)))
   (TDefn ((module String) (name String) (params (List Expr)) (body Expr) (t CType) (pos Pos)))
-  (TExpr ((expr Expr))))
+  (TExpr ((expr Expr)))
+  ;; (interface (Name tvar) (requires (I tvar) ...) (sig op Type) ...): its operations, each
+  ;; a top-level name of the module (a Value), typed with `tvar` constrained by it.
+  (TInterface ((module String) (name String) (tvar String) (requires (List Pred)) (ops (List (Tup String CType))) (pos Pos)))
+  ;; (instance (Iface Type) (defn op ...) ...): its definitions, a TDef or TDefn each, named
+  ;; for the operation, typed by the checker from the interface's sig.
+  (TInstance ((module String) (iface String) (t CType) (defs (List Top)) (pos Pos)))
+  ;; A sig's (where (I a) ...), for the definition `name`.
+  (TWhere ((module String) (name String) (preds (List Pred)))))
 
 (sig NIL Expr)
 (def NIL (Prim "nil" NOWHERE ANY))
@@ -129,7 +141,9 @@
    ;; names"); and the macro file's stem, whose names (its helpers, which run only while
    ;; translating) can't be in a template, or "".
    (marks (Map String Bool))
-   (helpers String)))
+   (helpers String)
+   ;; The module being analysed, its stem ("" for the top module).
+   (module String)))
 
 ;; `scope` analysing a form at `pos` (unless that's NOWHERE).
 (sig at-pos (Fn (Scope Pos) Scope))
@@ -243,7 +257,9 @@
   (Elsewhere ((module String)))
   (Unlisted ((module String)))
   (Private ((module String)))
-  (Clash ((modules (List String)))))
+  (Clash ((modules (List String))))
+  ;; An interface, with its type variable and its operations' names.
+  (Interface ((module String) (name String) (tvar String) (ops (List String)))))
 
 ;; The name of `e` in its module; "" for a name defined elsewhere, or by two imports.
 (sig entry-name (Fn (Entry) String))
@@ -254,6 +270,7 @@
     ((Record _ g _ _) g)
     ((Sum _ g _ _) g)
     ((VariantOf _ g _ _ _) g)
+    ((Interface _ g _ _) g)
     (else "")))
 
 ;; The module that defines `e`; "" for a name defined by two imports.
@@ -268,6 +285,7 @@
     ((Elsewhere m) m)
     ((Unlisted m) m)
     ((Private m) m)
+    ((Interface m _ _ _) m)
     ((Clash _) "")))
 
 ;; Whether the top-level name `name` is a value: a def or defn, a record's constructor, or a
@@ -507,7 +525,7 @@
     ((= head "quo") (an-quo args scope n))
     ((= head "quasi") (an-quasi args scope n))
     ((contains head (List "unq" "unq-sp")) (fail (located scope (format "{head}: only inside quasi"))))
-    ((contains head (List "def" "defn" "deft" "sig" "private" "import" "import-macros" "defmacro"))
+    ((contains head (List "def" "defn" "deft" "sig" "private" "import" "import-macros" "defmacro" "interface" "instance"))
       (fail (located scope (format "{head} is only allowed at top level"))))
     (else (fail (located scope (format "{head} is not supported by the Candy translator yet"))))))
 
@@ -1417,9 +1435,37 @@
             (let ((name (sym-name (at items 1))))
               (add-entry name (form-pos (at items 1)) (Value stem name) acc)))
           ((= head "deft") (add-deft items stem acc))
+          ((= head "interface") (add-interface items stem acc))
           (else acc))))
     map.empty
     forms))
+
+;; `acc` with the interface `items` defines: its name, and its operations' (each a Value).
+(sig add-interface (Fn ((List Form) String (Map String Entry)) (Map String Entry)))
+(defn add-interface (items stem acc)
+  (let ((head (list-items (at items 1)))
+        (name (if (= (len head) 2) (sym-name (at head 0)) ""))
+        (tvar (if (= (len head) 2) (sym-name (at head 1)) ""))
+        (ops (interface-ops (drop 2 items)))
+        (pos (form-pos (at items 1))))
+    (if (= name "")
+      acc
+      (fold
+        (fn (a op) (add-entry op pos (Value stem op) a))
+        (add-entry name pos (Interface stem name tvar ops) acc)
+        ops))))
+
+;; The names an interface's body `forms` declare, (sig op Type) each.
+(sig interface-ops (Fn ((List Form)) (List String)))
+(defn interface-ops (forms)
+  (concat
+    (map
+      (fn (f)
+        (let ((items (list-items f)))
+          (if (and (= (len items) 3) (= (sym-name (at items 0)) "sig") (!= (sym-name (at items 1)) ""))
+            (List (sym-name (at items 1)))
+            empty-list)))
+      forms)))
 
 ;; `acc` with the deft `items` defines: a record, or a sum and its variants.
 (sig add-deft (Fn ((List Form) String (Map String Entry)) (Map String Entry)))
@@ -1471,7 +1517,7 @@
 (defn analyse-module (forms own imports elsewhere builtins macros quoting helpers)
   (let ((names (with-own (with-imports imports (with-system builtins (elsewhere-entries elsewhere))) own))
         (qualifiers (qualifiers-of imports (map.set map.empty SYSTEM true)))
-        (scope (Scope map.empty NOWHERE macros quoting names qualifiers builtins (marks-of quoting own imports helpers) helpers))
+        (scope (Scope map.empty NOWHERE macros quoting names qualifiers builtins (marks-of quoting own imports helpers) helpers (get own stem)))
         (prog (analyse-tops forms scope (Prog empty-list map.empty 0 (def-names forms) map.empty))))
     (rename-tops (get prog out) names)))
 
@@ -1623,7 +1669,10 @@
       (TDeftSum (top-module name names) name tvars (rename-variants variants names)))
     ((TDef _ name init t pos) (TDef (top-module name names) name init (rename-type t names) pos))
     ((TDefn _ name params body t pos) (TDefn (top-module name names) name params body (rename-type t names) pos))
-    ((TExpr _) top)))
+    ((TExpr _) top)
+    ((TInterface _ name tvar requires ops pos) (TInterface (top-module name names) name tvar requires ops pos))
+    ((TInstance _ _ _ _ _) top)
+    ((TWhere _ name preds) (TWhere (top-module name names) name preds))))
 
 (sig rename-variants (Fn ((List Variant) (Map String Entry)) (List Variant)))
 (defn rename-variants (variants names)
@@ -1686,6 +1735,8 @@
       ((= head "def") (top-def items here prog))
       ((= head "defn") (top-defn items here prog))
       ((= head "deft") (top-deft items here prog))
+      ((= head "interface") (top-interface items here prog))
+      ((= head "instance") (top-instance items here prog))
       ((= head "private") prog)
       (else
         (let (((Tup e n) (analyse-expr form here (get prog n))))
@@ -1705,7 +1756,7 @@
 
 (sig top-sig (Fn ((List Form) Scope Prog) Prog))
 (defn top-sig (items scope prog)
-  (let ((name (if (= (len items) 3) (sym-name (at items 1)) "")))
+  (let ((name (if (contains (len items) (List 3 4)) (sym-name (at items 1)) "")))
     (cond
       ((= name "") (fail (located scope "sig: expected (sig name Type)")))
       ((not (map.has (get prog defs) name))
@@ -1714,8 +1765,183 @@
       ((map.has (get prog sigs) name) (fail (located scope (format "more than one sig for {name}"))))
       (else
         (let ((t (analyse-type (at items 2)))
-              (checked (check-sig-type t scope)))
-          (assoc prog sigs (map.set (get prog sigs) name t)))))))
+              (checked (check-sig-type t scope))
+              (with-sig (assoc prog sigs (map.set (get prog sigs) name t))))
+          (if (= (len items) 4)
+            (add-top with-sig (TWhere "" name (where-preds (at items 3) (type-var-names t) scope)) (get prog n))
+            with-sig))))))
+
+;; --- interfaces (doc/hl_rqmt/interfaces.md) ---
+
+;; A sig's (where (I a) ...): each a constraint on one of `tvars`, the sig's type's
+;; variables.
+(sig where-preds (Fn (Form (List String) Scope) (List Pred)))
+(defn where-preds (form scope-tvars scope)
+  (let ((items (list-items form)))
+    (if (or (< (len items) 2) (!= (sym-name (at items 0)) "where"))
+      (fail (located scope "sig: expected (sig name Type (where (Interface a) ...))"))
+      (map (fn (p) (pred-of p scope-tvars "where" "one of the sig's type variables" scope)) (rest items)))))
+
+;; The constraint `(I a)`, `a` one of `tvars` (`whose`, for the error); `what` (where,
+;; requires) starts an error.
+(sig pred-of (Fn (Form (List String) String String Scope) Pred))
+(defn pred-of (form tvars what whose scope)
+  (let ((items (list-items form))
+        (iface (if (= (len items) 2) (sym-name (at items 0)) ""))
+        (tvar (if (= (len items) 2) (sym-name (at items 1)) "")))
+    (cond
+      ((or (= iface "") (= tvar "")) (fail (located scope (format "{what}: a constraint is (Interface a)"))))
+      ((not (contains tvar tvars)) (fail (located scope (format "{what}: {tvar} isn't {whose}"))))
+      (else (Pred (interface-key iface scope) (TVar tvar))))))
+
+;; The key of the interface `name`, as this module sees it; an error if it isn't one.
+(sig interface-key (Fn (String Scope) String))
+(defn interface-key (name scope)
+  (cond
+    ((!= (use-error name scope) "") (fail (located scope (use-error name scope))))
+    ((is-interface name scope)
+      (let (((Tup m own) (global-ref name (get scope names)))) (global-key m own)))
+    (else (fail (located scope (format "{name} is not an interface"))))))
+
+;; Whether `name` is an interface the module defines or imports.
+(sig is-interface (Fn (String Scope) Bool))
+(defn is-interface (name scope)
+  (and (map.has (get scope names) name)
+       (match (map.at (get scope names) name) ((Interface _ _ _ _) true) (else false))))
+
+;; The type variables in `t`, in order, each once.
+(sig type-var-names (Fn (CType) (List String)))
+(defn type-var-names (t)
+  (fold (fn (acc v) (if (contains v acc) acc (++ acc (List v)))) NO_NAMES (all-type-vars t)))
+
+(sig all-type-vars (Fn (CType) (List String)))
+(defn all-type-vars (t)
+  (match t
+    ((TVar v) (List v))
+    ((TCon _ _ args) (concat (map all-type-vars args)))
+    ((TFn params ret) (++ (concat (map all-type-vars params)) (all-type-vars ret)))))
+
+;; (interface (Name tvar) (requires (I tvar) ...) (sig op Type) ...).
+(sig top-interface (Fn ((List Form) Scope Prog) Prog))
+(defn top-interface (items scope prog)
+  (let ((head (list-items (at items 1)))
+        (name (if (= (len head) 2) (sym-name (at head 0)) ""))
+        (tvar (if (= (len head) 2) (sym-name (at head 1)) ""))
+        (body (drop 2 items)))
+    (cond
+      ((or (= name "") (= tvar ""))
+        (fail (located scope "interface: expected (interface (Name a) (sig op Type) ...)")))
+      ((not (is-upper name)) (fail (located scope (format "interface: names are Capitalised, not {name}"))))
+      ((not (is-lower tvar)) (fail (located scope (format "interface {name}: {tvar} must be a type variable"))))
+      ((!= (constraint-of tvar) "")
+        (fail (located scope (format "interface {name}: {tvar} is a constraint's name; use another"))))
+      ((= (len (interface-ops body)) 0)
+        (fail (located scope (format "interface {name}: needs at least one operation, (sig op Type)"))))
+      (else
+        (let ((requires (concat (map (fn (f) (interface-requires f name tvar scope)) body)))
+              (ops (concat (map (fn (f) (interface-op f name tvar scope)) body))))
+          (add-top prog (TInterface "" name tvar requires ops (get scope here)) (get prog n)))))))
+
+;; The constraints a body form `(requires (I tvar) ...)` adds; none for a sig.
+(sig interface-requires (Fn (Form String String Scope) (List Pred)))
+(defn interface-requires (form name tvar scope)
+  (let ((items (list-items form))
+        (head (if (> (len items) 0) (sym-name (at items 0)) "")))
+    (cond
+      ((= head "sig") empty-list)
+      ((and (= head "requires") (> (len items) 1))
+        (map (fn (p) (pred-of p (List tvar) (format "interface {name}: requires") (format "its type variable, {tvar}") scope)) (rest items)))
+      (else
+        (fail (located scope (format "interface {name}: expected (sig op Type) or (requires (Interface {tvar}) ...)")))))))
+
+;; The operation a body form `(sig op Type)` declares, its type checked as a sig's and
+;; holding `tvar`; none for a requires.
+(sig interface-op (Fn (Form String String Scope) (List (Tup String CType))))
+(defn interface-op (form name tvar scope)
+  (let ((items (list-items form)))
+    (if (= (sym-name (at items 0)) "requires")
+      empty-list
+      (let ((op (if (= (len items) 3) (sym-name (at items 1)) ""))
+            (t (if (= op "") ANY (analyse-type (at items 2))))
+            (checked (and (!= op "") (check-sig-type t scope))))
+        (cond
+          ((= op "") (fail (located scope (format "interface {name}: expected (sig op Type)"))))
+          ((not (contains tvar (type-var-names t)))
+            (fail (located scope (format "interface {name}: the type of {op} doesn't hold {tvar}"))))
+          (else (List (Tup op (rename-type t (get scope names))))))))))
+
+;; (instance (Iface Type) (defn op (params) body) (def op init) ...): one definition per
+;; operation of the interface, each once (their types are the checker's); the type a
+;; type, its arguments type variables, each once (*for now*, Question 7); defined in the
+;; module of the interface or of the type (the orphan rule, Question 8).
+(sig top-instance (Fn ((List Form) Scope Prog) Prog))
+(defn top-instance (items scope prog)
+  (let ((head (list-items (at items 1)))
+        (iname (if (= (len head) 2) (sym-name (at head 0)) "")))
+    (if (= iname "")
+      (fail (located scope "instance: expected (instance (Interface Type) (defn op ...) ...)"))
+      (let ((key (interface-key iname scope))
+            (entry (map.at (get scope names) iname))
+            (ops (match entry ((Interface _ _ _ ops) ops) (else empty-list)))
+            (written (analyse-type (at head 1)))
+            (checked (check-type written scope))
+            (t (rename-type written (get scope names)))
+            (tname (instance-type-name t iname scope))
+            (what (format "instance {iname} for {tname}"))
+            (orphan
+              (if (or (= (entry-module entry) (get scope module)) (= (tcon-module t) (get scope module)))
+                true
+                (fail (located scope (format "{what}: an instance is defined with its interface or its type")))))
+            ((Tup defs n1) (instance-defs (drop 2 items) ops what scope (get prog n))))
+        (add-top prog (TInstance (get scope module) key t defs (get scope here)) n1)))))
+
+;; The name of an instance's type `t`, which must be a type whose arguments are type
+;; variables, each once.
+(sig instance-type-name (Fn (CType String Scope) String))
+(defn instance-type-name (t iname scope)
+  (match t
+    ((TCon _ name args)
+      (let ((vars (filter (fn (a) (match a ((TVar _) true) (else false))) args)))
+        (if (and (= (len vars) (len args)) (= (len (type-var-names t)) (len args)))
+          name
+          (fail (located scope (format "instance {iname} for {name}: the type's arguments are type variables, each once"))))))
+    (else (fail (located scope (format "instance {iname}: the type must be a named type, not a type variable or a function"))))))
+
+(sig tcon-module (Fn (CType) String))
+(defn tcon-module (t) (match t ((TCon m _ _) m) (else "")))
+
+;; An instance's definitions, analysed, each an operation of `ops`, all of them once.
+(sig instance-defs (Fn ((List Form) (List String) String Scope Int) (Tup (List Top) Int)))
+(defn instance-defs (forms ops what scope n)
+  (let ((names (map (fn (f) (let ((items (list-items f))) (if (> (len items) 1) (sym-name (at items 1)) ""))) forms))
+        (unknown (filter (fn (x) (not (contains x ops))) names))
+        (twice (filter (fn (x) (> (len (filter (fn (y) (= y x)) names)) 1)) names))
+        (missing (filter (fn (x) (not (contains x names))) ops)))
+    (cond
+      ((> (len unknown) 0) (fail (located scope (format "{what}: {(at unknown 0)} is not an operation of the interface"))))
+      ((> (len twice) 0) (fail (located scope (format "{what}: {(at twice 0)} is defined twice"))))
+      ((> (len missing) 0) (fail (located scope (format "{what}: no definition of {(at missing 0)}"))))
+      (else
+        (let (((Tup k defs) (map-acc (fn (k f) (let (((Tup d k1) (instance-def f what scope k))) (Tup k1 d))) n forms)))
+          (Tup defs k))))))
+
+;; One of an instance's definitions, (defn op (params) body) or (def op init).
+(sig instance-def (Fn (Form String Scope Int) (Tup Top Int)))
+(defn instance-def (form what scope n)
+  (let ((items (list-items form))
+        (head (if (> (len items) 0) (sym-name (at items 0)) ""))
+        (here (at-pos scope (form-pos form))))
+    (cond
+      ((and (= head "defn") (= (len items) 4))
+        (let (((Tup params inner n1 wraps) (bind-params (list-items (at items 2)) here n))
+              ((Tup body0 n2) (analyse-expr (at items 3) inner n1)))
+          (if (= (len params) 0)
+            (fail (located here (format "{what}: at least one argument is needed")))
+            (Tup (TDefn (get scope module) (sym-name (at items 1)) params (with-param-pats wraps body0 (get here here)) ANY (get here here)) n2))))
+      ((and (= head "def") (= (len items) 3))
+        (let (((Tup init n1) (analyse-expr (at items 2) here n)))
+          (Tup (TDef (get scope module) (sym-name (at items 1)) init ANY (get here here)) n1)))
+      (else (fail (located here (format "{what}: expected (defn op (args+) body) or (def op init)")))))))
 
 ;; A sig's type, checked: a function type's last argument may be `(Rest t)` (a rest
 ;; parameter, types.rest), and nothing else may.

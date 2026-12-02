@@ -27,5 +27,5 @@ an `Int` whatever the list holds.
 - 2026-11-26, Claude: `math.abs` works round the missing zero (`numbers` step 4): its zero,
   `(- x x)`, is not a number for an infinite `x`, so it tests the sign as a `Double` and
   makes infinity as `(* x x)`. A zero of the type would make it one line again.
-- 2026-12-01, Claude: planned in `interfaces` step 4 (`doc/hl_rqmt/interfaces.md`, accepted): `zero`
-  and `one` in `Number`.
+- 2026-12-01, Claude: planned in `interfaces` step 4 (`doc/hl_rqmt/interfaces.md`,
+  accepted): `zero` and `one` in `Number`.

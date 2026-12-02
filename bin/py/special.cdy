@@ -25,7 +25,9 @@
 ;; --- definitions ---
 (special def (Name Expr))
 (special defn (Name (List Pattern) Expr))
-(special sig (Name Type))
+(special sig (Name Type (Opt Form)))
+(special interface (Form (Rest Form)))
+(special instance (Form (Rest Expr)))
 (special deft (Form (Rest Form)))
 (special private ((Rest Name)))
 

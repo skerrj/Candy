@@ -59,7 +59,7 @@ By kind, then priority.
 
 | Item | | Kind | State | Priority |
 |---|---|---|---|---|
-| [B270](B270-interfaces-declarations.md) | interfaces step 1: declarations | task | open | normal |
+| [B270](B270-interfaces-declarations.md) | interfaces step 1: declarations | task | review | normal |
 | [B271](B271-interfaces-checker.md) | interfaces step 2: the checker | task | open | normal |
 | [B272](B272-interfaces-elaborate.md) | interfaces step 3: elaborate | task | open | normal |
 | [B273](B273-interfaces-builtin-constraints.md) | interfaces step 4: the built-in constraints | task | open | normal |

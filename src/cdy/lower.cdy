@@ -398,7 +398,12 @@
             ;; A variadic defn's self call would rebind its rest parameter from a list.
             (SFunc m name params (if (is-variadic t) stmts (loop-tail-calls (global-key m name) params stmts (returns-unit t))) t))
           n1)))
-    ((TExpr e) (effect e n))))
+    ((TExpr e) (effect e n))
+    ;; Interfaces are plain Core by now (check.cdy, is-interface-top).
+    (else (Tup NO_STMTS n))))
+
+(sig NO_STMTS (List Stmt))
+(def NO_STMTS empty-list)
 
 ;; --- self tail calls ---
 

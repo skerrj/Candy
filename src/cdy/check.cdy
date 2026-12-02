@@ -75,13 +75,67 @@
 ;; `tops`, a whole program (every module's, each name with its module), if it
 ;; type-checks; else fail with the first type error.
 (sig type-check (Fn ((List Top) (Map String Builtin)) (List Top)))
-(defn type-check (tops builtins)
-  (let (((Tup typed-tops errors) (check-program tops builtins))
+(defn type-check (tops0 builtins)
+  (let ((instance-errors (check-instances tops0))
+        (checked-instances (if (> (len instance-errors) 0) (fail (at instance-errors 0)) true))
+        (tops (filter (fn (top) (not (is-interface-top top))) tops0))
+        ((Tup typed-tops errors) (check-program tops builtins))
         (order-errors (if (= (len errors) 0) (check-order tops (order-of tops) map.empty) empty-list)))
     (cond
       ((> (len errors) 0) (fail (at errors 0)))
       ((> (len order-errors) 0) (fail (at order-errors 0)))
       (else typed-tops))))
+
+;; --- interfaces (doc/hl_rqmt/interfaces.md) ---
+
+;; Whether `top` declares an interface, an instance or a sig's constraints: set aside
+;; after their checks, *for now*, until the checker resolves them (interfaces step 2) and
+;; elaborate makes them plain Core (step 3).
+(sig is-interface-top (Fn (Top) Bool))
+(defn is-interface-top (top)
+  (match top
+    ((TInterface _ _ _ _ _ _) true)
+    ((TInstance _ _ _ _ _) true)
+    ((TWhere _ _ _) true)
+    (else false)))
+
+;; An error for each instance of an interface for a type that has one already.
+(sig check-instances (Fn ((List Top)) (List String)))
+(defn check-instances (tops)
+  (let (((Tup _seen errors)
+          (fold
+            (fn (acc top)
+              (let (((Tup seen errs) acc))
+                (match top
+                  ((TInstance _ iface t _ pos)
+                    (let ((key (format "{iface} {(instance-key t)}")))
+                      (if (map.has seen key)
+                        (Tup seen (++ errs (List (format "{(pos-text pos)}instance {(key-name iface)} for {(key-name (instance-key t))}: there is one already, at {(map.at seen key)}"))))
+                        (Tup (map.set seen key (pos-text0 pos)) errs))))
+                  (else acc))))
+            (Tup NO_SEEN NO_ERRORS)
+            tops)))
+    errors))
+
+(sig NO_SEEN (Map String String))
+(def NO_SEEN map.empty)
+(sig NO_ERRORS (List String))
+(def NO_ERRORS empty-list)
+
+;; An instance's type, by its key: `geometry.Square`.
+(sig instance-key (Fn (CType) String))
+(defn instance-key (t) (match t ((TCon m name _) (global-key m name)) (else "")))
+
+;; The name in a key, `Shape` for `geometry.Shape`.
+(sig key-name (Fn (String) String))
+(defn key-name (key)
+  (let ((parts (string.split key ".")))
+    (at parts (- (len parts) 1))))
+
+;; `pos` as `file:line:col`, without pos-text's trailing ": ".
+(sig pos-text0 (Fn (Pos) String))
+(defn pos-text0 (pos)
+  (let ((t (pos-text pos))) (if (< (string.len t) 2) t (string.slice t 0 (- (string.len t) 2)))))
 
 ;; `tops` typed, and the type errors in them, in order.
 (sig check-program (Fn ((List Top) (Map String Builtin)) (Tup (List Top) (List String))))
@@ -1276,7 +1330,7 @@
     ((TDeftSum m _ _ variants) (map (fn (v) (global-key m (get v name))) variants))
     ((TDef m name _ _ _) (List (global-key m name)))
     ((TDefn m name _ _ _ _) (List (global-key m name)))
-    ((TExpr _) empty-list)))
+    (else empty-list)))
 
 ;; The order errors in `tops`, run in order: a def's initial value, or a top-level
 ;; expression, runs when the program starts, so each top-level name it uses must be

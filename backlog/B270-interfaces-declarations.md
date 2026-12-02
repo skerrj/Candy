@@ -1,10 +1,10 @@
 # B270: interfaces step 1: declarations
 
 kind: task
-state: open
+state: review
 priority: normal
 found: interfaces, 2026-12-01
-fixed:
+fixed: interfaces, 2026-12-01
 where: `src/cdy/special.cdy`, `src/cdy/core.cdy`
 refs: 
 
@@ -15,3 +15,5 @@ per type per interface, in the interface's module or the type's).
 ## Notes
 
 - 2026-12-01, Claude: filed on the HLD's acceptance (the owner, 2026-12-01).
+- 2026-12-01, Claude: done (`interfaces.md`, step 1, "As built"); an instance's
+  definitions checked against the interface's types moved to step 2 ([[B271]]).

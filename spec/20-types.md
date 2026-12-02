@@ -84,6 +84,8 @@ annotation, and `mypy --strict` checks the translation. *Tested in*
 one, anywhere before its definition, one per name. `(def name init)` defines a value; the
 initial value is required. Both are top level only (`10-programs.md`), and a name is
 defined once. A `def` is a constant (*lasting*, [[programs.top-level]]).
+A `sig` may end with `(where (Interface a) ...)`, constraining its type variables
+([[interfaces.where]]).
 
 A top-level function can call one defined after it, but a value is only there once its
 `def` has run (forms run in order), so using it earlier is an error
@@ -105,8 +107,8 @@ A top-level function can call one defined after it, but a value is only there on
 
 ```candy errors
 (def x 1) => x needs a (sig x Type)
-(sig x) => sig: expected (sig Name Type)
-(sig 1 Int) => sig: expected (sig Name Type)
+(sig x) => sig: expected (sig Name Type [Form])
+(sig 1 Int) => sig: expected (sig Name Type [Form])
 (sig y Int) => sig for y, but no def or defn of y in this file
 (sig x Int) (def x 1) (sig x Int) => sig for x comes after its definition
 (sig x Int) (sig x Int) (def x 1) => more than one sig
