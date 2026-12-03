@@ -154,7 +154,7 @@
     ((VChar x) (cmp op x (char-of b)))
     (else (fail "internal error: interp: a comparison of values that aren't comparable"))))
 
-(sig cmp (Fn (String comparable comparable) Bool))
+(sig cmp (Fn (String a a) Bool) (where (Comparable a)))
 (defn cmp (op x y) (cond ((= op "<") (< x y)) ((= op ">") (> x y)) ((= op "<=") (<= x y)) (else (>= x y))))
 
 ;; The value for `key` in `m`, or a panic naming the key (library.errors).

@@ -1071,14 +1071,13 @@
       ;; bind-equatable and check-compared).
       (Tup "equatable" empty-list))))
 
-;; The constraint a type variable's name carries, or "": a sig's `number2` is `number`'s,
-;; and a fresh variable the checker made from one is named `?N:number` (check.cdy's
-;; header: the checker's own encoding, not Candy syntax).
+;; The constraint a type variable's name carries, or "": a sig's variable a built-in
+;; interface constrains is named `a:number` (with-constraints), and a fresh variable the
+;; checker makes from one `?N:number`: the translator's own encoding, not Candy syntax.
 (sig constraint-of (Fn (String) String))
 (defn constraint-of (name)
-  (let ((parts (string.split name ":"))
-        (base (if (= (len parts) 2) (at parts 1) (trim-digits name))))
-    (if (map.has CONSTRAINTS base) base "")))
+  (let ((parts (string.split name ":")))
+    (if (and (= (len parts) 2) (map.has CONSTRAINTS (at parts 1))) (at parts 1) "")))
 
 ;; Whether every type the constraint `a` takes, `b` takes too: every constraint's are
 ;; `equatable`, but `appendable`'s, whose lists may hold functions.
@@ -1132,12 +1131,6 @@
     ((TVar v) (if (map.has names v) (TVar (map.at names v)) t))
     ((TCon m n args) (TCon m n (map (fn (a) (rename-tvars a names)) args)))
     ((TFn ps r) (TFn (map (fn (p) (rename-tvars p names)) ps) (rename-tvars r names)))))
-
-(sig trim-digits (Fn (String) String))
-(defn trim-digits (s)
-  (if (and (> (string.len s) 0) (contains (string.slice s (- (string.len s) 1) (string.len s)) (List "0" "1" "2" "3" "4" "5" "6" "7" "8" "9")))
-    (trim-digits (string.slice s 0 (- (string.len s) 1)))
-    s))
 
 
 ;; --- top level ---
@@ -1378,7 +1371,7 @@
   (let ((items (list-items form))
         (head (if (> (len items) 0) (sym-name (at items 0)) "")))
     (cond
-      ((= head "sig") (not (and (= (len items) 3) (map.has defined (sym-name (at items 1))))))
+      ((= head "sig") (not (and (contains (len items) (List 3 4)) (map.has defined (sym-name (at items 1))))))
       ((= head "deft") (= (len items) 2))
       (else false))))
 
@@ -1961,8 +1954,6 @@
         (fail (located scope "interface: expected (interface (Name a) (sig op Type) ...)")))
       ((not (is-upper name)) (fail (located scope (format "interface: names are Capitalised, not {name}"))))
       ((not (is-lower tvar)) (fail (located scope (format "interface {name}: {tvar} must be a type variable"))))
-      ((!= (constraint-of tvar) "")
-        (fail (located scope (format "interface {name}: {tvar} is a constraint's name; use another"))))
       ((= (len (interface-ops body)) 0)
         (fail (located scope (format "interface {name}: needs at least one operation, (sig op Type)"))))
       (else
@@ -2098,7 +2089,9 @@
 (sig check-type (Fn (CType Scope) Bool))
 (defn check-type (t scope)
   (match t
-    ((TVar _) true)
+    ;; `a:number` is the translator's own name for a constrained variable (constraint-of).
+    ((TVar v)
+      (if (string.contains ":" v) (fail (located scope (format "{v} isn't a type variable's name: a constraint is (where (Number a))"))) true))
     ((TFn params ret) (and (check-types params scope) (check-type ret scope)))
     ((TCon _ name args)
       (let ((builtins (get scope builtins))
@@ -2142,8 +2135,6 @@
         (tvar-forms (if (> (len items) 1) (rest (list-items (at items 1))) empty-list))
         (tvars (map sym-name tvar-forms))
         (dup (repeated tvar-forms empty-list 0))
-        ;; A constraint is a function's, not a type's (types.records, B186).
-        (constrained (find-index (fn (v) (!= (constraint-of v) "")) tvars))
         (body (drop 2 items))
         (field-forms (if (= (len items) 3) (list-items (at items 2)) empty-list)))
     (cond
@@ -2153,10 +2144,6 @@
         (fail
           (++ (pos-text (form-pos (at tvar-forms dup)))
              (format "deft {name}: type variables must be different ({(at tvars dup)})"))))
-      ((>= constrained 0)
-        (fail
-          (++ (pos-text (form-pos (at tvar-forms constrained)))
-             (format "deft {name}: a type variable can't be a constraint ({(at tvars constrained)})"))))
       ((is-sum-body body)
         (let ((variants (deft-variants name body))
               (checked (check-variants variants scope)))

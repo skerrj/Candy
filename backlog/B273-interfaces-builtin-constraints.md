@@ -19,3 +19,5 @@ Python; `CONSTRAINTS` and the constraint names gone, `where` the one way (Questi
 - 2026-12-02, Claude: split in three (4a the syntax, in two bootstrap steps; 4b `zero`
   and `one`; 4c dictionaries); 4a-1 done (`interfaces.md`, step 4). The interface for `/`
   is `Floating`, since the type `Float` has that name.
+- 2026-12-02, Claude: 4a-2 done: every `sig` says its constraints with `where`; the
+  constraint names are ordinary type variables.

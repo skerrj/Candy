@@ -59,12 +59,12 @@ sizes).
 
 | Operators | Type |
 |---|---|
-| `+`, `-`, `*` | `(Fn (number number (Rest number)) number)` |
-| `/` | `(Fn (float float (Rest float)) float)` |
-| `quot`, `mod` | `(Fn (integer integer (Rest integer)) integer)` |
-| `++` ([[expr.append]]) | `(Fn (appendable appendable (Rest appendable)) appendable)` |
-| `=`, `!=` ([[expr.equality]]) | `(Fn (equatable equatable (Rest equatable)) Bool)` |
-| `<`, `>`, `<=`, `>=` ([[expr.comparisons]]) | `(Fn (comparable comparable (Rest comparable)) Bool)` |
+| `+`, `-`, `*` | `(Fn (a a (Rest a)) a) (where (Number a))` |
+| `/` | `(Fn (a a (Rest a)) a) (where (Floating a))` |
+| `quot`, `mod` | `(Fn (a a (Rest a)) a) (where (Integer a))` |
+| `++` ([[expr.append]]) | `(Fn (a a (Rest a)) a) (where (Appendable a))` |
+| `=`, `!=` ([[expr.equality]]) | `(Fn (a a (Rest a)) Bool) (where (Equatable a))` |
+| `<`, `>`, `<=`, `>=` ([[expr.comparisons]]) | `(Fn (a a (Rest a)) Bool) (where (Comparable a))` |
 | `and`, `or` ([[expr.logic]]) | `(Fn (Bool Bool (Rest Bool)) Bool)` |
 | `not` | `(Fn (Bool) Bool)` |
 
@@ -196,11 +196,11 @@ infinite one or not a number panics. `to-float` rounds to 32 bits ([[syntax.numb
 
 | Call | Type | Gives |
 |---|---|---|
-| `(to-int x)` | `(Fn (number) Int)` | `x` as an `Int` |
-| `(to-long x)` | `(Fn (number) Long)` | `x` as a `Long` |
-| `(to-byte x)` | `(Fn (number) Byte)` | `x` as a `Byte` |
-| `(to-float x)` | `(Fn (number) Float)` | `x` as a `Float` |
-| `(to-double x)` | `(Fn (number) Double)` | `x` as a `Double` |
+| `(to-int x)` | `(Fn (a) Int) (where (Number a))` | `x` as an `Int` |
+| `(to-long x)` | `(Fn (a) Long) (where (Number a))` | `x` as a `Long` |
+| `(to-byte x)` | `(Fn (a) Byte) (where (Number a))` | `x` as a `Byte` |
+| `(to-float x)` | `(Fn (a) Float) (where (Number a))` | `x` as a `Float` |
+| `(to-double x)` | `(Fn (a) Double) (where (Number a))` | `x` as a `Double` |
 
 ```candy run
 (put (to-long 7) (to-int 7l) (to-byte 200) (to-int 200b) (to-double 3) (to-float 2))
@@ -374,7 +374,7 @@ Each operator takes the number of arguments its type says: two or more, a rest p
 ones before its rest parameter ([[expr.rest]]), and `not` of one: `+` is an `(Fn (number
 number) number)` ([[checking.operators]]), so `(fold + 0 xs)` adds. `and` and `or` as
 values evaluate both arguments, as any function does; only a call written out
-short-circuits. `=` and `!=` as values are `(Fn (equatable equatable) Bool)`, so a
+short-circuits. `=` and `!=` as values are `(Fn (a a) Bool) (where (Equatable a))`, so a
 function can't be compared through one either ([[checking.constraints]]).
 
 ```candy run

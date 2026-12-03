@@ -22,8 +22,8 @@ call at a known type costs no more than a plain function's.
 least one operation, each a `sig` whose type holds `a` (a value too: `(sig zero a)`).
 Each operation is a top-level name of the module, as a `defn`'s is, so it can't be
 defined again there, and an importer writes it qualified, `geo.area`, as any name. An
-interface's name is Capitalised, its type variable lowercase and not a constraint's
-name; `interface` is top level only.
+interface's name is Capitalised, its type variable lowercase; `interface` is top level
+only.
 
 ```candy run
 (interface (Shape a)
@@ -44,7 +44,6 @@ square: 4.0
 ```candy errors
 (interface (shape a) (sig area (Fn (a) Double))) => interface: names are Capitalised, not shape
 (interface (Shape A) (sig area (Fn (A) Double))) => interface Shape: A must be a type variable
-(interface (Shape number) (sig area (Fn (number) Double))) => interface Shape: number is a constraint's name; use another
 (interface (Shape a)) => interface Shape: needs at least one operation, (sig op Type)
 (interface (Shape a) (sig area (Fn (Int) Double))) => interface Shape: the type of area doesn't hold a
 (interface (Shape a) (sig area (Fn (a) Double)) (defn f (x) 1.0)) => interface Shape: expected (sig op Type) or (requires (Interface a) ...)

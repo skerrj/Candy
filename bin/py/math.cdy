@@ -19,7 +19,7 @@
 ;; Double, which every number keeps, and minus infinity is `(* x x)`: infinity in `x`'s
 ;; type (*for now*, until a number type has a zero: B216). Minus zero is zero; not a
 ;; number stays itself.
-(sig abs (Fn (number) number))
+(sig abs (Fn (a) a) (where (Number a)))
 (defn abs (x)
   (let ((zero (- x x)))
     (cond
@@ -29,9 +29,9 @@
       (else (* x x)))))
 
 ;; The smaller of `a` and `b` (`a` if they are equal).
-(sig min (Fn (comparable comparable) comparable))
+(sig min (Fn (a a) a) (where (Comparable a)))
 (defn min (a b) (if (< b a) b a))
 
 ;; The larger of `a` and `b` (`a` if they are equal).
-(sig max (Fn (comparable comparable) comparable))
+(sig max (Fn (a a) a) (where (Comparable a)))
 (defn max (a b) (if (> b a) b a))

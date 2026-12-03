@@ -78,7 +78,7 @@ speed, since Candy adds to a list by copying it. `find` and `index-of` give a `(
 | `(any keep xs)` | `(Fn ((Fn (a) Bool) (List a)) Bool)` | whether `keep` is true of some item; `false` for none |
 | `(all keep xs)` | `(Fn ((Fn (a) Bool) (List a)) Bool)` | whether `keep` is true of every item; `true` for none |
 | `(find-index keep xs)` | `(Fn ((Fn (a) Bool) (List a)) Int)` | the index of the first item `keep` is true of, or `-1` |
-| `(contains x xs)` | `(Fn (equatable (List equatable)) Bool)` | whether an item is equal to `x` |
+| `(contains x xs)` | `(Fn (a (List a)) Bool) (where (Equatable a))` | whether an item is equal to `x` |
 | `(reverse xs)` | `(Fn ((List a)) (List a))` | the items, last first |
 | `(range a b)` | `(Fn (Int Int) (List Int))` | the integers from `a` up to, not including, `b`; empty when `b <= a` |
 | `(take n xs)` | `(Fn (Int (List a)) (List a))` | the first `n` items; all past the end, none when `n` is negative |
@@ -87,7 +87,7 @@ speed, since Candy adds to a list by copying it. `find` and `index-of` give a `(
 | `(zip xs ys)` | `(Fn ((List a) (List b)) (List (Tup a b)))` | the items paired, up to the shorter list ([[library.zip]]) |
 | `(rest xs)`, the prelude's | `(Fn ((List a)) (List a))` | all but the first item; empty for none ([[library.rest]]) |
 | `(find keep xs)`, the prelude's | `(Fn ((Fn (a) Bool) (List a)) (Maybe a))` | the first item `keep` is true of, or `None` ([[library.maybe]]) |
-| `(index-of x xs)`, the prelude's | `(Fn (equatable (List equatable)) (Maybe Int))` | the index of the first item equal to `x`, or `None` |
+| `(index-of x xs)`, the prelude's | `(Fn (a (List a)) (Maybe Int)) (where (Equatable a))` | the index of the first item equal to `x`, or `None` |
 | `(with-default x m)`, the prelude's | `(Fn (a (Maybe a)) a)` | `m`'s value, or `x` for `None` |
 
 ```candy run
@@ -166,8 +166,8 @@ A program imports it by convention with no names unqualified, `(import list ())`
 | Call | Type | Gives |
 |---|---|---|
 | `(list.last xs)` | `(Fn ((List a)) a)` | the last item; the empty list's a panic, as `at`'s ([[library.bounds]]) |
-| `(list.sort xs)` | `(Fn ((List comparable)) (List comparable))` | the items smallest first, equal ones in their order (a merge sort) |
-| `(list.sum xs)` | `(Fn ((List number)) number)` | the items added; the empty list's a panic ("list.sum: the list is empty") |
+| `(list.sort xs)` | `(Fn ((List a)) (List a)) (where (Comparable a))` | the items smallest first, equal ones in their order (a merge sort) |
+| `(list.sum xs)` | `(Fn ((List a)) a) (where (Number a))` | the items added; the empty list's a panic ("list.sum: the list is empty") |
 | `(list.flat-map f xs)` | `(Fn ((Fn (a) (List b)) (List a)) (List b))` | `f` of each item, a list each, joined |
 | `(list.partition keep xs)` | `(Fn ((Fn (a) Bool) (List a)) (Tup (List a) (List a)))` | the items `keep` is true of, and the others |
 
@@ -479,8 +479,8 @@ with no names unqualified, `(import math ())`, and writes `math.sin`.
 | `math.PI` | `Double` | π, as near as a `Double` is |
 | `math.INF`, `math.NAN` | `Double` | infinity, and not a number (IEEE 754) |
 | `(math.sin x)`, `(math.cos x)`, `(math.tan x)` | `(Fn (Double) Double)` | the sine, cosine and tangent of `x` |
-| `(math.abs x)` | `(Fn (number) number)` | `x` without its sign |
-| `(math.min a b)`, `(math.max a b)` | `(Fn (comparable comparable) comparable)` | the smaller, the larger (`a` if they are equal) |
+| `(math.abs x)` | `(Fn (a) a) (where (Number a))` | `x` without its sign |
+| `(math.min a b)`, `(math.max a b)` | `(Fn (a a) a) (where (Comparable a))` | the smaller, the larger (`a` if they are equal) |
 
 ```candy run
 (import math ())

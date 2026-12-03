@@ -238,6 +238,16 @@ step, by hand.
    and `requires` of one, are errors (*for now*: the built-in types' instances are the
    spelling's). The constraint names still work. Staged `old-library`: the old `bin`
    can't read the new `system.cdy`.
+   *4a-2, as built:* every `sig` that named a constraint says it with `where` (a script:
+   the 19 in `system.cdy`, eight in the library and the translator, the spec's, and the
+   types in its tables, `(Fn (a a (Rest a)) a) (where (Number a))`); `number` and the rest
+   are ordinary type variables, and the rules that kept them out of a `deft`'s and an
+   interface's type variables are gone. `constraint-of` reads only the translator's own
+   `a:number`, and a program that writes a `:` in a type variable is an error. A message
+   names a constraint as the variables were named, lowercase (`expected number, got
+   String`), and a `sig`'s variable by its own name (`expected a, got Int`). A `sig` with
+   a `where` in a declaration module is a definition's, not a declaration (the old `bin`
+   took it for one, so this step is staged `old-library` too). No change in speed.
 5. **Opaque host types** ([[B49]]).
 6. **Docs:** CLAUDE.md, the epic's twelfth branch *done*; "Looking back".
 
