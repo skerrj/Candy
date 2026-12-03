@@ -1,0 +1,16 @@
+;; An interface and a function constrained by it, for interfaces.cdy; and an instance in
+;; the interface's module, for a type of another module (interfaces.orphan).
+(import units)
+(import string ())
+
+(interface (Measured a)
+  (sig size (Fn (a) Double))
+  (sig unit (Fn (a) String)))
+
+(sig report (Fn ((List a)) String) (where (Measured a)))
+(defn report (xs)
+  (string.join (map (fn (x) (format "{(size x)} {(unit x)}")) xs) ", "))
+
+(instance (Measured units.Metres)
+  (defn size (m) (get m n))
+  (defn unit (_) "m"))

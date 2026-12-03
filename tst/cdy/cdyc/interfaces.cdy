@@ -1,0 +1,20 @@
+;; Interfaces across modules (spec/26-interfaces.md, interfaces.orphan): lib/geometry
+;; defines Measured, a function constrained by it, and its instance for lib/units' Metres;
+;; this file gives it its own type, Litres, an instance where the type is, and calls the
+;; generic function from lib/geometry with both, and the operations, qualified too.
+(import lib/geometry)
+(import lib/units)
+(import string ())
+
+(deft Litres ((n Double)))
+(instance (Measured Litres)
+  (defn size (l) (get l n))
+  (defn unit (_) "l"))
+
+(sig total (Fn ((List a)) Double) (where (geometry.Measured a)))
+(defn total (xs) (fold (fn (acc x) (+ acc (geometry.size x))) 0.0 xs))
+
+(put-line (report (List (units.Metres 1.5) (units.Metres 2.0))))
+(put-line (report (List (Litres 0.5))))
+(put (total (List (Litres 1.0) (Litres 2.5))))
+(put (size (units.Metres 4.0)))

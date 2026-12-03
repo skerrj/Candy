@@ -195,6 +195,30 @@ step, by hand.
    or the library); step 3 renames them if it needs to. No change in speed.
 3. **`elaborate`:** dictionaries as plain Core; both implementations; spec examples
    (`spec/26-interfaces.md`, a new file) run on both and pass `mypy --strict`.
+   *Done (2026-12-02). As built:* `elaborate.cdy`, a new module of the translator, runs
+   on the typed program wherever `cdyc.cdy` type-checks one (translating, interpreting,
+   and macro code). An interface is a record of its module named as it is, a field per
+   operation (an operation's other type variables `Any` there, since a field has one
+   type) and one per interface it requires, `requires-Named`; an instance is a function
+   per definition, `inst__Shape__Sq__area`, and its dictionary, `inst__Shape__Sq`
+   (`inst__Shape__geo_Sq` for a type of another module; no program can write `__`), a
+   value of the record whose type's variables are `Any`. A constrained `defn` takes a
+   dictionary per constraint, first, `dict-Shape-a`, with ids above any `analyse` makes;
+   in its body a constraint on its type variable is that parameter, or a `requires-`
+   field of one (`given-dicts`). A use finds its types by matching the node's type
+   against the name's `sig` (`match-type`): an operation at a known type is its
+   instance's function, called directly, and on a type variable the dictionary's field;
+   a constrained function's call passes its dictionaries, and as a value it is a `fn`
+   that does. With an interface in the program, the records go first, then the program
+   in order, each instance where it is written, its dictionary held back until those of
+   the instances its interface requires are made; a program with none is as it was, so
+   the translator's own Python doesn't change. The definition order is checked again on
+   the elaborated program, where an instance is definitions in its place: one used at
+   the start before it is written is an error, `the instance Shape for Sq is used
+   before the instance is written` ([[interfaces.order]]). A `def` with a `where` is an
+   error (a value takes no dictionary). `spec/26-interfaces.md` is stable;
+   `tst/cdy/cdyc/interfaces.cdy` has interfaces across modules (the orphan rule's
+   *Tested in*). No change in speed.
 4. **The built-in constraints as interfaces:** `system.cdy`'s `Number`, `Integer`,
    `Float`, `Comparable`, `Appendable`, `Equatable`; the operators typed by them;
    `zero` and `one`; `list.sum` and `math.abs` on them; generic code checked at each

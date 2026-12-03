@@ -1,13 +1,13 @@
 # Interfaces
 
-status: draft, since: interfaces
+status: stable, since: interfaces
 
 An interface declares operations over a type; an instance gives them for one type; and
 a `sig`'s `where` constrains its type variables to types that have an instance
 (`doc/hl_rqmt/interfaces.md`). A generic function may use an operation of an interface
 its type variable is constrained by, and a call of it needs the instance for the type it
-is called at. (Draft: the declarations are checked since `interfaces` step 1; calls are
-resolved from step 2, and run from step 3.)
+is called at. An instance is chosen by the types, as the program is translated, so a
+call at a known type costs no more than a plain function's.
 
 ```candy
 (interface (Name tvar) (requires (Interface tvar)+)? (sig op Type)+)
@@ -105,12 +105,42 @@ variable. `Type` is a named type, its arguments, if any, type variables, each on
 (instance (Shape Sq) (defn area (x y) 1.0)) => instance Shape for Sq: area takes 1 argument(s), as the interface says
 ```
 
+<a id="interfaces.order"></a>
+**An instance is a definition in its place** ([[programs.def-order]]): a `def`'s initial
+value or a top-level expression that uses it, through an operation or a function
+constrained by its interface, must come after it; an instance's `def` may use the values
+defined before it. The body of a function that nothing runs at the start may use any
+instance, as it may any name.
+
+```candy run
+(deft Sq ((s Double)))
+(sig BASE Double)
+(def BASE 2.0)
+(interface (Zero a) (sig zero a))
+(instance (Zero Sq) (def zero (Sq BASE)))
+(put (the Sq zero))
+```
+```expect
+(Sq 2.0)
+```
+
+```candy errors
+(interface (Shape a) (sig area (Fn (a) Double)))
+(deft Sq ((s Double)))
+(sig f (Fn (a) Double) (where (Shape a)))
+(defn f (x) (area x))
+---
+(put (area (Sq 1.0))) (instance (Shape Sq) (defn area (x) 1.0)) => area of the instance Shape for Sq is used before the instance is written
+(put (f (Sq 1.0))) (instance (Shape Sq) (defn area (x) 1.0)) => the instance Shape for Sq is used before the instance is written
+```
+
 <a id="interfaces.orphan"></a>
 **Where an instance is:** in the module that defines the interface, or in the one that
 defines the type (as Rust's orphan rule): so a program has at most one place to look for
 an instance, and two modules can't give one type two. An instance elsewhere is an error,
-`instance Shape for Sq: an instance is defined with its interface or its type`. (*Tested
-in* `tst/cdy/cdyc/`, from step 3: a rule about modules needs more than one file.)
+`instance Shape for Sq: an instance is defined with its interface or its type`.
+*Tested in* `tst/cdy/cdyc/interfaces.cdy`, since a rule about modules needs more than
+one file.
 
 <a id="interfaces.where"></a>
 ## Constrained functions: where

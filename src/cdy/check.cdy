@@ -1569,7 +1569,9 @@
 (sig used-early (Fn (String String Order) String))
 (defn used-early (n name order)
   (let ((through (if (= n name) "" (++ ", through " (shown-name name)))))
-    (format "{(shown-name n)} is used before its {(map.at (get order kinds) n)}{through}")))
+    (if (is-instance-name (shown-key n))
+      (format "{(shown-name n)} is used before the instance is written{through}")
+      (format "{(shown-name n)} is used before its {(map.at (get order kinds) n)}{through}"))))
 
 ;; The top-level names reached from `todo`, through the bodies of the functions among
 ;; them; `seen` holds those found so far. A loop, so its closures are in helpers
@@ -1636,8 +1638,25 @@
         ((!= (constraint-of name) "") (constraint-of name))
         (else (++ "t" (string.slice name 1 (string.len name))))))))
 
+;; A key's name, without its module.
+(sig shown-key (Fn (String) String))
+(defn shown-key (key)
+  (let ((parts (string.split key "."))) (at parts (- (len parts) 1))))
+
 ;; A top-level name's key (global-key) as the program wrote it: util.greet is greet.
 (sig shown-name (Fn (String) String))
 (defn shown-name (key)
-  (let ((parts (string.split key ".")))
-    (at parts (- (len parts) 1))))
+  (let ((parts (string.split key "."))
+        (name (at parts (- (len parts) 1)))
+        ;; An instance's dictionary or definition, as elaborate names them
+        ;; (inst__Shape__Sq, inst__Shape__Sq__area).
+        (inst (if (is-instance-name name) (string.split name "__") NO_ERRORS)))
+    (cond
+      ((= (len inst) 3) (format "the instance {(at inst 1)} for {(at inst 2)}"))
+      ((= (len inst) 4) (format "{(at inst 3)} of the instance {(at inst 1)} for {(at inst 2)}"))
+      (else name))))
+
+;; Whether `name` is an instance's dictionary or definition, as elaborate names them.
+(sig is-instance-name (Fn (String) Bool))
+(defn is-instance-name (name)
+  (and (string.starts-with name "inst__") (contains (len (string.split name "__")) (List 3 4))))

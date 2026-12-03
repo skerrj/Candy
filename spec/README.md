@@ -31,7 +31,7 @@ examples use features a later file specifies (`00-syntax.md` uses `defn`, `if` a
 | `10-programs.md` | the top level, one namespace, what every file sees, shadowing, `main`, the prelude, `import`, qualified and private names |
 | `20-types.md` | the types, `sig`, `def`, records (`deft`, `get`, `assoc`), `Tup` |
 | `25-checking.md` | type checking: calls, definitions, generics, locals, `if`, the operators, records, `match`, `Maybe`, `Any` |
-| `26-interfaces.md` | interfaces, instances, `where` (draft: since `interfaces`) |
+| `26-interfaces.md` | interfaces, instances, `requires`, `where`, where an instance is |
 | `30-match.md` | patterns and match: sum types (`deft` with variants), `match`, `Tup` patterns |
 | `40-expressions.md` | names and calls, the operators, `do`, `if`, `cond`, `let`, `fn`, `defn`, `the`, `Unit` |
 | `50-macros.md` | `defmacro`, quoting, `gensym`, macro files (`import-macros`), `cond` as a macro |

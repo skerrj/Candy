@@ -1,10 +1,10 @@
 # B272: interfaces step 3: elaborate
 
 kind: task
-state: open
+state: review
 priority: normal
 found: interfaces, 2026-12-01
-fixed:
+fixed: interfaces, 2026-12-02
 where: `src/cdy/` (a new pass), `spec/26-interfaces.md`
 refs: 
 
@@ -15,3 +15,4 @@ implementations; the new spec file, its examples on both and under `mypy --stric
 ## Notes
 
 - 2026-12-01, Claude: filed on the HLD's acceptance (the owner, 2026-12-01).
+- 2026-12-02, Claude: done (`interfaces.md`, step 3, "As built").
