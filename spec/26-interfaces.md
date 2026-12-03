@@ -76,6 +76,7 @@ square: 9.0
 ```candy errors
 (interface (Shape a) (sig area (Fn (a) Double))) (interface (Solid a) (requires (Shape b)) (sig vol (Fn (a) Double))) => interface Solid: requires: b isn't its type variable, a
 (interface (Solid a) (requires (Int a)) (sig vol (Fn (a) Double))) => Int is not an interface
+(interface (Named a) (sig label (Fn (a) String))) (interface (Shape a) (requires (Named a)) (sig area (Fn (a) Double))) (deft Sq ((s Double))) (instance (Shape Sq) (defn area (x) 1.0)) => instance Shape for Sq: needs an instance of Named for Sq, which Shape requires
 ```
 
 <a id="interfaces.instance"></a>
@@ -100,6 +101,8 @@ variable. `Type` is a named type, its arguments, if any, type variables, each on
 (instance (Shape (List Int)) (defn area (x) 1.0)) => instance Shape for List: the type's arguments are type variables, each once
 (instance (Shape Sq) (defn area () 1.0)) => instance Shape for Sq: at least one argument is needed
 (instance (Shape Sq) (sig area (Fn (Sq) Double))) => instance Shape for Sq: expected (defn op (args+) body) or (def op init)
+(instance (Shape Sq) (defn area (x) "big")) => defn area: expected Double, got String
+(instance (Shape Sq) (defn area (x y) 1.0)) => instance Shape for Sq: area takes 1 argument(s), as the interface says
 ```
 
 <a id="interfaces.orphan"></a>
@@ -116,7 +119,10 @@ in* `tst/cdy/cdyc/`, from step 3: a rule about modules needs more than one file.
 one or more interfaces. The function's body may use the operations of the interfaces its
 type variables are constrained by, on values of those types; and a call of it is checked
 once the calling definition is, for the instance at each type: a type with none is an
-error, and so is one never known.
+error, and so is one never known, or `Any` (an instance is chosen by the type, so it
+must be known). Used on a type variable of the definition it is in, it needs that
+variable constrained in the definition's `sig`, by the interface or by one that requires
+it.
 
 ```candy run
 (interface (Shape a)
@@ -145,4 +151,9 @@ error, and so is one never known.
 (sig f (Fn (a) Double) (where (Int a))) (defn f (x) 1.0) => Int is not an interface
 (sig f (Fn (a) Double) (where Shape)) (defn f (x) 1.0) => where: a constraint is (Interface a)
 (sig f (Fn (a) Double) (foo (Shape a))) (defn f (x) 1.0) => sig: expected (sig name Type (where (Interface a) ...))
+(put (area "x")) => area: no instance of Shape for String
+(sig f (Fn (a) Double)) (defn f (x) (area x)) => area: needs Shape of a: add (where (Shape a)) to the sig
+(sig f (Fn (a) Double) (where (Shape a))) (defn f (x) (area x)) (sig g (Fn (b) Double)) (defn g (y) (f y)) => f: needs Shape of b: add (where (Shape b)) to the sig
+(sig f (Fn (Int) Int)) (defn f (n) (do (fn (y) (area y)) n)) => area: the type it is used at is never known, and needs an instance of Shape
+(sig g Any) (def g 1) (put (area g)) => area: needs an instance of Shape, but its type is Any
 ```

@@ -399,7 +399,7 @@
             (SFunc m name params (if (is-variadic t) stmts (loop-tail-calls (global-key m name) params stmts (returns-unit t))) t))
           n1)))
     ((TExpr e) (effect e n))
-    ;; Interfaces are plain Core by now (check.cdy, is-interface-top).
+    ;; An interface, instance or where: plain Core once elaborate is (interfaces step 3).
     (else (Tup NO_STMTS n))))
 
 (sig NO_STMTS (List Stmt))

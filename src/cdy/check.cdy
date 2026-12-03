@@ -29,7 +29,22 @@
    (builtins (Map String Builtin))
    (here Pos)
    (env (Map String CType))
-   (narrowed (Map String String))))
+   (narrowed (Map String String))
+   ;; Interfaces (doc/hl_rqmt/interfaces.md): each constrained global's constraints, by
+   ;; key (a sig's where, an operation's interface); each interface, by key; each
+   ;; instance, as `iface type` (instance-of); and what the definition being checked is
+   ;; given, its sig's where with what each interface requires.
+   (wheres (Map String (List Pred)))
+   (ifaces (Map String Iface))
+   (instances (Map String Bool))
+   (given (List Pred))))
+
+;; An interface: its type variable, what it requires, its operations and their types.
+(deft Iface ((tvar String) (requires (List Pred)) (ops (List (Tup String CType)))))
+
+;; A use of a constrained name (`what`, at `here`): its constraint, on the type the use
+;; was given, checked once the definition is (check-wanted).
+(deft Wanted ((pred Pred) (what String) (here Pos)))
 
 ;; A record's, variant's or sum's type variables, its fields (none for a sum) and, for a
 ;; variant, its sum (else "").
@@ -44,7 +59,8 @@
    (errors (List String))
    (types (Map String CType))
    (pending (List Pending))
-   (compared (List Compared))))
+   (compared (List Compared))
+   (wanted (List Wanted))))
 
 ;; A field constraint (checking.order): a get or assoc (`what`) of `field` on `obj`, whose
 ;; type, `on`, was a variable when it was read; the field's type is to be `t`. Solved once
@@ -76,9 +92,9 @@
 ;; type-checks; else fail with the first type error.
 (sig type-check (Fn ((List Top) (Map String Builtin)) (List Top)))
 (defn type-check (tops0 builtins)
-  (let ((instance-errors (check-instances tops0))
+  (let ((tops tops0)
+        (instance-errors (check-instances tops (top-ifaces tops)))
         (checked-instances (if (> (len instance-errors) 0) (fail (at instance-errors 0)) true))
-        (tops (filter (fn (top) (not (is-interface-top top))) tops0))
         ((Tup typed-tops errors) (check-program tops builtins))
         (order-errors (if (= (len errors) 0) (check-order tops (order-of tops) map.empty) empty-list)))
     (cond
@@ -88,21 +104,12 @@
 
 ;; --- interfaces (doc/hl_rqmt/interfaces.md) ---
 
-;; Whether `top` declares an interface, an instance or a sig's constraints: set aside
-;; after their checks, *for now*, until the checker resolves them (interfaces step 2) and
-;; elaborate makes them plain Core (step 3).
-(sig is-interface-top (Fn (Top) Bool))
-(defn is-interface-top (top)
-  (match top
-    ((TInterface _ _ _ _ _ _) true)
-    ((TInstance _ _ _ _ _) true)
-    ((TWhere _ _ _) true)
-    (else false)))
-
-;; An error for each instance of an interface for a type that has one already.
-(sig check-instances (Fn ((List Top)) (List String)))
-(defn check-instances (tops)
-  (let (((Tup _seen errors)
+;; An error for each instance of an interface for a type that has one already, or that
+;; hasn't the instances its interface requires.
+(sig check-instances (Fn ((List Top) (Map String Iface)) (List String)))
+(defn check-instances (tops ifaces)
+  (let ((have (top-instances tops))
+        ((Tup _seen errors)
           (fold
             (fn (acc top)
               (let (((Tup seen errs) acc))
@@ -115,7 +122,170 @@
                   (else acc))))
             (Tup NO_SEEN NO_ERRORS)
             tops)))
-    errors))
+    (++ errors (concat (map (fn (top) (required-errors top ifaces have)) tops)))))
+
+;; An instance's errors for the instances its interface requires that its type hasn't.
+(sig required-errors (Fn (Top (Map String Iface) (Map String Bool)) (List String)))
+(defn required-errors (top ifaces have)
+  (match top
+    ((TInstance _ iface t _ pos)
+      (if (map.has ifaces iface)
+        (concat
+          (map
+            (fn (p)
+              (if (map.has have (instance-of (get p iface) t))
+                NO_ERRORS
+                (List (format "{(pos-text pos)}instance {(key-name iface)} for {(key-name (instance-key t))}: needs an instance of {(key-name (get p iface))} for {(key-name (instance-key t))}, which {(key-name iface)} requires"))))
+            (get (map.at ifaces iface) requires)))
+        NO_ERRORS))
+    (else NO_ERRORS)))
+
+;; An instance's key: the interface's and the type's, `geo.Shape geo.Square`.
+(sig instance-of (Fn (String CType) String))
+(defn instance-of (iface t) (format "{iface} {(instance-key t)}"))
+
+;; Each instance in `tops`, by instance-of.
+(sig top-instances (Fn ((List Top)) (Map String Bool)))
+(defn top-instances (tops)
+  (fold
+    (fn (acc top) (match top ((TInstance _ iface t _ _) (map.set acc (instance-of iface t) true)) (else acc)))
+    NO_FLAGS
+    tops))
+
+(sig NO_FLAGS (Map String Bool))
+(def NO_FLAGS map.empty)
+
+;; Each interface in `tops`, by key.
+(sig top-ifaces (Fn ((List Top)) (Map String Iface)))
+(defn top-ifaces (tops)
+  (fold
+    (fn (acc top)
+      (match top
+        ((TInterface m name tvar requires ops _) (map.set acc (global-key m name) (Iface tvar requires ops)))
+        (else acc)))
+    NO_IFACES
+    tops))
+
+(sig NO_IFACES (Map String Iface))
+(def NO_IFACES map.empty)
+
+;; Each constrained global's constraints, by key: a sig's where, and each operation's
+;; interface.
+(sig top-wheres (Fn ((List Top)) (Map String (List Pred))))
+(defn top-wheres (tops)
+  (fold
+    (fn (acc top)
+      (match top
+        ((TWhere m name preds) (map.set acc (global-key m name) preds))
+        ((TInterface m name tvar _ ops _)
+          (fold (fn (a op) (map.set a (global-key m (op-name op)) (List (Pred (global-key m name) (TVar tvar))))) acc ops))
+        (else acc)))
+    NO_WHERES
+    tops))
+
+(sig NO_WHERES (Map String (List Pred)))
+(def NO_WHERES map.empty)
+(sig NO_PREDS (List Pred))
+(def NO_PREDS empty-list)
+
+(sig op-name (Fn ((Tup String CType)) String))
+(defn op-name (op) (let (((Tup name _) op)) name))
+
+;; `start` with each operation's type, by key.
+(sig op-types (Fn ((List Top) (Map String CType)) (Map String CType)))
+(defn op-types (tops start)
+  (fold
+    (fn (acc top)
+      (match top
+        ((TInterface m _ _ _ ops _) (fold (fn (a op) (let (((Tup name t) op)) (map.set a (global-key m name) t))) acc ops))
+        (else acc)))
+    start
+    tops))
+
+;; `tops` with each instance's definitions typed as its interface says, its type put in
+;; for the interface's type variable.
+(sig type-instances (Fn ((List Top) (Map String Iface)) (List Top)))
+(defn type-instances (tops ifaces)
+  (map
+    (fn (top)
+      (match top
+        ((TInstance m iface t defs pos)
+          (if (map.has ifaces iface)
+            (let ((i (map.at ifaces iface))
+                  (vars (map.set map.empty (get i tvar) t)))
+              (TInstance m iface t (map (fn (d) (typed-def d (get i ops) vars)) defs) pos))
+            top))
+        (else top)))
+    tops))
+
+(sig typed-def (Fn (Top (List (Tup String CType)) (Map String CType)) Top))
+(defn typed-def (d ops vars)
+  (let ((t-of (fn (name) (put-vars (at (map (fn (op) (let (((Tup _n t) op)) t)) (filter (fn (op) (= (op-name op) name)) ops)) 0) vars))))
+    (match d
+      ((TDef m name init _ pos) (TDef m name init (t-of name) pos))
+      ((TDefn m name params body _ pos) (TDefn m name params body (t-of name) pos))
+      (else d))))
+
+;; What the definition `top` is given: its sig's where, with what each interface in it
+;; requires, and so on.
+(sig given-of (Fn (Top Ctx) (List Pred)))
+(defn given-of (top ctx)
+  (let ((key (match top
+               ((TDef m name _ _ _) (global-key m name))
+               ((TDefn m name _ _ _ _) (global-key m name))
+               (else ""))))
+    (if (map.has (get ctx wheres) key) (with-required (map.at (get ctx wheres) key) ctx) NO_PREDS)))
+
+(sig with-required (Fn ((List Pred) Ctx) (List Pred)))
+(defn with-required (preds ctx)
+  (concat
+    (map
+      (fn (p)
+        (if (map.has (get ctx ifaces) (get p iface))
+          (let ((i (map.at (get ctx ifaces) (get p iface)))
+                (vars (map.set map.empty (get i tvar) (get p t))))
+            (++ (List p) (with-required (map (fn (r) (Pred (get r iface) (put-vars (get r t) vars))) (get i requires)) ctx)))
+          (List p)))
+      preds)))
+
+;; The state with each use's constraint (Wanted) checked, now the definition's types are
+;; known: an instance for a named type; the definition's where for its own type variable;
+;; a type never known, or Any, is an error.
+(sig check-wanted (Fn (Ctx St) St))
+(defn check-wanted (ctx start)
+  (fold
+    (fn (st w)
+      (let ((iface (get (get w pred) iface))
+            (iname (key-name iface))
+            (t (resolve-type (get (get w pred) t) (get st subst)))
+            (c (assoc ctx here (get w here)))
+            (what (get w what)))
+        (match t
+          ((TCon m name _)
+            (cond
+              ((is-any t) (report (format "{what}: needs an instance of {iname}, but its type is Any") c st))
+              ((map.has (get ctx instances) (instance-of iface t)) st)
+              (else (report (format "{what}: no instance of {iname} for {(show t (get st subst))}") c st))))
+          ((TVar v)
+            (cond
+              ((map.has (get st subst) (++ "any" v)) (report (format "{what}: needs an instance of {iname}, but its type is Any") c st))
+              ((is-flexible v) (report (format "{what}: the type it is used at is never known, and needs an instance of {iname}") c st))
+              ((any (fn (p) (and (= (get p iface) iface) (= (get p t) t))) (get ctx given)) st)
+              (else (report (format "{what}: needs {iname} of {v}: add (where ({iname} {v})) to the sig") c st))))
+          ((TFn _ _) (report (format "{what}: no instance of {iname} for a function") c st)))))
+    start
+    (get start wanted)))
+
+;; A constrained global's type instantiated, each of its constraints wanted on the fresh
+;; type it was given (Wanted).
+(sig instantiate-wanted (Fn (CType (List Pred) String Ctx St) Res))
+(defn instantiate-wanted (t preds name ctx st)
+  (let ((r (instantiate (TFn (map (fn (p) (get p t)) preds) t) st)))
+    (match (get r t)
+      ((TFn ps t1)
+        (let ((ws (map (fn (i) (Wanted (Pred (get (at preds i) iface) (at ps i)) name (get ctx here))) (range 0 (len preds)))))
+          (Res t1 (assoc (get r st) wanted (++ (get (get r st) wanted) ws)))))
+      (else r))))
 
 (sig NO_SEEN (Map String String))
 (def NO_SEEN map.empty)
@@ -140,8 +310,11 @@
 ;; `tops` typed, and the type errors in them, in order.
 (sig check-program (Fn ((List Top) (Map String Builtin)) (Tup (List Top) (List String))))
 (defn check-program (tops builtins)
-  (let ((ctx (Ctx (top-types tops) (top-shapes tops) (top-sums tops) builtins NOWHERE map.empty map.empty)))
-    (check-tops tops ctx (St map.empty 0 empty-list map.empty empty-list empty-list))))
+  (let ((ifaces (top-ifaces tops))
+        (ctx
+          (Ctx (op-types tops (top-types tops)) (top-shapes tops) (top-sums tops) builtins NOWHERE map.empty map.empty
+               (top-wheres tops) ifaces (top-instances tops) NO_PREDS)))
+    (check-tops (type-instances tops ifaces) ctx (St map.empty 0 empty-list map.empty empty-list empty-list empty-list))))
 
 ;; Each definition named (typed Core), checked, then typed with what the check found.
 ;; How an error in the defn `name` names it: `defn name`, or, for a macro's (expand.cdy,
@@ -158,8 +331,9 @@
           (map-acc
             (fn (s top)
               (let ((named (retype-top top (fn (t k) (TVar (format "?e{k}")))))
-                    (fresh-st (assoc s subst map.empty types map.empty compared empty-list))
-                    (s1 (check-compared ctx (solve-pending ctx (check-top named ctx fresh-st)))))
+                    (fresh-st (assoc s subst map.empty types map.empty compared empty-list wanted empty-list))
+                    (c (assoc ctx given (given-of top ctx)))
+                    (s1 (check-wanted c (check-compared c (solve-pending c (check-top named c fresh-st))))))
                 (Tup s1 (retype-top named (fn (t k) (node-type t s1))))))
             st
             tops)))
@@ -178,7 +352,18 @@
               (check-expr body ret (defn-label name) (assoc c env (bind-all params inside (get c env) 0)) (typed-all params inside st))))
           (else st))))
     ((TExpr e) (get (infer e ctx st) st))
+    ((TInstance _ iface t defs pos) (fold (fn (s d) (check-instance-def d iface t (assoc ctx here pos) s)) st defs))
     (else st)))
+
+;; An instance's definition, checked as its type says, after its number of arguments.
+(sig check-instance-def (Fn (Top String CType Ctx St) St))
+(defn check-instance-def (d iface t ctx st)
+  (match d
+    ((TDefn _ name params _ dt pos)
+      (if (= (fn-arity dt) (len params))
+        (check-top d ctx st)
+        (report (format "instance {(key-name iface)} for {(key-name (instance-key t))}: {name} takes {(fn-arity dt)} argument(s), as the interface says") (assoc ctx here pos) st)))
+    (else (check-top d ctx st))))
 
 ;; A function's parameter types as its body sees them: a rest parameter, `(Rest t)`, is a
 ;; `(List t)` (types.rest).
@@ -395,7 +580,11 @@
   (match e
     ((Global m name _ _)
       (let ((key (global-key m name)))
-        (if (map.has (get ctx globals) key) (noted name (instantiate (map.at (get ctx globals) key) st) ctx) (Res ANY st))))
+        (cond
+          ((not (map.has (get ctx globals) key)) (Res ANY st))
+          ((map.has (get ctx wheres) key)
+            (noted name (instantiate-wanted (map.at (get ctx globals) key) (map.at (get ctx wheres) key) name ctx st) ctx))
+          (else (noted name (instantiate (map.at (get ctx globals) key) st) ctx)))))
     ((Prim name _ _) (noted name (prim-type name ctx st) ctx))
     (else (Res ANY st))))
 
@@ -992,13 +1181,23 @@
 (sig retype-top (Fn (Top (Fn (CType Int) CType)) Top))
 (defn retype-top (top f)
   (match top
-    ((TDef m name init t pos) (let (((Tup e _n) (retype init f 0))) (TDef m name e t pos)))
-    ((TDefn m name params body t pos)
-      (let (((Tup ps n1) (retype-all params f 0))
-            ((Tup b _) (retype body f n1)))
-        (TDefn m name ps b t pos)))
     ((TExpr e) (let (((Tup e1 _n) (retype e f 0))) (TExpr e1)))
-    (else top)))
+    ;; An instance's definitions are checked as one, their nodes numbered on.
+    ((TInstance m iface t defs pos)
+      (let (((Tup _n ds) (map-acc (fn (k d) (let (((Tup d1 k1) (retype-def d f k))) (Tup k1 d1))) 0 defs)))
+        (TInstance m iface t ds pos)))
+    (else (let (((Tup d _n) (retype-def top f 0))) d))))
+
+;; A def or defn retyped (see retype-top), its nodes numbered from `n`; and the next number.
+(sig retype-def (Fn (Top (Fn (CType Int) CType) Int) (Tup Top Int)))
+(defn retype-def (top f n)
+  (match top
+    ((TDef m name init t pos) (let (((Tup e n1) (retype init f n))) (Tup (TDef m name e t pos) n1)))
+    ((TDefn m name params body t pos)
+      (let (((Tup ps n1) (retype-all params f n))
+            ((Tup b n2) (retype body f n1)))
+        (Tup (TDefn m name ps b t pos) n2)))
+    (else (Tup top n))))
 
 ;; `e` retyped (see retype-top), its nodes numbered from `n`; and the next number.
 (sig retype (Fn (Expr (Fn (CType Int) CType) Int) (Tup Expr Int)))
@@ -1330,6 +1529,8 @@
     ((TDeftSum m _ _ variants) (map (fn (v) (global-key m (get v name))) variants))
     ((TDef m name _ _ _) (List (global-key m name)))
     ((TDefn m name _ _ _ _) (List (global-key m name)))
+    ;; An operation is there from the start, as a constructor is.
+    ((TInterface m _ _ _ ops _) (map (fn (op) (global-key m (op-name op))) ops))
     (else empty-list)))
 
 ;; The order errors in `tops`, run in order: a def's initial value, or a top-level

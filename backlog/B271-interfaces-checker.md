@@ -1,10 +1,10 @@
 # B271: interfaces step 2: the checker
 
 kind: task
-state: open
+state: review
 priority: normal
 found: interfaces, 2026-12-01
-fixed:
+fixed: interfaces, 2026-12-01
 where: `src/cdy/check.cdy`
 refs: 
 
@@ -15,3 +15,5 @@ errors for a missing instance and a type never known.
 ## Notes
 
 - 2026-12-01, Claude: filed on the HLD's acceptance (the owner, 2026-12-01).
+- 2026-12-01, Claude: done (`interfaces.md`, step 2, "As built"), with an instance's
+  definitions checked against the interface's types (moved from step 1).

@@ -85,7 +85,7 @@
     ((TDefn module name params body ty _)
       (define cx module name (VFn params body map.empty (global-key module name) (is-variadic ty))))
     ((TExpr expr) (do (eval cx map.empty expr) cx))
-    ;; Interfaces are plain Core by now (check.cdy, is-interface-top).
+    ;; An interface, instance or where: plain Core once elaborate is (interfaces step 3).
     (else cx)))
 
 (sig define (Fn (Ctx String String Value) Ctx))

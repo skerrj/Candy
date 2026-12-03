@@ -168,13 +168,31 @@ step, by hand.
    `top-instance`, `where-preds`), but one instance per type per interface, which is the
    whole program's (`check-instances`, `check.cdy`). An instance's definitions typed as
    the interface says moves to step 2, which has the types. *For now* `type-check` sets
-   the three aside after that check (`is-interface-top`), so an operation is a name with
-   no definition, until steps 2 and 3. `spec/26-interfaces.md` is new, a draft: its
+   the three aside after that check, so an operation is a name with no definition,
+   until steps 2 and 3. `spec/26-interfaces.md` is new, a draft: its
    error tables pass, its `run` examples wait for step 3. `sig`'s shape message is
    `(sig Name Type [Form])`. The translator translates itself in 1.63 s (1.57 before).
 2. **The checker:** constraints on a definition's type variables; an operation's call
    resolved by its type; the constraints of a call solved at the definition's end;
    errors for a missing instance and an ambiguous type.
+   *Done (2026-12-01). As built:* the checker's `Ctx` has each constrained global's
+   constraints (`wheres`: a `sig`'s `where`, and each operation's `(I a)`), the
+   interfaces, the instances and what the definition being checked is given (its
+   `where`, widened by `requires`, `given-of`); `St` has `wanted`. A use of a
+   constrained name instantiates its type and its constraints together
+   (`instantiate-wanted`), each a `Wanted` on the fresh type; once the definition is
+   checked, `check-wanted` needs an instance for a named type, the definition's `where`
+   for its own type variable, and reports a type never known, `Any` or a function. An
+   instance's definitions are typed from the interface's `sig`s, its type put in
+   (`type-instances`), and checked as definitions are, after their number of
+   arguments; an instance needs the instances its interface requires
+   (`required-errors`). The interface tops now stay in the typed program, for
+   `elaborate`: step 3 recovers each use's types by matching the node's type (typed
+   Core) against the name's `sig`, so the checker records nothing more. *For now* a
+   program that calls an operation type-checks but can't run (`emit` and the
+   interpreter find no definition) until step 3. An instance's type variables could
+   clash with an operation's other type variables of the same name (none in the spec
+   or the library); step 3 renames them if it needs to. No change in speed.
 3. **`elaborate`:** dictionaries as plain Core; both implementations; spec examples
    (`spec/26-interfaces.md`, a new file) run on both and pass `mypy --strict`.
 4. **The built-in constraints as interfaces:** `system.cdy`'s `Number`, `Integer`,
