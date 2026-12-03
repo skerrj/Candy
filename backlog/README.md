@@ -33,7 +33,7 @@ By kind, then priority.
 | [B113](B113-field-leading-underscore.md) | A field can't start with `_`, because Python's `NamedTuple` can't | leak | open | low |
 | [B114](B114-field-tuple-method.md) | A field named like a tuple method fails mypy | leak | open | low |
 | [B134](B134-one-type-error-at-a-time.md) | Translation stops at the first type error | leak | open | low |
-| [B216](B216-number-zero.md) | A number type variable has no zero | leak | open | low |
+| [B216](B216-number-zero.md) | A number type variable has no zero | leak | review | low |
 | [B246](B246-nan-in-containers.md) | `=` on a list, tuple, map or record holding not a number is Python's | leak | open | low |
 | [B266](B266-operator-value-arity.md) | An operator as a value takes only its two arguments | leak | open | low |
 

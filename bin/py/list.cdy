@@ -28,13 +28,9 @@
     ((< (at ys j) (at xs i)) (merge xs ys i (+ j 1) (++ acc (List (at ys j)))))
     (else (merge xs ys (+ i 1) j (++ acc (List (at xs i)))))))
 
-;; The sum of `xs`, which must have an item: a number type has no zero of its own to start
-;; from (a literal 0 is an Int; *for now*: B216).
+;; The sum of `xs`, from its type's zero (spec/40-expressions.md, expr.zero).
 (sig sum (Fn ((List a)) a) (where (Number a)))
-(defn sum (xs)
-  (if (= (len xs) 0)
-    (fail "list.sum: the list is empty")
-    (fold + (at xs 0) (drop 1 xs))))
+(defn sum (xs) (fold + zero xs))
 
 ;; `f` of each item, a list each, joined into one.
 (sig flat-map (Fn ((Fn (a) (List b)) (List a)) (List b)))

@@ -1,10 +1,10 @@
 # B216: A number type variable has no zero
 
 kind: leak
-state: open
+state: review
 priority: low
 found: stdlib, 2026-11-20
-fixed:
+fixed: interfaces
 where: `src/cdy/list.cdy`, `src/cdy/math.cdy`
 refs: [[checking.constraints]], [[library.list]], [[library.math]]
 
@@ -29,3 +29,7 @@ an `Int` whatever the list holds.
   makes infinity as `(* x x)`. A zero of the type would make it one line again.
 - 2026-12-01, Claude: planned in `interfaces` step 4 (`doc/hl_rqmt/interfaces.md`,
   accepted): `zero` and `one` in `Number`.
+- 2026-12-02, Claude: fixed by `interfaces` step 4b: `zero` and `one`, built-ins of the
+  type expected ([[expr.zero]]), each its type's literal or, in generic code, its
+  dictionary's. `list.sum` starts from `zero` (the empty list's is `zero`), and
+  `math.abs` is three lines comparing with it.

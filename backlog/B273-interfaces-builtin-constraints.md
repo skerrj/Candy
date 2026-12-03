@@ -23,3 +23,4 @@ Python; `CONSTRAINTS` and the constraint names gone, `where` the one way (Questi
   constraint names are ordinary type variables.
 - 2026-12-02, Claude: 4c done, before 4b: generic number code is passed its type's
   dictionary and checks each step.
+- 2026-12-02, Claude: 4b done: `zero` and `one` (closes B216).

@@ -193,6 +193,37 @@ false true false false false
 true true math.INF
 ```
 
+<a id="expr.zero"></a>
+## A number type's zero and one
+
+`zero` and `one` are a number type's 0 and 1, of the type expected where they are
+(since `interfaces`; a literal `0` is an `Int`, [[syntax.numbers]]): `(the Long zero)`
+is `0l`. So a function generic over a number type, `(where (Number a))`, can write them,
+each its type's, passed in its dictionary ([[interfaces.where]]). A type never known is
+an error, since the value depends on it.
+
+```candy run
+(sig cube (Fn (a) a) (where (Number a)))
+(defn cube (x) (* x x x))
+(sig sum-from-zero (Fn ((List a)) a) (where (Number a)))
+(defn sum-from-zero (xs) (fold + zero xs))
+(sig b Byte)
+(def b one)
+(put (the Int zero) (the Double one) b (+ zero 2))
+(put (sum-from-zero (List 1.5f 2.5f)) (cube (the Int (+ one one))) (cube 3l))
+```
+```expect
+0 1.0 1b 2
+4.0f 8 27l
+```
+
+```candy errors
+(put zero) => zero: the number type it is used at is never known
+(sig f (Fn (Int) Int)) (defn f (n) (do (fn (y) (+ y one)) n)) => one: the number type it is used at is never known
+(sig f (Fn (a) a)) (defn f (x) (+ x one)) => argument 1 of +: expected number, got a
+(put (the String zero)) => the: the expression: expected String, got number
+```
+
 <a id="expr.conversions"></a>
 ## Conversions
 

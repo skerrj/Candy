@@ -1345,7 +1345,7 @@
           ((and (= name "") (= file "system.cdy")) (fail (++ where ": expected (sig name Type) or (deft Name)")))
           ((= name "") (fail (++ where ": expected (sig name Type)")))
           ((map.has acc key) (fail (format "{where}: {name} is already declared")))
-          ((not (contains (spelling-kind spellings key) (++ TYPED_KINDS OPERATOR_KINDS)))
+          ((and (not (contains key ELABORATED)) (not (contains (spelling-kind spellings key) (++ TYPED_KINDS OPERATOR_KINDS))))
             (fail (format "{where}: {key} has no Python mapping in spelling.py")))
           ((= (len items) 4)
             (map.set acc key (Typed (builtin-where (analyse-type (at items 2)) (at items 3) where acc) (path-stem file))))
@@ -1429,6 +1429,11 @@
     ((= (len forms) 0) true)
     ((not (is-lower (sym-name (at forms 0)))) false)
     (else (all-lower (rest forms)))))
+
+;; The built-ins elaborate.cdy writes as something else, so no target spells them: a
+;; number type's `zero` and `one`, each its literal or its dictionary's field.
+(sig ELABORATED (List String))
+(def ELABORATED (List "zero" "one"))
 
 ;; Fail unless every one of `names`, the spellings' entries, is a declared built-in;
 ;; `files` are the declaration modules, for the error.

@@ -92,8 +92,8 @@ def mod(a: int, b: int) -> int:
 #
 # An integer operation whose result is out of its type's range panics. The translator
 # spells `+`, `-`, `*` and `quot` on a known integer type as these (`int_add`: `Int`'s
-# `+`), and checks a generic number function's result where its type is known
-# (`in_range`). `mod` can't overflow, and a `Byte`'s `quot` can't either.
+# `+`), and a generic number function is passed them in its type's dictionary
+# (`elaborate.cdy`). `mod` can't overflow, and a `Byte`'s `quot` can't either.
 
 
 def _overflow(op: str, ty: str, a: int, b: int) -> CandyFail:
@@ -236,19 +236,6 @@ def show_float32(x: float) -> str:
         if to_f32(float(text)) == x:
             return show_float(float(text))
     return show_float(x)
-
-
-# Each integer type's range, for a generic function's result.
-_RANGES = {"Int": (-2147483648, 2147483647), "Long": (-(2**63), 2**63 - 1), "Byte": (0, 255)}
-
-
-def in_range(n: int, ty: str, where: str) -> int:
-    """``n``, the result of the generic function ``where`` at the integer type ``ty``, if
-    it is in ``ty``'s range; else a panic (*for now*, its steps unchecked: B216)."""
-    least, most = _RANGES[ty]
-    if least <= n <= most:
-        return n
-    raise CandyFail(f"{where}: {ty} overflow: {n}")
 
 
 def eq[T](a: T, b: T) -> bool:

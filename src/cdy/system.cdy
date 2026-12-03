@@ -53,6 +53,12 @@
 (sig <= (Fn (a a (Rest a)) Bool) (where (Comparable a)))
 (sig >= (Fn (a a (Rest a)) Bool) (where (Comparable a)))
 
+;; A number type's 0 and 1, chosen by the type expected (spec/40-expressions.md,
+;; expr.zero): elaborate.cdy writes each as its type's literal, or in generic code its
+;; dictionary's, so no target spells them (core.cdy's ELABORATED).
+(sig zero a (where (Number a)))
+(sig one a (where (Number a)))
+
 ;; --- the conversions (spec/40-expressions.md, expr.conversions) ---
 ;; From any number type: widening is exact, narrowing panics out of range, and a float
 ;; to an integer is truncated toward zero.

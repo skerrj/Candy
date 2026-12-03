@@ -153,10 +153,9 @@ numbers of one type, and two independent ones are two variables, `(where (Number
 (Number b))`. A variable with two takes the narrower's types (`(Number a) (Comparable
 a)` is a number), and two that neither is within are an error. So a generic function can
 add or compare its arguments; inside its body, a `Number`'s variable is one unknown
-number type, so it isn't an `Int` (a literal is, so `(+ x 1)` on one is an error). So its
-body can't write its zero or one: `math.abs` writes `(- x x)`, and `list.sum` of an empty
-list is a panic, since it starts from the first item (*for now*: [[B216]]). Any other
-type variable takes any type.
+number type, so it isn't an `Int` (a literal is, so `(+ x 1)` on one is an error); it
+writes its type's `zero` and `one` ([[expr.zero]]), as `math.abs` and `list.sum` do. Any
+other type variable takes any type.
 
 ```candy run
 (sig twice (Fn (a) a) (where (Number a)))

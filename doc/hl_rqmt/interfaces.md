@@ -263,6 +263,15 @@ step, by hand.
    translator's one such function is `math.abs`; a cheap walk (`needs-elab`) leaves a
    definition that uses nothing taking a dictionary as it is, so the translator's speed
    is unchanged (without it, 10% slower).
+   *4b, as built:* `zero` and `one` are built-ins, `(sig zero a (where (Number a)))` in
+   `system.cdy`, not operations a program sees in `Number` (which has none written): a
+   value of the type expected ([[expr.zero]]), `elaborate` writing each as its type's
+   literal, or in generic code its dictionary's `zero` field (4c's records hold them). So
+   no target spells them (`ELABORATED` in `core.cdy` exempts them from `spelling.py`'s
+   check, which also keeps the step unstaged). A type never known is an error, `zero:
+   the number type it is used at is never known`; `Any` gives an `Int`'s, gradually.
+   `list.sum` starts from `zero`, `math.abs` compares with it, and the runtime's
+   `in_range` (4c left it unused) is gone. Closes [[B216]].
 5. **Opaque host types** ([[B49]]).
 6. **Docs:** CLAUDE.md, the epic's twelfth branch *done*; "Looking back".
 

@@ -23,23 +23,24 @@
    (ops (Map String (Tup String String)))
    (instances (Map String (Tup String String)))))
 
-;; `tops`, a typed program, with its interfaces made plain Core: the interfaces' records
-;; first, then the program in order, each instance where it is written, its dictionary
-;; held back until those of the instances its interface requires are made (Order).
+;; `tops`, a typed program, with its interfaces made plain Core: the number interfaces'
+;; records and instances first (if a definition has a number type variable), then the
+;; interfaces' records, then the program in order, each instance where it is written, its
+;; dictionary held back until those of the instances its interface requires are made
+;; (Order). A definition that uses nothing that takes a dictionary, nor `zero` or `one`,
+;; is as it was (needs-elab).
 (sig elaborate (Fn ((List Top)) (List Top)))
 (defn elaborate (tops)
-  (if (not (or (any is-iface-top tops) (any has-numeric-vars tops)))
-    tops
-    (let ((info (info-of tops))
-          (numbers (if (any has-numeric-vars tops) NUMBER_TOPS NO_TOPS))
-          (records (concat (map (fn (top) (iface-record top info)) tops)))
-          (done (fold (fn (o top) (place top info o)) (Order NO_TOPS NO_TOPS NO_FLAGS) tops))
-          (out (++ numbers records (get done out)))
-          ;; The definition order again (programs.def-order), now an instance's
-          ;; definitions and dictionary are definitions in its place (the number
-          ;; interfaces' go first, so they need no check).
-          (errors (if (any is-iface-top tops) (check-order out (order-of out) NO_FLAGS) NO_ERRORS)))
-      (if (> (len errors) 0) (fail (at errors 0)) out))))
+  (let ((info (info-of tops))
+        (numbers (if (any has-numeric-vars tops) NUMBER_TOPS NO_TOPS))
+        (records (concat (map (fn (top) (iface-record top info)) tops)))
+        (done (fold (fn (o top) (place top info o)) (Order NO_TOPS NO_TOPS NO_FLAGS) tops))
+        (out (++ numbers records (get done out)))
+        ;; The definition order again (programs.def-order), now an instance's definitions
+        ;; and dictionary are definitions in its place (the number interfaces' go first, so
+        ;; they need no check).
+        (errors (if (any is-iface-top tops) (check-order out (order-of out) NO_FLAGS) NO_ERRORS)))
+    (if (> (len errors) 0) (fail (at errors 0)) out)))
 
 ;; The program elaborated so far, `out`; the dictionaries held back, `waiting`; and the
 ;; instances whose dictionaries are made, by instance-of.
@@ -298,6 +299,7 @@
     ((MatchE subject clauses default _ _)
       (or (needs-elab subject info) (any (fn (c) (needs-elab (get c body) info)) clauses) (any (fn (x) (needs-elab x info)) default)))
     ((The _ x _ _) (needs-elab x info))
+    ((Prim name _ _) (contains name (List "zero" "one")))
     (else false)))
 
 ;; `acc` with the dictionary `d` of the constraint `p`, and, through its `requires-`
@@ -338,10 +340,12 @@
                 (else e)))
             (else e))))
       ((Prim name pos t)
-        (let ((d (generic-op-dict name t dicts)))
-          (match d
-            ((Some dict) (Field dict (map.at NUMBER_OPS name) pos t))
-            ((None) e))))
+        (if (contains name (List "zero" "one"))
+          (number-value name pos t dicts)
+          (let ((d (generic-op-dict name t dicts)))
+            (match d
+              ((Some dict) (Field dict (map.at NUMBER_OPS name) pos t))
+              ((None) e)))))
       ((Call callee args pos t)
         (match callee
           ((Global m name cpos ct)
@@ -520,6 +524,20 @@
           ((TVar v) (if (map.has dicts (format "num {v}")) (Some (map.at dicts (format "num {v}"))) None))
           (else None)))
       (else None))))
+
+;; `zero` or `one` (`name`) at the type `t`: its literal, for a number type; its
+;; dictionary's, for the definition's number type variable; an Int's for Any (gradual).
+;; A type never known is an error: the value depends on it (expr.zero).
+(sig number-value (Fn (String Pos CType (Map String Expr)) Expr))
+(defn number-value (name pos t dicts)
+  (let ((n (if (= name "zero") 0 1)))
+    (match t
+      ((TCon _ tn _) (Lit (number-lit tn n) t))
+      ((TVar v)
+        (if (map.has dicts (format "num {v}"))
+          (Field (map.at dicts (format "num {v}")) name pos t)
+          (fail (format "{(pos-text pos)}{name}: the number type it is used at is never known"))))
+      (else (Lit (number-lit "Int" n) t)))))
 
 ;; An operator's type taking two arguments: a variadic one's `(Rest a)` is an `a`.
 (sig binary-type (Fn (CType) CType))

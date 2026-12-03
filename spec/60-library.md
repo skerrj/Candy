@@ -29,6 +29,7 @@ the prelude's are marked.
 | Group | Rules | Built-ins |
 |---|---|---|
 | the operators | `40-expressions.md`: [[expr.arithmetic]], [[expr.append]], [[expr.comparisons]], [[expr.equality]], [[expr.logic]] | `+`, `-`, `*`, `/`, `quot`, `mod`, `++`, `=`, `!=`, `<`, `>`, `<=`, `>=`, `and`, `or`, `not` |
+| a number's zero and one | `40-expressions.md`: [[expr.zero]] | `zero`, `one` |
 | the conversions | `40-expressions.md`: [[expr.conversions]] | `to-int`, `to-long`, `to-byte`, `to-float`, `to-double` |
 | output | [[library.put]], [[library.show]] | `put` (the prelude's, a macro), `put-line`, `text`, `show`, `put-err` |
 | files | [[library.files]] | `slurp`, `spit`, `file-exists`, `make-dirs`, `path-stem`, `path-dir`, `path-join`, `path-resolve` |
@@ -167,13 +168,11 @@ A program imports it by convention with no names unqualified, `(import list ())`
 |---|---|---|
 | `(list.last xs)` | `(Fn ((List a)) a)` | the last item; the empty list's a panic, as `at`'s ([[library.bounds]]) |
 | `(list.sort xs)` | `(Fn ((List a)) (List a)) (where (Comparable a))` | the items smallest first, equal ones in their order (a merge sort) |
-| `(list.sum xs)` | `(Fn ((List a)) a) (where (Number a))` | the items added; the empty list's a panic ("list.sum: the list is empty") |
+| `(list.sum xs)` | `(Fn ((List a)) a) (where (Number a))` | the items added, from `zero` ([[expr.zero]]): the empty list's is `zero` |
 | `(list.flat-map f xs)` | `(Fn ((Fn (a) (List b)) (List a)) (List b))` | `f` of each item, a list each, joined |
 | `(list.partition keep xs)` | `(Fn ((Fn (a) Bool) (List a)) (Tup (List a) (List a)))` | the items `keep` is true of, and the others |
 
-`sum` needs an item, since a type variable's number type has no zero of its own to start
-from (a literal `0` is an `Int`; *for now*: [[B216]]). Each of `sort`'s merges copies its
-list as it grows (*for now*: [[B69]]).
+Each of `sort`'s merges copies its list as it grows (*for now*: [[B69]]).
 
 ```candy run
 (import list ())
@@ -189,14 +188,14 @@ list as it grows (*for now*: [[B69]]).
 500 499
 ```
 
-```candy panic
+```candy run
 (import list ())
-(sig none (List Int))
+(sig none (List Long))
 (def none empty-list)
 (put (list.sum none))
 ```
-```expect-panic
-list.sum: the list is empty
+```expect
+0l
 ```
 
 <a id="library.rest"></a>

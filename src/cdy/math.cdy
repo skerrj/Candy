@@ -14,19 +14,14 @@
 
 ;; --- in Candy ---
 
-;; `x` without its sign. `(- x x)` is a zero of `x`'s type, as a literal 0 would be an
-;; Int, but not of an infinite `x` (it is not a number then), so the sign is tested as a
-;; Double, which every number keeps, and minus infinity is `(* x x)`: infinity in `x`'s
-;; type (*for now*, until a number type has a zero: B216). Minus zero is zero; not a
-;; number stays itself.
+;; `x` without its sign. Minus zero is zero, minus infinity infinity, and not a number
+;; stays itself (no comparison holds for it).
 (sig abs (Fn (a) a) (where (Number a)))
 (defn abs (x)
-  (let ((zero (- x x)))
-    (cond
-      ((= x zero) zero)
-      ((not (< (to-double x) 0.0)) x)
-      ((= zero zero) (- zero x))
-      (else (* x x)))))
+  (cond
+    ((= x zero) zero)
+    ((< x zero) (- zero x))
+    (else x)))
 
 ;; The smaller of `a` and `b` (`a` if they are equal).
 (sig min (Fn (a a) a) (where (Comparable a)))
