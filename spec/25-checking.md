@@ -144,6 +144,32 @@ A type variable named for a constraint takes only the types the constraint lists
 | `appendable` | `String`, `(List a)` |
 | `equatable` (since `collections-2`) | every type but one that is or holds a function |
 
+Since `interfaces`, a `sig` says the same with `where` and a built-in interface
+([[interfaces.where]]), which `system.cdy` declares, one per constraint: `Number`,
+`Integer`, `Floating` (`float`; the type `Float` has that name), `Comparable`,
+`Appendable` and `Equatable`. `(sig twice (Fn (a) a) (where (Number a)))` is
+`(sig twice (Fn (number) number))`; a variable with two of them takes the narrower's
+types, and two that neither is within are an error.
+
+```candy run
+(sig twice (Fn (a) a) (where (Number a)))
+(defn twice (x) (+ x x))
+(sig biggest (Fn (a a) a) (where (Comparable a)))
+(defn biggest (x y) (if (> x y) x y))
+(sig grow (Fn (a a) a) (where (Number a) (Comparable a)))
+(defn grow (x y) (if (< x y) (+ x y) y))
+(put (twice 3) (twice 1.5) (biggest "ab" "b") (grow 1 2))
+```
+```expect
+6 3.0 b 3
+```
+
+```candy errors
+(sig f (Fn (a) a) (where (Number a))) (defn f (x) (++ x x)) => argument 1 of ++: expected appendable, got a
+(sig f (Fn (a) a) (where (Number a) (Appendable a))) (defn f (x) x) => sig f: a can't be both number and appendable
+(sig f (Fn (a) a) (where (Number a))) (defn f (x) x) (put (f "s")) => argument 1 of f: expected number, got String
+```
+
 Any other lowercase name is an ordinary type variable, which takes any type. Like one,
 each use of a constraint variable is one type in a `sig`: `(Fn (number number) number)`
 takes two numbers of one type. A second, independent one is numbered: `number2`,

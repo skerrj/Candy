@@ -223,6 +223,21 @@ step, by hand.
    `Float`, `Comparable`, `Appendable`, `Equatable`; the operators typed by them;
    `zero` and `one`; `list.sum` and `math.abs` on them; generic code checked at each
    step on Python; `CONSTRAINTS` gone (or a shorthand, Question 5).
+   *In progress (2026-12-02), in three parts:* **4a** the syntax, in two bootstrap steps
+   (old and new translators read each other's sources): 4a-1 declares the built-in
+   interfaces and makes `where` give their constraints, 4a-2 rewrites every `sig` and
+   makes the constraint names plain variables; **4b** `zero` and `one`; **4c** the
+   built-in instances as dictionaries in generic number code. *4a-1, as built:*
+   `system.cdy` declares `(interface (Number a))` and the five others, bodiless, a new
+   `Builtin`, `BIface`; the one for `/` is `Floating`, since the type `Float` has that
+   name (types, values and interfaces share one table). `(where (Number a))` names `a`
+   for its constraint, `a:number` (`with-constraints`), so the checker's constraint
+   variables and `emit`'s bounds work as they did, *for now*, until 4c; two on one
+   variable take the narrower, two that neither is within are an error; a built-in's
+   `sig` in `system.cdy` may have a `where` too. An instance of a built-in interface,
+   and `requires` of one, are errors (*for now*: the built-in types' instances are the
+   spelling's). The constraint names still work. Staged `old-library`: the old `bin`
+   can't read the new `system.cdy`.
 5. **Opaque host types** ([[B49]]).
 6. **Docs:** CLAUDE.md, the epic's twelfth branch *done*; "Looking back".
 

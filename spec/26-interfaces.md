@@ -76,6 +76,7 @@ square: 9.0
 ```candy errors
 (interface (Shape a) (sig area (Fn (a) Double))) (interface (Solid a) (requires (Shape b)) (sig vol (Fn (a) Double))) => interface Solid: requires: b isn't its type variable, a
 (interface (Solid a) (requires (Int a)) (sig vol (Fn (a) Double))) => Int is not an interface
+(interface (Ord a) (requires (Comparable a)) (sig cmp (Fn (a a) Int))) => interface Ord: requires Comparable, a built-in interface: not yet
 (interface (Named a) (sig label (Fn (a) String))) (interface (Shape a) (requires (Named a)) (sig area (Fn (a) Double))) (deft Sq ((s Double))) (instance (Shape Sq) (defn area (x) 1.0)) => instance Shape for Sq: needs an instance of Named for Sq, which Shape requires
 ```
 
@@ -103,6 +104,7 @@ variable. `Type` is a named type, its arguments, if any, type variables, each on
 (instance (Shape Sq) (sig area (Fn (Sq) Double))) => instance Shape for Sq: expected (defn op (args+) body) or (def op init)
 (instance (Shape Sq) (defn area (x) "big")) => defn area: expected Double, got String
 (instance (Shape Sq) (defn area (x y) 1.0)) => instance Shape for Sq: area takes 1 argument(s), as the interface says
+(instance (Comparable Sq) (defn cmp (x) 1)) => instance Comparable: Comparable is built in; its instances are the built-in types'
 ```
 
 <a id="interfaces.order"></a>

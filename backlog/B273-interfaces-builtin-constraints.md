@@ -1,7 +1,7 @@
 # B273: interfaces step 4: the built-in constraints
 
 kind: task
-state: open
+state: in-progress
 priority: normal
 found: interfaces, 2026-12-01
 fixed:
@@ -16,3 +16,6 @@ Python; `CONSTRAINTS` and the constraint names gone, `where` the one way (Questi
 ## Notes
 
 - 2026-12-01, Claude: filed on the HLD's acceptance (the owner, 2026-12-01).
+- 2026-12-02, Claude: split in three (4a the syntax, in two bootstrap steps; 4b `zero`
+  and `one`; 4c dictionaries); 4a-1 done (`interfaces.md`, step 4). The interface for `/`
+  is `Floating`, since the type `Float` has that name.

@@ -30,6 +30,15 @@
 ;; Typed as any function, with constraint variables and rest parameters; spelling.py
 ;; spells them infix: arithmetic folds left, comparisons chain, and `and` and `or`
 ;; short-circuit (lower.cdy). `+` adds numbers, `++` appends strings or lists.
+;; The built-in interfaces (doc/hl_rqmt/interfaces.md, step 4): `(where (Number a))` on a
+;; sig constrains `a` to the types that have one, as the constraint names do.
+(interface (Number a))
+(interface (Integer a))
+(interface (Floating a))
+(interface (Comparable a))
+(interface (Appendable a))
+(interface (Equatable a))
+
 (sig + (Fn (number number (Rest number)) number))
 (sig ++ (Fn (appendable appendable (Rest appendable)) appendable))
 (sig - (Fn (number number (Rest number)) number))

@@ -649,7 +649,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
         ((string.starts-with name "?") "_cdy_Any")
         ((= (constraint-of name) "integer") "int")
         ((= (constraint-of name) "float") "float")
-        (else (py-mangle name))))
+        (else (py-mangle (tvar-base name)))))
     ;; A function with a rest parameter takes any arguments: Python's Callable can't say
     ;; `*args: T`, and the checker has checked them (expr.the).
     ((TFn params ret)
@@ -790,7 +790,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
             ((= c "comparable") "(int, float, str)")
             ((= c "appendable") "(str, tuple[_cdy_Any, ...])")
             (else ""))))
-    (if (= takes "") (py-mangle v) (format "{(py-mangle v)}: {takes}"))))
+    (if (= takes "") (py-mangle (tvar-base v)) (format "{(py-mangle (tvar-base v))}: {takes}"))))
 
 ;; A record's or variant's equality (spec/40-expressions.md, expr.equality): a NamedTuple
 ;; compares as a plain tuple, so two variants with equal fields would be equal (B137);

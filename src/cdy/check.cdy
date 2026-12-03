@@ -1415,15 +1415,6 @@
           (else (Tup true (map.set subst v t))))))
     (else (Tup true (map.set subst v t)))))
 
-;; Whether every type the constraint `a` takes, `b` takes too: every constraint's are
-;; `equatable`, but `appendable`'s, whose lists may hold functions.
-(sig within (Fn (String String) Bool))
-(defn within (a b)
-  (cond
-    ((= b "equatable") (!= a "appendable"))
-    ((= a "equatable") false)
-    (else (all (fn (x) (contains x (map.at CONSTRAINTS b))) (map.at CONSTRAINTS a)))))
-
 (sig is-any (Fn (CType) Bool))
 (defn is-any (t)
   (match t
@@ -1634,7 +1625,7 @@
     ((TFn params ret) (format "(Fn ({(string.join (map (fn (p) (show p subst)) params) \" \")}) {(show ret subst)})"))
     ((TVar name)
       (cond
-        ((not (is-flexible name)) name)
+        ((not (is-flexible name)) (tvar-base name))
         ((!= (constraint-of name) "") (constraint-of name))
         (else (++ "t" (string.slice name 1 (string.len name))))))))
 
