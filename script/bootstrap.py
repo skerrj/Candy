@@ -72,6 +72,7 @@ STAGING = {
     "35981660b68ba58ee90e62ba302f7324f22c0f6b": "old-library",
     "5ef02c8f742205bc3f25c1df318e51b844b037cf": "old-library",
     "e6b1948eec880dde2b29cfc11db9e8f250d508e5": "old-library",
+    "ad295f9978ad85be04d98072dd137e41d4c4d465": "old-both",
 }
 
 

@@ -1,10 +1,10 @@
 # B49: Host objects have no Candy type
 
 kind: leak
-state: open
+state: review
 priority: normal
 found: system-prelude, 2026-10-19
-fixed:
+fixed: interfaces
 where: `src/cdy/translator.cdy`
 refs: [[library.builtins]], [[checking.any]]
 
@@ -37,3 +37,7 @@ gives, so it is typed `(Fn (Any) String)`. Fix: opaque types. From
   (`python_complete.md`, "The branches").
 - 2026-12-01, Claude: planned in `interfaces` step 5 (`doc/hl_rqmt/interfaces.md`,
   accepted): a bodiless `deft` in a declaration module, an opaque type.
+- 2026-12-03, Claude: fixed by `interfaces` step 5 ([[types.host]]): `translator.cdy`
+  declares a host type, `(deft HostFn)`, and `host-fn`, a function as one; `module-dir`
+  is `(Fn (HostFn) String)`, `include.cdy` passing `(host-fn sym-name)`. No built-in is
+  typed `Any` now.

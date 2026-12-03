@@ -29,7 +29,7 @@ By kind, then priority.
 | [B29](B29-records-are-tuples.md) | Records and variants are `NamedTuple`s | leak | open | normal |
 | [B34](B34-no-collection.md) | No `Collection` interface | leak | open | normal |
 | [B37](B37-self-tail-calls-only.md) | Only self tail calls are loops | leak | open | normal |
-| [B49](B49-opaque-host-types.md) | Host objects have no Candy type | leak | open | normal |
+| [B49](B49-opaque-host-types.md) | Host objects have no Candy type | leak | review | normal |
 | [B113](B113-field-leading-underscore.md) | A field can't start with `_`, because Python's `NamedTuple` can't | leak | open | low |
 | [B114](B114-field-tuple-method.md) | A field named like a tuple method fails mypy | leak | open | low |
 | [B134](B134-one-type-error-at-a-time.md) | Translation stops at the first type error | leak | open | low |
@@ -63,7 +63,7 @@ By kind, then priority.
 | [B271](B271-interfaces-checker.md) | interfaces step 2: the checker | task | review | normal |
 | [B272](B272-interfaces-elaborate.md) | interfaces step 3: elaborate | task | review | normal |
 | [B273](B273-interfaces-builtin-constraints.md) | interfaces step 4: the built-in constraints | task | review | normal |
-| [B274](B274-interfaces-opaque-types.md) | interfaces step 5: opaque host types | task | in-progress | normal |
+| [B274](B274-interfaces-opaque-types.md) | interfaces step 5: opaque host types | task | review | normal |
 | [B275](B275-interfaces-docs.md) | interfaces step 6: docs | task | open | normal |
 | [B1](B1-markdown-injection.md) | Highlight `candy` fences in Markdown, in the VS Code extension | task | open | low |
 

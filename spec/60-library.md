@@ -18,8 +18,8 @@ provides it, with that type. Only a declaration module (`system.cdy`, `translato
 `math.cdy`, `string.cdy`, `map.cdy`) may have a `sig` with no definition. A built-in's arity is its type's
 (`40-expressions.md`). Lists, strings and maps each have their own operations (`len` a
 list's, `string.len` a string's, `map.size` a map's), *for now*, until interfaces let one
-name work on each ([[B34]]). None is typed `Any`; only `translator`'s `module-dir` is,
-which takes a host function (*for now*: [[B49]]).
+name work on each ([[B34]]). None is typed `Any` (since `interfaces`, `module-dir` takes
+a host type's value, [[types.host]]).
 
 Each group's rule names its built-ins with their types, and what they do at the edges (an
 empty list, an index out of range, a missing key or file), *lasting*. This table is the

@@ -273,7 +273,7 @@ step, by hand.
    `list.sum` starts from `zero`, `math.abs` compares with it, and the runtime's
    `in_range` (4c left it unused) is gone. Closes [[B216]].
 5. **Opaque host types** ([[B49]]).
-   *In progress (2026-12-03), in two commits:* **5a** a bodiless `deft` in any
+   *As built (2026-12-03), in two commits:* **5a** a bodiless `deft` in any
    declaration module, `(deft HostFn)` in `translator.cdy`, keyed by its module
    (`translator.HostFn`, a `BType`), seen by its importers only; its own `sig`s name it as
    the module's (`own-types`); `spelling.py` spells it by its key, `_cdy_Callable[...,

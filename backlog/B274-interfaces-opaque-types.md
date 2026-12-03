@@ -1,7 +1,7 @@
 # B274: interfaces step 5: opaque host types
 
 kind: task
-state: in-progress
+state: review
 priority: normal
 found: interfaces, 2026-12-01
 fixed:
@@ -18,3 +18,4 @@ opaque type; `module-dir` takes one.
   and have the translator use it: 5a declares `HostFn` and `host-fn` (staged `old-both`,
   a new kind: the translator before reads neither the new `translator.cdy` nor the new
   `spelling.py`), 5b types `module-dir` with it.
+- 2026-12-03, Claude: 5b done: `module-dir` takes a `HostFn` (closes B49); to review.

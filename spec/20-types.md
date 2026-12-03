@@ -252,7 +252,7 @@ A declaration module may declare a type with no definition, `(deft HostFn)` (sin
 only the host makes and takes, with no constructor and no fields. A file that imports the
 module sees it, as it does the module's built-ins ([[programs.import]]). It isn't data:
 `=` on one is an error, and so is showing one, in a list too. `translator`'s `HostFn`, a
-function as the host's (`host-fn`), is the one so far.
+function as the host's (`host-fn`), is the one so far: `module-dir` takes it.
 
 ```candy errors
 (import translator) (put (= (host-fn not) (host-fn not))) => =: a host's value can't be compared, got HostFn

@@ -22,7 +22,7 @@ def test_staging_names_steps() -> None:
     found = {step.commit for step in bootstrap.found_steps()}
     assert set(bootstrap.STAGING) <= found
     for staging in bootstrap.STAGING.values():
-        assert staging.split()[0] in ("joined", "old-runtime", "old-library")
+        assert staging.split()[0] in ("joined", "old-runtime", "old-library", "old-both")
 
 
 def test_tags_cover_the_steps() -> None:

@@ -975,7 +975,7 @@ def include__prelude_module(key: str) -> tuple[tuple[str, include__Imp], ...]:
         return ((_cdy_path_1, include__Imp(prelude, form__NOWHERE, prelude__None())),)
 
 def include__library_dir(_: None) -> str:
-    return cdy_rt.primitives.module_dir(form__sym_name)
+    return cdy_rt.primitives.module_dir(cdy_rt.primitives.host_fn(form__sym_name))
 
 def include__library_path(name: str) -> str:
     dir_ = include__library_dir(None)

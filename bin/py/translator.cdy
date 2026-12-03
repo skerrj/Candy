@@ -40,7 +40,7 @@
 (deft HostFn)
 (sig host-fn (Fn ((Fn (a) b)) HostFn))
 ;; The directory of the module that defines `f`.
-(sig module-dir (Fn (Any) String))
+(sig module-dir (Fn (HostFn) String))
 
 ;; --- a name no program has written, for gensym (form.cdy); and its count restarted, as
 ;; the translator does once per translation (cdyc.cdy, expander) ---
