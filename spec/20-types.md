@@ -34,6 +34,7 @@ in `30-match.md`.
 | `(Fn (a b ...) r)` | a function from an `a`, a `b`, ... to an `r` |
 | `(Fn (a (Rest b)) r)` | in a `sig`, a function from an `a` and any number of `b`s ([[expr.rest]]) |
 | `Name`, `(Name a ...)` | a `deft` type, possibly generic |
+| `HostFn` | a host's value, which only the host looks into ([[types.host]]) |
 | `Any` | anything: an escape hatch, which turns checking off |
 
 Type names are Capitalised; lowercase names in a type are type variables (`a`, `b`), so a
@@ -241,4 +242,24 @@ for later (`doc/hl_rqmt/python_complete.md`, `collections`).
 (put (List 1 "a")) => List: an item: expected Int, got String
 (put List) => show: a function can't be shown
 (put (len Tup)) => unknown name Tup
+```
+
+<a id="types.host"></a>
+## Host types
+
+A declaration module may declare a type with no definition, `(deft HostFn)` (since
+`interfaces`; before, a host's value was typed `Any`, [[B49]]): a host type, whose values
+only the host makes and takes, with no constructor and no fields. A file that imports the
+module sees it, as it does the module's built-ins ([[programs.import]]). It isn't data:
+`=` on one is an error, and so is showing one, in a list too. `translator`'s `HostFn`, a
+function as the host's (`host-fn`), is the one so far.
+
+```candy errors
+(import translator) (put (= (host-fn not) (host-fn not))) => =: a host's value can't be compared, got HostFn
+(import translator) (put (= (List (host-fn not)) empty-list)) => =: a host's value can't be compared, got (List HostFn)
+(import translator) (put (host-fn not)) => show: a host's value can't be shown, got HostFn
+(import translator) (sig h HostFn) (def h not) => def h: expected HostFn, got (Fn (Bool) Bool)
+(sig h HostFn) (def h 1) => HostFn is declared by translator, which this file doesn't import: (import translator)
+(import translator) (put (HostFn)) => HostFn is a type, not a value
+(deft HostFn) => deft: expected (deft Name ((field Type)+))
 ```

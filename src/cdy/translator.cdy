@@ -36,6 +36,10 @@
 (sig capture-output (Fn ((Fn (Unit) a)) (Tup a String)))
 
 ;; --- the translator's own directory, where its library is ---
+;; A function as the host's value (types.host): only the host looks into one.
+(deft HostFn)
+(sig host-fn (Fn ((Fn (a) b)) HostFn))
+;; The directory of the module that defines `f`.
 (sig module-dir (Fn (Any) String))
 
 ;; --- a name no program has written, for gensym (form.cdy); and its count restarted, as

@@ -715,7 +715,11 @@ def test_translator_needs_its_library(t1_path: Path, tmp_path: Path) -> None:
             "translator.cdy: fresh-name is already declared",
         ),
         ("translator.cdy", ("", "(sig x)\n"), "translator.cdy: expected (sig name Type)"),
-        ("translator.cdy", ("", "(deft Nope)\n"), "translator.cdy: only system.cdy declares types"),
+        (
+            "translator.cdy",
+            ("", "(deft Nope)\n"),
+            "translator.cdy: translator.Nope has no Python type in spelling.py",
+        ),
         (
             "special.cdy",
             ("", "(special len)\n"),

@@ -886,6 +886,12 @@ def restart_fresh_names(_: None) -> None:
     _FRESH[0] = itertools.count(1)
 
 
+def host_fn(fn: Callable[..., object]) -> Callable[..., object]:
+    """``fn`` as a ``HostFn``, a value only the host looks into (spec/20-types.md,
+    types.host)."""
+    return fn
+
+
 def module_dir(fn: Callable[..., object]) -> str:
     """The directory of the Python module that defines the function ``fn``."""
     return str(Path(module_globals(fn)["__file__"]).parent)

@@ -273,6 +273,17 @@ step, by hand.
    `list.sum` starts from `zero`, `math.abs` compares with it, and the runtime's
    `in_range` (4c left it unused) is gone. Closes [[B216]].
 5. **Opaque host types** ([[B49]]).
+   *In progress (2026-12-03), in two commits:* **5a** a bodiless `deft` in any
+   declaration module, `(deft HostFn)` in `translator.cdy`, keyed by its module
+   (`translator.HostFn`, a `BType`), seen by its importers only; its own `sig`s name it as
+   the module's (`own-types`); `spelling.py` spells it by its key, `_cdy_Callable[...,
+   object]`; `host-fn` makes one from a function; `=` on one, in a list too, is an error
+   (`has-host` in `check.cdy`), and so is showing one (`emit`'s `show-type`); a file
+   that doesn't import its module is told which does. The rule is `types.host`. The
+   translator before reads neither the new library nor the new runtime, so the step is
+   staged `old-both`, a new kind (`script/bootstrap.py`; `test_bootstrap.py` tells it
+   too). **5b** `module-dir` takes a `HostFn`, `include.cdy` passing `(host-fn
+   sym-name)`, which 5a's translator can read: no staging.
 6. **Docs:** CLAUDE.md, the epic's twelfth branch *done*; "Looking back".
 
 ## Questions

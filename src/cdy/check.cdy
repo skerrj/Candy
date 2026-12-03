@@ -843,11 +843,21 @@
   (fold
     (fn (st c)
       (let ((t (resolve-type (TVar (get c var)) (get st subst))))
-        (if (has-fn t (get st subst) ctx empty-list)
-          (report (format "{(get c what)}: a function can't be compared, got {(show t (get st subst))}") (assoc ctx here (get c here)) st)
-          st)))
+        (cond
+          ((has-host t (get st subst) ctx)
+            (report (format "{(get c what)}: a host's value can't be compared, got {(show t (get st subst))}") (assoc ctx here (get c here)) st))
+          ((has-fn t (get st subst) ctx empty-list)
+            (report (format "{(get c what)}: a function can't be compared, got {(show t (get st subst))}") (assoc ctx here (get c here)) st))
+          (else st))))
     start
     (get start compared)))
+
+;; Whether `t` is a host type (types.host), or one of its arguments is: a list of them.
+(sig has-host (Fn (CType (Map String CType) Ctx) Bool))
+(defn has-host (t subst ctx)
+  (match (prune t subst)
+    ((TCon m n args) (or (is-host-type m n (get ctx builtins)) (any (fn (a) (has-host a subst ctx)) args)))
+    (else false)))
 
 ;; Whether `t` is, or holds, a function type: a list of them, say, or a record or variant
 ;; with one among its fields, or a sum with such a variant. `seen` holds the records and

@@ -409,6 +409,8 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
       (let ((key (global-key m name))
             (shown (py-str (show-name m name))))
         (cond
+          ((is-host-key m key env)
+            (fail (++ (pos-text pos) (format "show: a host's value can't be shown, got {name}"))))
           ((holds-fn key env (List key))
             (fail (++ (pos-text pos) (format "show: a function can't be shown, and {name} holds one"))))
           ((= (len args) 0) shown)
@@ -613,9 +615,18 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
         (format "_cdy_Callable[..., {(emit-type ret env)}]")
         (format "_cdy_Callable[[{(comma-join (emit-types params env))}], {(emit-type ret env)}]")))
     ((TCon m name args)
-      (if (= m SYSTEM)
-        (emit-tcon name (emit-types args env) (get env spellings))
-        (emit-tcon (spelled m name env) (emit-types args env) map.empty)))))
+      (cond
+        ((= m SYSTEM) (emit-tcon name (emit-types args env) (get env spellings)))
+        ;; A host type (types.host): its spelling.py entry, by its key.
+        ((is-host-key m (global-key m name) env)
+          (emit-tcon (global-key m name) (emit-types args env) (get env spellings)))
+        (else (emit-tcon (spelled m name env) (emit-types args env) map.empty))))))
+
+;; Whether the type `key` of the module `m` is a host type (types.host): spelling.py spells
+;; it by its key, which names its module (`translator.HostFn`), as it does no other type.
+(sig is-host-key (Fn (String String Env) Bool))
+(defn is-host-key (m key env)
+  (and (!= m SYSTEM) (!= m "") (= (spelling-kind (get env spellings) key) "type")))
 
 (sig emit-types (Fn ((List CType) Env) (List String)))
 (defn emit-types (types env) (map (fn (t) (emit-type t env)) types))

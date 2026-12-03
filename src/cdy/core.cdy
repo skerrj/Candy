@@ -1228,10 +1228,16 @@
   (and (map.has builtins name) (match (map.at builtins name) ((Typed _ m) (= m "system")) (else false))))
 
 ;; A declaration module, other than system, that declares a built-in named `name`, seen
-;; only by a file that imports it (translator); or "".
+;; only by a file that imports it (translator); or "". A host type's module is its key's
+;; prefix (`translator.HostFn`).
 (sig declaring-module (Fn (String (Map String Builtin)) String))
 (defn declaring-module (name builtins)
-  (let ((owner (fn (key) (match (map.at builtins key) ((Typed _ m) m) (else SYSTEM))))
+  (let ((owner
+          (fn (key)
+            (match (map.at builtins key)
+              ((Typed _ m) m)
+              ((BType _) (if (has-dot key) (at (string.split key ".") 0) SYSTEM))
+              (else SYSTEM))))
         (found (find (fn (key) (and (!= (owner key) SYSTEM) (= key (global-key (owner key) name)))) (map.keys builtins))))
     (match found ((Some key) (owner key)) ((None) ""))))
 
@@ -1327,8 +1333,9 @@
 
 ;; `start` with the built-ins the declaration module `file` (system.cdy, translator.cdy)
 ;; declares, each keyed by builtin-key: system.cdy's every form, and another's
-;; declarations (the rest of it is ordinary Candy). Only system.cdy declares types, *for
-;; now*: every file sees them.
+;; declarations (the rest of it is ordinary Candy). system.cdy's types every file sees;
+;; another's, a host type (`(deft HostFn)`, types.host), only its importers, and its own
+;; sigs, which name it, name it as the module's (own-types).
 (sig read-sigs (Fn (String (List Form) (Map String (Tup String String String)) (Map String Builtin)) (Map String Builtin)))
 (defn read-sigs (file all spellings start)
   (fold
@@ -1339,17 +1346,17 @@
             (key (builtin-key (path-stem file) name))
             (where (++ (pos-text (form-pos form)) file)))
         (cond
-          ((and (= head "deft") (= file "system.cdy")) (read-type form items where spellings acc))
+          ((and (= head "deft") (= file "system.cdy")) (read-type form items where spellings "" acc))
           ((and (= head "interface") (= file "system.cdy")) (read-iface items where acc))
-          ((= head "deft") (fail (++ where ": only system.cdy declares types")))
+          ((= head "deft") (read-type form items where spellings (path-stem file) acc))
           ((and (= name "") (= file "system.cdy")) (fail (++ where ": expected (sig name Type) or (deft Name)")))
           ((= name "") (fail (++ where ": expected (sig name Type)")))
           ((map.has acc key) (fail (format "{where}: {name} is already declared")))
           ((and (not (contains key ELABORATED)) (not (contains (spelling-kind spellings key) (++ TYPED_KINDS OPERATOR_KINDS))))
             (fail (format "{where}: {key} has no Python mapping in spelling.py")))
           ((= (len items) 4)
-            (map.set acc key (Typed (builtin-where (analyse-type (at items 2)) (at items 3) where acc) (path-stem file))))
-          (else (map.set acc key (Typed (analyse-type (at items 2)) (path-stem file)))))))
+            (map.set acc key (Typed (own-types (builtin-where (analyse-type (at items 2)) (at items 3) where acc) (path-stem file) acc) (path-stem file))))
+          (else (map.set acc key (Typed (own-types (analyse-type (at items 2)) (path-stem file) acc) (path-stem file)))))))
     start
     (if (= file "system.cdy") all (declarations all))))
 
@@ -1375,24 +1382,45 @@
       ((= head "deft") (= (len items) 2))
       (else false))))
 
+;; `t`, a sig's type in the declaration module `stem`, with each type that module declares
+;; (in `acc`, by builtin-key) named as its own: `(TCon "translator" "HostFn" ())`, as an
+;; importer's `HostFn` is (rename-type).
+(sig own-types (Fn (CType String (Map String Builtin)) CType))
+(defn own-types (t stem acc)
+  (match t
+    ((TCon m n args)
+      (let ((key (builtin-key stem n))
+            (own (and (= m SYSTEM) (!= stem SYSTEM) (is-builtin-type key acc))))
+        (TCon (if own stem m) n (map (fn (a) (own-types a stem acc)) args))))
+    ((TFn ps r) (TFn (map (fn (p) (own-types p stem acc)) ps) (own-types r stem acc)))
+    (else t)))
+
+;; Whether the type `module.name` is a host type: one a declaration module but system.cdy
+;; declares (types.host), whose values only the host makes; it can't be compared or shown.
+(sig is-host-type (Fn (String String (Map String Builtin)) Bool))
+(defn is-host-type (module name builtins)
+  (and (!= module SYSTEM) (is-builtin-type (global-key module name) builtins)))
+
 ;; `acc` with the built-in type `form`, a bodiless (deft Name) or (deft (Name a ...)): its
-;; arity is its number of type variables. `where` is its position and file.
-(sig read-type (Fn (Form (List Form) String (Map String (Tup String String String)) (Map String Builtin)) (Map String Builtin)))
-(defn read-type (form items where spellings acc)
+;; arity is its number of type variables. `where` is its position and file, and `stem` the
+;; module's, "" for system.cdy (whose types are keyed by their names).
+(sig read-type (Fn (Form (List Form) String (Map String (Tup String String String)) String (Map String Builtin)) (Map String Builtin)))
+(defn read-type (form items where spellings stem acc)
   (let ((header (if (= (len items) 2) (at items 1) form))
         (parts
           ;; The list clause first: Python types the match's temporary by its first
           ;; assignment ([[B185]]).
           (match header ((Lst xs _) xs) ((Sym _ _) (List header)) (else empty-list)))
         (name (if (> (len parts) 0) (sym-name (at parts 0)) ""))
+        (key (if (= stem "") name (global-key stem name)))
         (tvars (if (> (len parts) 0) (rest parts) empty-list)))
     (cond
       ((or (= name "") (is-lower name) (not (all-lower tvars)))
         (fail (++ where ": expected (deft Name) or (deft (Name a ...))")))
-      ((map.has acc name) (fail (format "{where}: {name} is already declared")))
-      ((not (contains (spelling-kind spellings name) TYPE_KINDS))
-        (fail (format "{where}: {name} has no Python type in spelling.py")))
-      (else (map.set acc name (BType (len tvars)))))))
+      ((map.has acc key) (fail (format "{where}: {name} is already declared")))
+      ((not (contains (spelling-kind spellings key) TYPE_KINDS))
+        (fail (format "{where}: {key} has no Python type in spelling.py")))
+      (else (map.set acc key (BType (len tvars)))))))
 
 ;; `acc` with the built-in interface `items`, (interface (Name a)), one of
 ;; IFACE_CONSTRAINTS.
@@ -2116,6 +2144,9 @@
                   (fail (located scope (format "{name} is a variant of {(variant-sum name scope)}, not a type"))))
                 ((is-top-value name scope)
                   (fail (located scope (format "{name} is a value, not a type"))))
+                ((!= (declaring-module name builtins) "")
+                  (let ((m (declaring-module name builtins)))
+                    (fail (located scope (format "{name} is declared by {m}, which this file doesn't import: (import {m})")))))
                 ((!= (elsewhere-module name scope) "")
                   (let ((stem (elsewhere-module name scope)))
                     (fail (located scope (format "{name} is not defined here; {stem} defines it, but this file doesn't import {stem}")))))
