@@ -28,15 +28,17 @@
 ;; held back until those of the instances its interface requires are made (Order).
 (sig elaborate (Fn ((List Top)) (List Top)))
 (defn elaborate (tops)
-  (if (not (any is-iface-top tops))
+  (if (not (or (any is-iface-top tops) (any has-numeric-vars tops)))
     tops
     (let ((info (info-of tops))
+          (numbers (if (any has-numeric-vars tops) NUMBER_TOPS NO_TOPS))
           (records (concat (map (fn (top) (iface-record top info)) tops)))
           (done (fold (fn (o top) (place top info o)) (Order NO_TOPS NO_TOPS NO_FLAGS) tops))
-          (out (++ records (get done out)))
+          (out (++ numbers records (get done out)))
           ;; The definition order again (programs.def-order), now an instance's
-          ;; definitions and dictionary are definitions in its place.
-          (errors (check-order out (order-of out) NO_FLAGS)))
+          ;; definitions and dictionary are definitions in its place (the number
+          ;; interfaces' go first, so they need no check).
+          (errors (if (any is-iface-top tops) (check-order out (order-of out) NO_FLAGS) NO_ERRORS)))
       (if (> (len errors) 0) (fail (at errors 0)) out))))
 
 ;; The program elaborated so far, `out`; the dictionaries held back, `waiting`; and the
@@ -253,22 +255,50 @@
     ((TDef m name init t pos)
       (if (map.has (get info wheres) (global-key m name))
         (fail (format "{(pos-text pos)}def {name}: a value can't have a where; make it a defn"))
-        (TDef m name (elab init NO_DICTS info) t pos)))
+        (if (needs-elab init info) (TDef m name (elab init NO_DICTS info) t pos) top)))
     ((TDefn m name params body t pos)
       (let ((key (global-key m name)))
-        (if (map.has (get info wheres) key)
-          (let ((preds (map.at (get info wheres) key))
+        (if (is-constrained key info)
+          (let ((preds (if (map.has (get info wheres) key) (map.at (get info wheres) key) NO_PREDS))
                 (locals
                   (map
                     (fn (i)
                       (let ((p (at preds i)))
                         (Local (format "dict-{(key-name (get p iface))}-{(tvar-name (get p t))}") (+ DICT_IDS i) pos (dict-type (get p iface) (get p t) info))))
                     (range 0 (len preds))))
-                (dicts (fold (fn (acc i) (given-dicts (at preds i) (at locals i) acc pos info)) NO_DICTS (range 0 (len preds)))))
-            (TDefn m name (++ locals params) (elab body dicts info) (with-dicts t (map expr-type locals)) pos))
-          (TDefn m name params (elab body NO_DICTS info) t pos))))
-    ((TExpr e) (TExpr (elab e NO_DICTS info)))
+                (nvars (numeric-vars t))
+                (nlocals
+                  (map
+                    (fn (i)
+                      (let ((v (at nvars i)))
+                        (Local (format "dict-{(number-iface v)}-{(tvar-base v)}") (+ DICT_IDS (+ 100 i)) pos (number-dict-type (constraint-of v) (TVar v)))))
+                    (range 0 (len nvars))))
+                (given (fold (fn (acc i) (given-dicts (at preds i) (at locals i) acc pos info)) NO_DICTS (range 0 (len preds))))
+                (dicts (fold (fn (acc i) (map.set acc (format "num {(at nvars i)}") (at nlocals i))) given (range 0 (len nvars)))))
+            (TDefn m name (++ locals nlocals params) (elab body dicts info) (with-dicts t (map expr-type (++ locals nlocals))) pos))
+          (if (needs-elab body info) (TDefn m name params (elab body NO_DICTS info) t pos) top))))
+    ((TExpr e) (if (needs-elab e info) (TExpr (elab e NO_DICTS info)) top))
     (else top)))
+
+;; Whether `e` uses an operation or a function that takes dictionaries: else elab would
+;; give it back as it is, and this walk, which builds nothing, is cheaper.
+(sig needs-elab (Fn (Expr Info) Bool))
+(defn needs-elab (e info)
+  (match e
+    ((Global m name _ _)
+      (let ((key (global-key m name))) (or (map.has (get info ops) key) (is-constrained key info))))
+    ((Call callee args _ _) (or (needs-elab callee info) (any (fn (x) (needs-elab x info)) args)))
+    ((If test then other _ _) (or (needs-elab test info) (needs-elab then info) (needs-elab other info)))
+    ((Do body _ _) (any (fn (x) (needs-elab x info)) body))
+    ((Lambda _ body _ _) (needs-elab body info))
+    ((Tuple items _ _) (any (fn (x) (needs-elab x info)) items))
+    ((ListOf items _ _) (any (fn (x) (needs-elab x info)) items))
+    ((Field obj _ _ _) (needs-elab obj info))
+    ((Assoc obj fields _ _) (or (needs-elab obj info) (any (fn (f) (let (((Tup _n v) f)) (needs-elab v info))) fields)))
+    ((MatchE subject clauses default _ _)
+      (or (needs-elab subject info) (any (fn (c) (needs-elab (get c body) info)) clauses) (any (fn (x) (needs-elab x info)) default)))
+    ((The _ x _ _) (needs-elab x info))
+    (else false)))
 
 ;; `acc` with the dictionary `d` of the constraint `p`, and, through its `requires-`
 ;; fields, those of the interfaces it requires.
@@ -299,7 +329,7 @@
         (let ((key (global-key m name)))
           (cond
             ((map.has (get info ops) key) (op-use key pos t dicts info))
-            ((map.has (get info wheres) key)
+            ((is-constrained key info)
               (match t
                 ((TFn ps r)
                   ;; A constrained function as a value: a fn that passes it its dictionaries.
@@ -307,12 +337,26 @@
                     (Lambda params (constrained-call key m name pos t params dicts info) pos t)))
                 (else e)))
             (else e))))
+      ((Prim name pos t)
+        (let ((d (generic-op-dict name t dicts)))
+          (match d
+            ((Some dict) (Field dict (map.at NUMBER_OPS name) pos t))
+            ((None) e))))
       ((Call callee args pos t)
         (match callee
           ((Global m name cpos ct)
-            (if (and (map.has (get info wheres) (global-key m name)) (not (map.has (get info ops) (global-key m name))))
+            (if (and (is-constrained (global-key m name) info) (not (map.has (get info ops) (global-key m name))))
               (constrained-call (global-key m name) m name cpos ct (map go args) dicts info)
               (Call (go callee) (map go args) pos t)))
+          ((Prim name cpos ct)
+            (match (generic-op-dict name ct dicts)
+              ;; An operator on a number type variable: its dictionary's, folded left over
+              ;; its arguments (a field takes two).
+              ((Some dict)
+                (let ((f (Field dict (map.at NUMBER_OPS name) cpos (binary-type ct)))
+                      (xs (map go args)))
+                  (fold (fn (acc x) (Call f (List acc x) pos t)) (at xs 0) (rest xs))))
+              ((None) (Call (go callee) (map go args) pos t))))
           (else (Call (go callee) (map go args) pos t))))
       ((If test then other pos t) (If (go test) (go then) (go other) pos t))
       ((Do body pos t) (Do (map go body) pos t))
@@ -342,10 +386,144 @@
 ;; A call of the constrained function `key` with `args`, its dictionaries first.
 (sig constrained-call (Fn (String String String Pos CType (List Expr) (Map String Expr) Info) Expr))
 (defn constrained-call (key m name pos t args dicts info)
-  (let ((vars (match-type (map.at (get info types) key) t NO_TYPES))
-        (ds (map (fn (p) (dict-for (get p iface) (put-vars (get p t) vars) dicts pos info)) (map.at (get info wheres) key)))
+  (let ((scheme (map.at (get info types) key))
+        (vars (match-type scheme t NO_TYPES))
+        (users
+          (if (map.has (get info wheres) key)
+            (map (fn (p) (dict-for (get p iface) (put-vars (get p t) vars) dicts pos info)) (map.at (get info wheres) key))
+            NO_EXPRS))
+        (numbers (map (fn (v) (number-dict (constraint-of v) (put-vars (TVar v) vars) dicts pos)) (numeric-vars scheme)))
+        (ds (++ users numbers))
         (ret (match t ((TFn _ r) r) (else ANY))))
     (Call (Global m name pos (with-dicts t (map expr-type ds))) (++ ds args) pos ret)))
+
+;; --- the built-in number interfaces (interfaces step 4c) ---
+
+;; A sig's type variable a built-in number interface constrains (`a:number`, core.cdy's
+;; constraint-of) is passed its dictionary, as a user interface's is, so its operations
+;; are its type's, size-checked at each step: a record per interface, in the top module,
+;; and an instance per number type and one for Any (gradual code, the generic spelling).
+;; No program can write their names, `iface__Number` and `inst__Number__Int`.
+(sig NUMBER_IFACES (Map String String))
+(def NUMBER_IFACES (map.from (List (Tup "number" "Number") (Tup "integer" "Integer") (Tup "float" "Floating"))))
+
+;; Each operator a number interface's dictionary holds, by its field.
+(sig NUMBER_OPS (Map String String))
+(def NUMBER_OPS (map.from (List (Tup "+" "add") (Tup "-" "sub") (Tup "*" "mul") (Tup "quot" "quot") (Tup "mod" "mod") (Tup "/" "div"))))
+
+(sig NO_EXPRS (List Expr))
+(def NO_EXPRS empty-list)
+
+;; The operators of each constraint's dictionary, besides zero and one.
+(sig number-ops (Fn (String) (List String)))
+(defn number-ops (c)
+  (cond
+    ((= c "integer") (List "+" "-" "*" "quot" "mod"))
+    ((= c "float") (List "+" "-" "*" "/"))
+    (else (List "+" "-" "*"))))
+
+;; The types that have each constraint's instance.
+(sig number-types (Fn (String) (List String)))
+(defn number-types (c)
+  (cond
+    ((= c "integer") (List "Int" "Long" "Byte"))
+    ((= c "float") (List "Float" "Double"))
+    (else (List "Int" "Long" "Byte" "Float" "Double"))))
+
+(sig number-iface (Fn (String) String))
+(defn number-iface (v) (map.at NUMBER_IFACES (constraint-of v)))
+
+;; The type of the dictionary of the constraint `c` for `t`.
+(sig number-dict-type (Fn (String CType) CType))
+(defn number-dict-type (c t) (TCon "" (format "iface__{(map.at NUMBER_IFACES c)}") (List t)))
+
+;; The type variables of `t` a number interface constrains, in order.
+(sig numeric-vars (Fn (CType) (List String)))
+(defn numeric-vars (t) (filter (fn (v) (map.has NUMBER_IFACES (constraint-of v))) (type-var-names t)))
+
+(sig has-numeric-vars (Fn (Top) Bool))
+(defn has-numeric-vars (top) (match top ((TDefn _ _ _ _ t _) (> (len (numeric-vars t)) 0)) (else false)))
+
+;; Whether the global `key` takes dictionaries: a sig's where, or a number variable.
+(sig is-constrained (Fn (String Info) Bool))
+(defn is-constrained (key info)
+  (or (map.has (get info wheres) key)
+      (and (map.has (get info types) key) (> (len (numeric-vars (map.at (get info types) key))) 0))))
+
+(sig number-record (Fn (String) Top))
+(defn number-record (c)
+  (let ((a (TVar "a")))
+    (TDeft "" (format "iface__{(map.at NUMBER_IFACES c)}") (List "a")
+      (++ (map (fn (op) (Tup (map.at NUMBER_OPS op) (TFn (List a a) a))) (number-ops c)) (List (Tup "zero" a) (Tup "one" a))))))
+
+;; The instance of the constraint `c` for `t` (named `tname`): each operator, typed at
+;; `t`, so spelled as its checked function, and `t`'s 0 and 1.
+(sig number-instance (Fn (String CType String) Top))
+(defn number-instance (c t tname)
+  (let ((rec (number-dict-type c t))
+        (args
+          (++ (map (fn (op) (Prim op NOWHERE (TFn (List t t) t))) (number-ops c))
+              (List (Lit (number-lit tname 0) t) (Lit (number-lit tname 1) t))))
+        (ctor (Global "" (format "iface__{(map.at NUMBER_IFACES c)}") NOWHERE (TFn (map expr-type args) rec))))
+    (TDef "" (format "inst__{(map.at NUMBER_IFACES c)}__{tname}") (Call ctor args NOWHERE rec) rec NOWHERE)))
+
+;; The literal `n` (0 or 1) of the number type `tname`; an Int for Any.
+(sig number-lit (Fn (String Int) Form))
+(defn number-lit (tname n)
+  (cond
+    ((= tname "Long") (LongLit (to-long n) NOWHERE))
+    ((= tname "Byte") (ByteLit (to-byte n) NOWHERE))
+    ((= tname "Float") (FloatLit (to-float n) NOWHERE))
+    ((= tname "Double") (DoubleLit (to-double n) NOWHERE))
+    (else (IntLit n NOWHERE))))
+
+;; The dictionary of the constraint `c` for `t`: an instance's, for a number type; the
+;; definition's own, for its type variable (made a `Number`'s from an `Integer`'s or
+;; `Floating`'s, if `c` is wider); the Any one otherwise (Any, or a type never known).
+(sig number-dict (Fn (String CType (Map String Expr) Pos) Expr))
+(defn number-dict (c t dicts pos)
+  (let ((iface (map.at NUMBER_IFACES c)))
+    (match t
+      ((TCon m n _)
+        (if (and (= m SYSTEM) (contains n (number-types c)))
+          (Global "" (format "inst__{iface}__{n}") pos (number-dict-type c t))
+          (Global "" (format "inst__{iface}__Any") pos (number-dict-type c ANY))))
+      ((TVar v)
+        (let ((key (format "num {v}")))
+          (if (map.has dicts key)
+            (let ((d (map.at dicts key))
+                  (own (constraint-of v)))
+              (if (= own c) d (number-view c own d t pos)))
+            (Global "" (format "inst__{iface}__Any") pos (number-dict-type c ANY)))))
+      (else (Global "" (format "inst__{iface}__Any") pos (number-dict-type c ANY))))))
+
+;; The dictionary `d` of the constraint `own` as one of the wider `c`'s (a `Number`'s):
+;; a record of `c`'s fields read from `d`.
+(sig number-view (Fn (String String Expr CType Pos) Expr))
+(defn number-view (c own d t pos)
+  (let ((rec (number-dict-type c t))
+        (fields
+          (++ (map (fn (op) (Field d (map.at NUMBER_OPS op) pos (TFn (List t t) t))) (number-ops c))
+              (List (Field d "zero" pos t) (Field d "one" pos t))))
+        (ctor (Global "" (format "iface__{(map.at NUMBER_IFACES c)}") pos (TFn (map expr-type fields) rec))))
+    (Call ctor fields pos rec)))
+
+;; The dictionary of the number type variable an operator `name` of type `t` works on, if
+;; it is one the definition was given (`dicts`); else None.
+(sig generic-op-dict (Fn (String CType (Map String Expr)) (Maybe Expr)))
+(defn generic-op-dict (name t dicts)
+  (if (not (map.has NUMBER_OPS name))
+    None
+    (match t
+      ((TFn ps _)
+        (match (if (> (len ps) 0) (at ps 0) ANY)
+          ((TVar v) (if (map.has dicts (format "num {v}")) (Some (map.at dicts (format "num {v}"))) None))
+          (else None)))
+      (else None))))
+
+;; An operator's type taking two arguments: a variadic one's `(Rest a)` is an `a`.
+(sig binary-type (Fn (CType) CType))
+(defn binary-type (t) (match t ((TFn ps r) (TFn (List (at ps 0) (at ps 0)) r)) (else t)))
 
 ;; `vars` with the sig's type variables in `scheme` bound to what they are in `t`, the
 ;; type of a use (typed Core).
@@ -364,3 +542,12 @@
             (match-type r tr (fold (fn (acc i) (match-type (at ps i) (at tps i) acc)) vars (range 0 (len ps))))
             vars))
         (else vars)))))
+
+;; The records and instances, all of them, first in a program that has a number variable.
+(sig NUMBER_TOPS (List Top))
+(def NUMBER_TOPS
+  (++ (map number-record (List "number" "integer" "float"))
+      (concat
+        (map
+          (fn (c) (++ (map (fn (n) (number-instance c (TCon SYSTEM n empty-list) n)) (number-types c)) (List (number-instance c ANY "Any"))))
+          (List "number" "integer" "float")))))

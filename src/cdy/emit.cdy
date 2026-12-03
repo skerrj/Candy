@@ -24,8 +24,7 @@
    (spellings (Map String (Tup String String String)))
    (narrowed (Map Int (Tup String (List String))))
    (fields (Map String (List CType)))
-   (top String)
-   (numeric (Map String Bool))))
+   (top String)))
 
 (sig HEADER String)
 (def HEADER "from __future__ import annotations
@@ -336,7 +335,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
     ((Local name id _ _) (local-py name id env))
     ((Global module name _ _) (global-py module name env))
     ((Prim name pos t) (emit-prim name pos t env))
-    ((Call callee args _ t) (checked-result callee t (emit-call callee args env) env))
+    ((Call callee args _ _) (emit-call callee args env))
     ((If test then other _ _)
       (format "({(emit-expr then env)} if {(emit-expr test env)} else {(emit-expr other env)})"))
     ((Do _ _ _) (fail "internal error: emit: a do inside an expression (lower should have removed it)"))
@@ -544,49 +543,6 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
       ((and (= op "quot") (not (contains size (List "int" "long")))) "cdy_rt.primitives.quot")
       ((or (= op "") (= size "") (= size "double")) "")
       (else (format "cdy_rt.primitives.{size}_{op}")))))
-
-;; The keys of `tops`' functions whose result is a number type variable (`number` or
-;; `integer`): on Python their steps aren't checked, so a call's result is, where its
-;; type is known (*for now*: B216).
-(sig numeric-functions (Fn ((List Top)) (Map String Bool)))
-(defn numeric-functions (tops)
-  (fold
-    (fn (m top)
-      (match top
-        ((TDefn module name _ _ t _) (if (numeric-result t) (map.set m (global-key module name) true) m))
-        (else m)))
-    map.empty
-    tops))
-
-(sig numeric-result (Fn (CType) Bool))
-(defn numeric-result (t)
-  (match t
-    ((TFn _ ret)
-      (match ret
-        ((TVar v) (contains (constraint-of v) (List "number" "integer" "float")))
-        (else false)))
-    (else false)))
-
-;; The call `py` of `callee`, whose result has type `t`, with its result checked if
-;; `callee` is a numeric function (numeric-functions) and `t` an integer type.
-(sig checked-result (Fn (Expr CType String Env) String))
-(defn checked-result (callee t py env)
-  (match callee
-    ((Global module name _ _)
-      (let ((size (int-size t))
-            (key (global-key module name))
-            (ty (py-str (type-name size)))
-            (where (py-str key)))
-        (if (and (!= size "") (!= size "double") (map.has (get env numeric) key))
-          (if (= size "float")
-            (format "cdy_rt.primitives.to_f32({py})")
-            (format "cdy_rt.primitives.in_range({py}, {ty}, {where})"))
-          py)))
-    (else py)))
-
-;; The Candy name of the integer type `size` names.
-(sig type-name (Fn (String) String))
-(defn type-name (size) (cond ((= size "int") "Int") ((= size "long") "Long") (else "Byte")))
 
 ;; The integer type an operator's value `t` takes, as int-size names it.
 (sig value-size (Fn (CType) String))

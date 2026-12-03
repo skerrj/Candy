@@ -248,6 +248,21 @@ step, by hand.
    String`), and a `sig`'s variable by its own name (`expected a, got Int`). A `sig` with
    a `where` in a declaration module is a definition's, not a declaration (the old `bin`
    took it for one, so this step is staged `old-library` too). No change in speed.
+   *4c, as built (done before 4b, since a generic `zero` needs its dictionary):* a
+   `sig`'s variable a built-in number interface constrains (`a:number`, `a:integer`,
+   `a:float`) is passed its dictionary, after a user interface's, by `elaborate`: a
+   record per interface, `iface__Number` (`add`, `sub`, `mul`, `zero`, `one`),
+   `iface__Integer` (and `quot`, `mod`) and `iface__Floating` (and `div`), and an
+   instance per number type, `inst__Number__Int`, each field the operator typed at the
+   type, so spelled as its checked function (and the interpreter's own), and one for
+   `Any`, the generic spelling. They are made, first, only in a program with such a
+   variable. A generic operator is its dictionary's field, folded left over its
+   arguments; an `Integer`'s dictionary passed where a `Number`'s is wanted is rebuilt as
+   one. The comparisons, `++` and `=` take no dictionary: they don't depend on a size.
+   `emit`'s check of a generic call's result (`numeric-functions`) is gone. The
+   translator's one such function is `math.abs`; a cheap walk (`needs-elab`) leaves a
+   definition that uses nothing taking a dictionary as it is, so the translator's speed
+   is unchanged (without it, 10% slower).
 5. **Opaque host types** ([[B49]]).
 6. **Docs:** CLAUDE.md, the epic's twelfth branch *done*; "Looking back".
 

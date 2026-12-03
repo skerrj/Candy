@@ -342,6 +342,8 @@ What the branch taught, and what a later one will meet again:
    them anyway ([[B216]]'s zero). The epic's interfaces branch says so too (its item
    12), and [[B216]]'s notes.
    *Answer (2026-11-25, the owner): the result, *for now*, until the interfaces branch.*
+   *Done (2026-12-02), by `interfaces` step 4c: generic number code is passed its type's
+   operations and checks each step (`interfaces.md`).*
 3. **The check's spelling on Python:** a call (`_cdy_i32(a + b)`), proposed, or inline
    (`n if lo <= (n := a + b) <= hi else ...`), the same speed measured (37 and 39 ns).
    **Proposed: a call:** shorter Python, one place for the message; inline if step 2's

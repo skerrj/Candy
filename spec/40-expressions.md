@@ -95,11 +95,10 @@ panics, naming the operator, the type and the operands, on every target (since
 one Candy defines, [[B238]]). `+`, `-`, `*` and `quot` can overflow (`quot` only the least
 `Int` or `Long` divided by -1); a `Byte` is unsigned, so below 0 overflows too; `mod`
 can't. So does `string.to-int` (and `string.to-long`) of a number out of range, in the
-words a conversion uses ([[expr.conversions]]). In a function generic over `number` or
-`integer` (`list.sum`, `math.abs`), the Python target checks the result where a call
-gives it a known type, not each step: a step that overflows and comes back in range
-isn't seen there, and the message names the function (*for now*: [[B216]]); the
-interpreter checks each step.
+words a conversion uses ([[expr.conversions]]). A function generic over a number type,
+`(where (Number a))` (`list.sum`, `math.abs`), checks each step too, at the type it is
+called at (since `interfaces`, which passes it the type's operations,
+[[interfaces.where]]): a step that overflows is a panic even if the result is in range.
 
 ```candy run
 (put (+ 2147483646 1) (- -2147483647 1) (* 65536 32767) (quot -2147483647 -1))
@@ -122,6 +121,16 @@ candy: +: Int overflow: 2147483647 + 1
 ```
 ```expect-panic
 candy: *: Long overflow: 4611686018427387904 * 2
+```
+
+```candy panic
+(sig there-and-back (Fn (a) a) (where (Number a)))
+(defn there-and-back (x) (- (+ x x) x))
+(put (there-and-back 1) (there-and-back 1.5))
+(put (there-and-back 2000000000))
+```
+```expect-panic
+candy: +: Int overflow: 2000000000 + 2000000000
 ```
 
 ```candy panic
