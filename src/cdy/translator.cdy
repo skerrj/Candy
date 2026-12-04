@@ -36,7 +36,8 @@
 (sig capture-output (Fn ((Fn (Unit) a)) (Tup a String)))
 
 ;; --- the translator's own directory, where its library is ---
-;; A function as the host's value (types.host): only the host looks into one.
+;; A function as a handle for the host to look at, not to call (types.host): the
+;; translator finds its library's directory by where one of its functions is defined.
 (deft HostFn)
 (sig host-fn (Fn ((Fn (a) b)) HostFn))
 ;; The directory of the module that defines `f`.

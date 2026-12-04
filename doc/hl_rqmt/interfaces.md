@@ -1,7 +1,7 @@
 # Interfaces: the mechanism (HLD)
 
-**Status: accepted (2026-12-01), with the answers to its questions, as proposed (tasks
-[[B270]] to [[B275]]); for branch `interfaces`. Epic:
+**Status: done (2026-12-03), accepted (2026-12-01) with the answers to its questions, as
+proposed (tasks [[B270]] to [[B275]]); branch `interfaces`. Epic:
 `python_complete.md` (its twelfth branch). After tag `patterns`.** Interfaces as a
 mechanism of the language: an interface declares operations over a type, an instance
 gives them for one type, and a `sig` constrains its type variables with `where`. The
@@ -236,8 +236,8 @@ step, by hand.
    variable take the narrower, two that neither is within are an error; a built-in's
    `sig` in `system.cdy` may have a `where` too. An instance of a built-in interface,
    and `requires` of one, are errors (*for now*: the built-in types' instances are the
-   spelling's). The constraint names still work. Staged `old-library`: the old `bin`
-   can't read the new `system.cdy`.
+   spelling's; [[B277]]). The constraint names still work. Staged `old-library`: the old
+   `bin` can't read the new `system.cdy`.
    *4a-2, as built:* every `sig` that named a constraint says it with `where` (a script:
    the 19 in `system.cdy`, eight in the library and the translator, the spec's, and the
    types in its tables, `(Fn (a a (Rest a)) a) (where (Number a))`); `number` and the rest
@@ -286,6 +286,45 @@ step, by hand.
    sym-name)`, which 5a's translator can read: no staging.
 6. **Docs:** CLAUDE.md, the epic's twelfth branch *done*; "Looking back".
 
+## Looking back
+
+What the branch taught, and what a later one will meet again:
+
+- **A pass after the checker kept the back ends as they were.** `elaborate` turns
+  interfaces into records, instances into functions and a dictionary, and a constrained
+  function into one that takes dictionaries first: plain Core. `lower`, `emit` and the
+  interpreter each needed only an `else` for the new tops, and the generated Python is
+  ordinary generic Python (PEP 695 type parameters, a dictionary a `NamedTuple`), which
+  `mypy --strict` checks as it did. A Rust target can still choose traits, from the
+  Core before `elaborate`.
+- **An instance is a definition in its place.** Hoisting the instances to the top broke
+  an instance's `def` that used a value above it; written where they are, each
+  dictionary held back until those it requires are made, the definition order is
+  checked again after `elaborate`, so a use above an instance is an error, not Python's
+  `NameError`.
+- **Names a program can't write, and ids it can't reach.** The first instance names
+  (`--`) could meet a program's; `inst__` can't, since a program can't write `__`. The
+  first dictionary ids were negative, which made bad Python names.
+- **The built-in constraints moved in two steps, the syntax first.** `(where (Number
+  a))` names the variable `a:number`, so the checker's constraint variables and `emit`'s
+  bounds stayed as they were through 4a; only 4c, the dictionaries, changed what code
+  does. Doing 4c before 4b (`zero`) was the right order: a generic `zero` needs its
+  dictionary, and the result-only overflow check (`numbers`' *for now*) went with it.
+- **A whole-program pass costs, unless it can say "nothing here".** `elaborate` rebuilt
+  every definition and made the translator 10% slower for its one generic number
+  function (`math.abs`); a walk that builds nothing (`needs-elab`) leaves a definition
+  that needs nothing as it is, and the speed came back (1.82 s, as before the branch).
+- **A built-in the translator uses takes two bootstrap steps.** The translator before
+  reads its own library and today's runtime: a new built-in spelled in `spelling.py` and
+  declared in the library is read by neither, so 5a declared `HostFn` and `host-fn`
+  (staged with a new kind, `old-both`) and 5b used them. `zero` and `one` needed no
+  spelling (`elaborate` writes them), so 4b avoided it; four of the branch's nine steps
+  were staged all the same.
+- **Left open:** an instance that constrains its type's arguments ([[B276]]), a built-in
+  interface a program can instance or require ([[B277]]), and `Collection` ([[B34]]),
+  for the kernel ([[B269]]). `host-fn` takes a one-argument function, the one the
+  translator has.
+
 ## Questions
 
 1. **Scope:** the mechanism, the built-in constraints on it, `zero`, overflow at each
@@ -319,7 +358,7 @@ step, by hand.
 7. **Instances for parameterised types:** for a type constructor with no constraint of
    its own (`(instance (Shape (Box a)))`) in this branch, with constraints
    (`(instance (Comparable (List a)) (where (Comparable a)))`) later, *for now*
-   (proposed); or both now.
+   (proposed; [[B276]]); or both now.
    *Answer (2026-12-01, the owner): as proposed.*
 8. **Where an instance may be:** the interface's module or the type's (Rust's orphan
    rule, proposed: one instance per type, found without a search); or anywhere, the

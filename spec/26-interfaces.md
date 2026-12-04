@@ -86,7 +86,9 @@ square: 9.0
 once, a `defn` or a `def`, typed as the interface's `sig` says with `Type` for its type
 variable. `Type` is a named type, its arguments, if any, type variables, each once
 (`(instance (Shape (Box a)) ...)`; an instance that needs a constraint on them is later,
-*for now*). A type has at most one instance of an interface in a program.
+*for now*: [[B276]]). An instance of a built-in interface is an error, and so is
+requiring one (*for now*: [[B277]]). A type has at most one instance of an interface in a
+program.
 
 ```candy errors
 (interface (Shape a) (sig area (Fn (a) Double)))

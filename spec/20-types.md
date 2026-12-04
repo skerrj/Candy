@@ -247,12 +247,18 @@ for later (`doc/hl_rqmt/python_complete.md`, `collections`).
 <a id="types.host"></a>
 ## Host types
 
-A declaration module may declare a type with no definition, `(deft HostFn)` (since
-`interfaces`; before, a host's value was typed `Any`, [[B49]]): a host type, whose values
-only the host makes and takes, with no constructor and no fields. A file that imports the
-module sees it, as it does the module's built-ins ([[programs.import]]). It isn't data:
-`=` on one is an error, and so is showing one, in a list too. `translator`'s `HostFn`, a
-function as the host's (`host-fn`), is the one so far: `module-dir` takes it.
+Some values belong to the host: Candy passes them along but never looks inside. A
+declaration module declares the type of such a value with no definition, `(deft
+HostFn)`: a host type (since `interfaces`; before, such a value was typed `Any`, which
+checks nothing, [[B49]]). It has no constructor and no fields, so only the module's
+built-ins make one or take one, and a file sees it only if it imports the module
+([[programs.import]]). Since Candy can't see what's inside, a host value isn't data:
+comparing one with `=` is an error, and so is showing one, in a list too.
+
+`translator`'s `HostFn` is the one so far. The translator finds its own directory, where
+its library is, by asking the host where one of its functions is defined: `(module-dir
+(host-fn sym-name))`. `host-fn` makes a function into a `HostFn`, a handle for the host
+to look at, not a function to call.
 
 ```candy errors
 (import translator) (put (= (host-fn not) (host-fn not))) => =: a host's value can't be compared, got HostFn

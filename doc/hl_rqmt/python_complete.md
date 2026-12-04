@@ -475,6 +475,15 @@ brackets:
     gone; `zero` and `one` ([[B216]]); instances passed by a pass after the checker
     (`elaborate`), so generic number code checks each step on Python; opaque host types
     ([[B49]]). `Collection` ([[B34]]) left for the kernel ([[B269]]).
+    *Done (tag `interfaces`, 2026-12-03; `interfaces.md`):* as planned, in six steps
+    (nine commits): `interface`, `instance` and `where` declared ([[B270]]); the checker
+    resolves them ([[B271]]); `elaborate` makes them plain Core, dictionaries passed
+    ([[B272]]); the built-in constraints as interfaces (`Number`, `Integer`, `Floating`,
+    `Comparable`, `Appendable`, `Equatable`), every `sig` written with `where`, generic
+    number code passed its type's checked operations, and `zero` and `one` ([[B273]],
+    [[B216]]); host types, `HostFn`, so no built-in is typed `Any` ([[B274]], [[B49]]);
+    the docs. Filed: [[B276]] (an instance can't constrain its type's arguments) and
+    [[B277]] (a built-in interface can't be instanced or required), features.
 13. **`porting-surface`:** what is left of `Any` ([[B18]]), fixed or decided *lasting*,
     most of it gone with 11 and 12; the per-target files (`system`, spelling, runtime,
     spec extensions) in a layout a second target fills in; the porting surface's own
@@ -676,7 +685,7 @@ added, marked *(2026-11-25)*.)
 | [[B123]] the translator's loops by hand | X | `collections` (done in `collections-2`) |
 | [[B99]] variadic types | I → taken up | `collections` |
 | [[B18]] `Any` turns checking off | T | `collections` (cut down; *lasting* for what stays); *now* `porting-surface` (2026-11-25) |
-| [[B34]] no `Collection` | T | `collections` (Question 4); *now* `interfaces` (2026-11-25) |
+| [[B34]] no `Collection` | T | `collections` (Question 4); *now* `interfaces` (2026-11-25), which left it for the kernel ([[B269]]) |
 | [[B124]] the operators polymorphic, programs not | T | `collections` (Question 4) |
 | [[B135]] an operator's error at the call *(typed-core)* | D | `collections` (with [[B124]]) |
 | [[B69]] building a list is quadratic | X | `collections` (with B123; the loops' copies gone in `collections-2`, the rest open) |
@@ -686,7 +695,7 @@ added, marked *(2026-11-25)*.)
 | [[B108]] one flat namespace | L | `namespaces` (qualified names), `library-layers` (`system` a module), `stdlib` (done: the modules) |
 | [[B65]] tests reach internals by Python names | X | `namespaces` (done) |
 | [[B11]] a variant named like a macro | D | `namespaces` (done) |
-| [[B49]] host objects untyped | T | `library-layers` (narrowed to the macros), `host-macros` (narrowed to `module-dir`), or the `py` extension; *now* `interfaces` (2026-11-25) |
+| [[B49]] host objects untyped | T | `library-layers` (narrowed to the macros), `host-macros` (narrowed to `module-dir`), or the `py` extension; *now* `interfaces` (2026-11-25) (done: host types) |
 | [[B51]] `with-default` is a built-in | L | `library` |
 | [[B50]] the translator's host built-ins | L | `library-layers` (done) |
 | [[B95]] the I/O refactor | L | `library` |
@@ -708,7 +717,7 @@ added, marked *(2026-11-25)*.)
 | [[B160]] Python's errors aren't panics *(2026-11-25)* | S | `numbers` |
 | [[B169]] a `fn` can't be variadic *(2026-11-25)* | T | `patterns` (done) |
 | [[B171]] `List` isn't a value *(2026-11-25)* | T | `patterns` (done) |
-| [[B216]] a number type variable has no zero *(2026-11-25)* | T | `interfaces` |
+| [[B216]] a number type variable has no zero *(2026-11-25)* | T | `interfaces` (done: `zero`, `one`) |
 | [[B42]] a macro's result unchecked | M | `host-macros` (done) |
 | [[B45]] macro files use inclusion | M | `host-macros` (done) |
 | [[B46]] templates not hygienic across modules | M | `host-macros` (narrowed: built-ins done, helpers later); *now* `macros-2` (2026-11-25; done) |
