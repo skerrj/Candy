@@ -9,7 +9,7 @@
 ;;;
 ;;; Not here: the special forms, which special.cdy declares, and the built-ins only the
 ;;; translator needs, which translator.cdy does. None of these is typed `Any`: a built-in that
-;;; works on lists, strings and maps alike is one per collection until interfaces ([[B34]]).
+;;; works on lists, strings and maps alike is one per collection, *lasting* ([[B34]]).
 ;;; This file is read as it is, so it can't use macros.
 
 ;; --- types ---

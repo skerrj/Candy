@@ -1,10 +1,10 @@
 # B246: `=` on a list, tuple, map or record holding not a number is Python's
 
 kind: leak
-state: open
+state: kept
 priority: low
 found: numbers step 4, 2026-11-26
-fixed:
+fixed: porting-surface, 2026-12-05
 where: `src/cdy_rt/primitives.py`, `src/cdy/interp_builtins.cdy`
 refs: [[expr.equality]], [[expr.floats]]
 
@@ -24,3 +24,11 @@ step 4 (`doc/hl_rqmt/numbers.md`).
   holding not a number is rare and either fix is a decision of its own.
 - 2026-12-04, Claude: planned in `porting-surface` step 3 (`doc/hl_rqmt/porting_surface.md`,
   accepted).
+- 2026-12-05, Claude: the HLD's answer (a structure takes an item as equal to itself) was
+  found untrue of both implementations: Python's containers compare by identity first, so
+  `math.NAN` and `/`'s not a number (one object) equal themselves in a list, and
+  `(- math.INF math.INF)`'s (a new one) doesn't, on the interpreter too, which hands `=`
+  to the host.
+- 2026-12-05, the owner: kept, the comparison an implementation's, *lasting*
+  ([[expr.equality]]), over one NaN everywhere (a cost on each float operation on Python)
+  or floats compared as floats at every depth (a cost on each structural `=`).

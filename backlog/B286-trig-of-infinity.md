@@ -1,0 +1,29 @@
+# B286: `math.sin` of infinity is a Python error
+
+kind: defect
+state: open
+priority: low
+found: porting-surface step 3, 2026-12-05
+fixed:
+where: `src/cdy_rt/primitives.py`, `src/cdy_rt/spelling.py`, `src/cdy/interp_builtins.cdy`
+refs: [[library.math]], [[expr.floats]], [[library.errors]]
+
+IEEE 754 gives not a number for the sine, cosine and tangent of an infinity, but
+`math.sin`, `math.cos` and `math.tan` are Python's, which raise `ValueError: expected a
+finite input`: a Python error with its traceback, on both implementations (the
+interpreter hands them to the host), where Candy's rule is a `Double` ([[expr.floats]]).
+Fix: the runtime's own functions, giving `math.NAN` for an infinity, and the
+interpreter's the same.
+
+```candy run
+(import math ())
+(put (math.sin math.INF) (math.cos (- 0.0 math.INF)) (math.tan math.INF))
+```
+```expect
+math.NAN math.NAN math.NAN
+```
+
+## Notes
+
+- 2026-12-05, Claude: found in `porting-surface` step 3, trying how `=` treats a
+  not-a-number made by different operations ([[B246]]).

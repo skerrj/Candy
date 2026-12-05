@@ -779,6 +779,28 @@ def test_builtin_arity_comes_from_system(t1: ModuleType) -> None:
     assert "print(" in translate_with(t1, "(put 1 2 3)")  # put is a macro: any number
 
 
+def mentions_any(t1: ModuleType, ctype: Any) -> bool:
+    """Whether the checker's type ``ctype`` is or holds ``Any``."""
+    if isinstance(ctype, t1.core__TCon):
+        return (ctype.module, ctype.name) == ("system", "Any") or any(
+            mentions_any(t1, a) for a in ctype.args
+        )
+    if isinstance(ctype, t1.core__TFn):
+        return any(mentions_any(t1, p) for p in (*ctype.params, ctype.ret))
+    return False
+
+
+def test_no_builtin_is_typed_any(t1: ModuleType) -> None:
+    """``Any`` is the escape hatch for a program's code (checking.any, B18): no built-in
+    of any declaration module, the translator's too, is typed with it."""
+    builtins = dict(t1.expand__library_builtins(None))
+    typed = {k: b.type_ for k, b in builtins.items() if isinstance(b, t1.core__Typed)}
+    assert len(typed) > 80
+    in_list = t1.core__TCon("system", "List", (t1.core__ANY,))
+    assert mentions_any(t1, t1.core__TFn((in_list,), t1.core__TCon("system", "Int", ())))
+    assert [k for k, ty in typed.items() if mentions_any(t1, ty)] == []
+
+
 # --- the reader ---
 
 

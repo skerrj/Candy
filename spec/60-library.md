@@ -17,8 +17,8 @@ them. A value prints as Candy shows it ([[library.show]]).
 provides it, with that type. Only a declaration module (`system.cdy`, `translator.cdy`,
 `math.cdy`, `string.cdy`, `map.cdy`) may have a `sig` with no definition. A built-in's arity is its type's
 (`40-expressions.md`). Lists, strings and maps each have their own operations (`len` a
-list's, `string.len` a string's, `map.size` a map's), *for now*, until interfaces let one
-name work on each ([[B34]]). None is typed `Any` (since `interfaces`, `module-dir` takes
+list's, `string.len` a string's, `map.size` a map's), *lasting*, as Elm's and Gleam's do
+(one name for them all, through an interface, is an idea: [[B34]]). None is typed `Any` (since `interfaces`, `module-dir` takes
 a host type's value, [[types.host]]).
 
 Each group's rule names its built-ins with their types, and what they do at the edges (an
@@ -302,7 +302,7 @@ string.at: index out of range: 3, for length 3
 `substring`, `str-contains`, `char-code`, `isspace` and the rest) is a library module, a
 declaration module ([[programs.import]]): a string's own operations, named for what they
 do, as a list's are (`string.len`, `string.at`, a `Char` ([[syntax.chars]]),
-`string.slice`), *for now* until interfaces ([[B34]]); and `trim` and `lines`, in Candy.
+`string.slice`), *lasting* ([[B34]]); and `trim` and `lines`, in Candy.
 A program imports it by convention with no names unqualified, `(import string ())`, so
 `len` is still the list's ([[programs.import]]). The predicates on a whole string
 (`is-decimal`, `is-space`) are `false` for `""`. Text that isn't a number, to `to-int` or
@@ -558,7 +558,7 @@ with one among its fields); nor can a value whose type is a type variable (*for 
 interfaces will let a generic function say its type can be shown): all are errors when
 translated. A value typed `Any` is shown from what it is when the program runs, which
 can't tell a `Char` from a `String`, the integer and float sizes apart, or a `Tup` from a
-`List` (*for now*: [[B18]]).
+`List` (*lasting*, with `Any`: [[B18]]).
 
 ```candy run
 (import map ())
@@ -692,7 +692,7 @@ every implementation:
 
 In a generic function, where the key's type is a type variable, the message of `map.at`'s
 panic names the key as a value typed `Any` is shown, from what it is when the program runs
-(`no key 2` for `2l` on Python; *for now*: [[B18]]). Any other error on Python is a bug
+(`no key 2` for `2l` on Python; *lasting*, with `Any`: [[B18]]). Any other error on Python is a bug
 of the translator or the runtime, and stops with Python's traceback; `CANDY_TRACEBACK=1`
 keeps a panic's traceback too, for debugging (*lasting*).
 

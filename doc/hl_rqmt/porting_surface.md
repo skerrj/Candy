@@ -179,6 +179,12 @@ The rest changes the translator as ordinary steps do.
    unchanged, and the interpreter's operators took any number already.
 3. **[[B281]] The decisions:** [[B18]] (with [[B79]]'s program and the test), [[B34]],
    [[B37]], [[B246]], each a spec rule *lasting* and its item closed.
+   *As built:* [[B18]] and [[B37]] kept, [[B34]] an idea; `read_sexpr.cdy` reads into a
+   sum, and `test_no_builtin_is_typed_any` checks the built-ins. [[B246]] went the other
+   way: the proposal's premise was wrong (Python's containers compare by identity first,
+   so a not a number made by `-` isn't equal to itself in a list, on both
+   implementations), and the owner kept the comparison an implementation's, *lasting*.
+   Found: [[B286]], `math.sin` of infinity a Python error.
 4. **[[B282]] The layout** (Question 3), in as many bootstrap steps as it needs.
 5. **[[B283]] The checker as an option** ([[B125]], [[B75]]).
 6. **[[B284]] The porting document,** with its test.

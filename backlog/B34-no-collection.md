@@ -1,6 +1,6 @@
 # B34: No `Collection` interface
 
-kind: leak
+kind: idea
 state: open
 priority: normal
 found: py-py-translator, 2026-10-17
@@ -35,3 +35,7 @@ and `doc/archive/leaks_system_prelude.md` ("Built-ins typed `Any`").
   per-collection modules stay, *for now*; `Collection` waits for the kernel ([[B269]]).
 - 2026-12-04, Claude: planned in `porting-surface` step 3 (`doc/hl_rqmt/porting_surface.md`,
   accepted).
+- 2026-12-05, Claude: an idea now (`porting-surface` step 3, the HLD's Question 2): each
+  collection's own operations are *lasting* ([[library.builtins]], as Elm's and Gleam's
+  are); one name for them all, through a `Collection` interface, is an idea for the
+  kernel ([[B269]]).

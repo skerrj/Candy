@@ -322,8 +322,11 @@ yes no
 *lasting*: two lists with equal items, two tuples, two records of one type with equal
 fields, two maps with equal pairs; two variants only if they are the same variant, with
 equal fields. `Float`s and `Double`s compare as IEEE 754 does (`0.0` is `-0.0`, and not a
-number isn't equal to anything, itself too: [[expr.floats]]; in a list, tuple, map or
-record, not a number can equal itself on Python, *for now*: [[B246]]).
+number isn't equal to anything, itself too: [[expr.floats]]). In a list, tuple, map or
+record, whether a not-a-number item equals another is an implementation's, *lasting*
+([[B246]]): on Python, `math.NAN` and the not a number `/` gives are one value, which a
+structure takes as equal to itself, and one another operation makes (`(- math.INF
+math.INF)`) is not.
 Functions can't be compared, nor values holding one (a list of functions, or a record or
 variant with one among its fields): an error when translated, a generic function's
 comparison too, its arguments `equatable` ([[checking.constraints]]). Ordering (`<` and the
@@ -648,7 +651,7 @@ before the rest, as a `defn`'s is.
 A `defn` that calls itself in tail position runs as a loop, so it can recur any number of
 times, unless it has a rest parameter. Other recursion (not in tail position, mutual, in
 a `defn` that makes a `fn`, or with a rest parameter) may use the host's stack, and how
-deep it can go is an implementation's (since `interpreter`; *for now*: [[B37]]): about
+deep it can go is an implementation's (since `interpreter`; *lasting*: [[B37]]): about
 1000 calls on the Python target, about 130 on the interpreter, which spends a few of the
 host's frames on a call but runs every tail call as a loop.
 

@@ -1089,7 +1089,7 @@
 ;; The pattern `p` checked against `want`, the type of the value it matches (`what` is
 ;; that value, for an error), and `ctx`'s locals with its names bound, each recorded. A
 ;; Tup pattern on a value typed Any or not yet known takes it apart unchecked, its items
-;; Any (*for now*: [[B18]]).
+;; Any (*lasting*, with Any: [[B18]]).
 (sig infer-pat (Fn (Pat CType String Ctx St) (Tup (Map String CType) St)))
 (defn infer-pat (p want what ctx st)
   (match p

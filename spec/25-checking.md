@@ -260,7 +260,7 @@ parameters ([[expr.rest]]), declared in `src/cdy/system.cdy`; Candy has no overl
 and `++` an `Appendable`, a `String` or a list ([[expr.append]]). The comparisons take
 arguments of one type and give a `Bool`: `=` and `!=` any type but a function's
 ([[expr.equality]]), the orderings (`<`, `>`, `<=`, `>=`) a `Comparable` (lists and
-records aren't ordered, *for now*, until interfaces: [[B34]]). `and` and `or` take two
+records aren't ordered, *lasting*; [[B34]]). `and` and `or` take two
 `Bool`s or more, and `not` one. Each argument is checked as a function's is, and its
 error is at it. The number types don't mix: `(+ 1 1.0)` is an error.
 
@@ -486,9 +486,11 @@ gives the value or a fallback. A `(Maybe (Maybe t))` is two layers, `(Some None)
 <a id="checking.any"></a>
 ## Any
 
-`Any` matches every type, both ways, and nothing passing through it is checked (*for
-now*: [[B18]]). No built-in is typed `Any` (since `interfaces`: a host's value has a
-host type, [[types.host]]).
+`Any` matches every type, both ways, and nothing passing through it is checked,
+*lasting* ([[B18]]): it is the gradual escape hatch, for code that can't be typed yet.
+No built-in is typed `Any` (since `interfaces`: a host's value has a host type,
+[[types.host]]; *Tested in* `test_no_builtin_is_typed_any`), and neither the translator
+nor the library writes it.
 
 `Any` binds no type variable it meets, so a later use can still solve it; one that met
 `Any` and nothing else is `Any` once its definition is checked, as gradual inference
