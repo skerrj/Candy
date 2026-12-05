@@ -1,10 +1,10 @@
 # B134: Translation stops at the first type error
 
 kind: leak
-state: open
+state: review
 priority: low
 found: typed-core, 2026-10-31
-fixed:
+fixed: porting-surface, 2026-12-05
 where: `src/cdy/check.cdy`, `src/cdy/cdyc.cdy`
 refs: [[checking.calls]], [[B15]]
 
@@ -15,3 +15,7 @@ is mostly a driver change: keep checking after an error (with `Any` for the fail
 type, so one mistake doesn't cascade) and print every message. Split out of [[B15]].
 - 2026-12-04, Claude: planned in `porting-surface` step 2 (`doc/hl_rqmt/porting_surface.md`,
   accepted).
+- 2026-12-05, Claude: fixed by `porting-surface` step 2: `type-check` fails with every
+  error, a line each (the instance and order errors too); where two types don't unify,
+  their unsolved variables are solved as `Any` (`given-up`), so one mistake is reported
+  once. Rule [[checking.errors]].

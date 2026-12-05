@@ -8,6 +8,28 @@ every built-in its type (`src/cdy/system.cdy`), and the types of locals are infe
 type error is the translator's error, at the form where it is found. mypy still checks
 the Python the translator writes, as a second check ([[types.checking]]).
 
+<a id="checking.errors"></a>
+**Every type error is reported** (since `porting-surface`, [[B134]]), each on its own
+line, in the order the checker finds them, and then the translation fails. A mistake is
+reported once: where two types don't fit, what neither had settled is taken as `Any`
+([[checking.any]]) from then on, so the places that meet it later aren't errors of their
+own. The definition order ([[programs.def-order]]) is checked only once the types are
+right, and its errors are all reported too.
+
+```candy error
+(sig f (Fn (Int) Int))
+(defn f (n) (+ n "x"))
+(sig k (Fn ((List Int)) Int))
+(defn k (xs) (fold (fn (a b) (++ a b)) 0 xs))
+(sig h String)
+(def h (f 1))
+```
+```expect-error
+line 2, column 18: argument 2 of +: expected Int, got String
+line 4, column 34: argument 1 of ++: expected appendable, got Int
+line 6, column 8: def h: expected String, got Int
+```
+
 <a id="checking.calls"></a>
 ## Calls
 

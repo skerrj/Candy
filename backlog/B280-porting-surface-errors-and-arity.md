@@ -1,7 +1,7 @@
 # B280: porting-surface step 2: every type error, an operator's arity
 
 kind: task
-state: open
+state: review
 priority: normal
 found: porting-surface, 2026-12-04
 fixed:
@@ -15,3 +15,4 @@ value an n-ary function, on Python and the interpreter.
 ## Notes
 
 - 2026-12-04, Claude: filed on the HLD's acceptance (the owner, 2026-12-04).
+- 2026-12-05, Claude: done: B134 and B266 fixed, each to review.

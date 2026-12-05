@@ -1,10 +1,10 @@
 # B266: An operator as a value takes only its two arguments
 
 kind: leak
-state: open
+state: review
 priority: low
 found: patterns, 2026-11-30
-fixed:
+fixed: porting-surface, 2026-12-05
 where: `src/cdy/check.cdy` (`check-rest-value`), `src/cdy_rt/spelling.py`, `src/cdy_rt/primitives.py`
 refs: [[expr.rest]], [[B171]]
 
@@ -23,3 +23,8 @@ interpreter's table), then `check-rest-value` applies to built-ins too.
   old rule.
 - 2026-12-04, Claude: planned in `porting-surface` step 2 (`doc/hl_rqmt/porting_surface.md`,
   accepted).
+- 2026-12-05, Claude: fixed by `porting-surface` step 2: an operator (a `Prim`) checked
+  against a function type goes through `check-rest-value`, as a name does; `emit` writes
+  one of more than two arguments as a lambda that calls it as a call is written
+  (`operator-lambda`, the checked operations on a known integer type); the
+  interpreter's operators fold over their arguments already. [[expr.operator-values]].

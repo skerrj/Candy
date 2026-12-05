@@ -89,17 +89,17 @@
 ;; --- the program ---
 
 ;; `tops`, a whole program (every module's, each name with its module), if it
-;; type-checks; else fail with the first type error.
+;; type-checks; else fail with every type error, a line each ([[B134]]).
 (sig type-check (Fn ((List Top) (Map String Builtin)) (List Top)))
 (defn type-check (tops0 builtins)
   (let ((tops tops0)
         (instance-errors (check-instances tops (top-ifaces tops)))
-        (checked-instances (if (> (len instance-errors) 0) (fail (at instance-errors 0)) true))
+        (checked-instances (if (> (len instance-errors) 0) (fail (string.join instance-errors "\n")) true))
         ((Tup typed-tops errors) (check-program tops builtins))
         (order-errors (if (= (len errors) 0) (check-order tops (order-of tops) map.empty) empty-list)))
     (cond
-      ((> (len errors) 0) (fail (at errors 0)))
-      ((> (len order-errors) 0) (fail (at order-errors 0)))
+      ((> (len errors) 0) (fail (string.join errors "\n")))
+      ((> (len order-errors) 0) (fail (string.join order-errors "\n")))
       (else typed-tops))))
 
 ;; --- interfaces (doc/hl_rqmt/interfaces.md) ---
@@ -473,6 +473,7 @@
       ((Lambda _ _ _ _) (check-lambda e want what ctx st))
       ((The ty x _ _) (check-rest-value e (infer-the ty x ctx st) want what ctx))
       ((Global _ _ _ _) (check-rest-value e (name-type e ctx st) want what ctx))
+      ((Prim _ _ _) (check-rest-value e (name-type e ctx st) want what ctx))
       ((MatchE subject clauses default _ _)
         (if (is-any (prune want (get st subst)))
           (get (infer e ctx st) st)
@@ -616,7 +617,7 @@
 ;; its own; expected to be a function of `n` arguments, at least those before its rest, it
 ;; is that function, the arguments past those going into the rest; else it is the
 ;; function of the arguments before the rest (as-value). A built-in, an operator, is
-;; always that, *for now* ([[B266]]).
+;; the same (since porting-surface, [[B266]]).
 (sig check-rest-value (Fn (Expr Res CType String Ctx) St))
 (defn check-rest-value (e r want what ctx)
   (let ((full (get r t))
@@ -1457,7 +1458,7 @@
     (if ok
       (assoc st subst s)
       (let ((lead (if (= what "") "" (++ what ": "))))
-        (report (format "{lead}expected {(show want (get st subst))}, got {(show actual (get st subst))}") ctx st)))))
+        (given-up want actual (report (format "{lead}expected {(show want (get st subst))}, got {(show actual (get st subst))}") ctx st))))))
 
 ;; Like expect, for what has one right type: "if: the test is Int, not Bool".
 (sig expect-is (Fn (CType CType String Ctx St) St))
@@ -1465,7 +1466,21 @@
   (let (((Tup ok s) (accepts want actual (get st subst))))
     (if ok
       (assoc st subst s)
-      (report (format "{what} is {(show actual (get st subst))}, not {(show want (get st subst))}") ctx st))))
+      (given-up want actual (report (format "{what} is {(show actual (get st subst))}, not {(show want (get st subst))}") ctx st)))))
+
+;; `st` once `want` and `actual` didn't unify: each variable still unsolved in them solved
+;; as Any, so the error is reported once, not again at each place that meets them
+;; ([[B134]]).
+(sig given-up (Fn (CType CType St) St))
+(defn given-up (want actual st)
+  (assoc st subst (to-any actual (to-any want (get st subst)))))
+
+(sig to-any (Fn (CType (Map String CType)) (Map String CType)))
+(defn to-any (t subst)
+  (match (prune t subst)
+    ((TVar name) (if (is-flexible name) (map.set subst name ANY) subst))
+    ((TCon _ _ args) (fold (fn (s a) (to-any a s)) subst args))
+    ((TFn params ret) (to-any ret (fold (fn (s p) (to-any p s)) subst params)))))
 
 ;; Two types that must be one (an if's branches, the operators' arguments).
 (sig join-types (Fn (CType CType String Ctx St) Res))

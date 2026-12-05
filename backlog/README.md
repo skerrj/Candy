@@ -32,9 +32,9 @@ By kind, then priority.
 | [B37](B37-self-tail-calls-only.md) | Only self tail calls are loops | leak | open | normal |
 | [B113](B113-field-leading-underscore.md) | A field can't start with `_`, because Python's `NamedTuple` can't | leak | open | low |
 | [B114](B114-field-tuple-method.md) | A field named like a tuple method fails mypy | leak | open | low |
-| [B134](B134-one-type-error-at-a-time.md) | Translation stops at the first type error | leak | open | low |
+| [B134](B134-one-type-error-at-a-time.md) | Translation stops at the first type error | leak | review | low |
 | [B246](B246-nan-in-containers.md) | `=` on a list, tuple, map or record holding not a number is Python's | leak | open | low |
-| [B266](B266-operator-value-arity.md) | An operator as a value takes only its two arguments | leak | open | low |
+| [B266](B266-operator-value-arity.md) | An operator as a value takes only its two arguments | leak | review | low |
 
 ### tech-debt
 
@@ -66,7 +66,7 @@ By kind, then priority.
 | Item | | Kind | State | Priority |
 |---|---|---|---|---|
 | [B279](B279-porting-surface-defects.md) | porting-surface step 1: the defects | task | review | normal |
-| [B280](B280-porting-surface-errors-and-arity.md) | porting-surface step 2: every type error, an operator's arity | task | open | normal |
+| [B280](B280-porting-surface-errors-and-arity.md) | porting-surface step 2: every type error, an operator's arity | task | review | normal |
 | [B281](B281-porting-surface-decisions.md) | porting-surface step 3: the decisions | task | open | normal |
 | [B282](B282-porting-surface-layout.md) | porting-surface step 4: the layout | task | open | normal |
 | [B283](B283-porting-surface-checker-option.md) | porting-surface step 5: the checker as an option | task | open | normal |

@@ -506,6 +506,9 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
         ((TFn params _) (format "(lambda _cdy_x: {(text-of \"_cdy_x\" (at params 0) pos env)})"))
         (else (fail (++ (pos-text pos) "text: its type isn't known here")))))
     ((contains (spelling-kind (get env spellings) name) TYPED_KINDS) (spelling-py (get env spellings) name))
+    ;; An operator as a value of more than two arguments (expr.rest) is a lambda that
+    ;; calls it with them, as a call is written ([[B266]]).
+    ((> (value-arity t) 2) (operator-lambda name t env))
     ;; An operator as a value is its function (spelling.py; expr.operator-values), the
     ;; checked one on a known integer type (expr.overflow).
     ((!= (checked-op name (value-size t)) "") (checked-op name (value-size t)))
@@ -545,6 +548,24 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
       ((and (= op "quot") (not (contains size (List "int" "long")))) "cdy_rt.primitives.quot")
       ((or (= op "") (= size "") (= size "double")) "")
       (else (format "cdy_rt.primitives.{size}_{op}")))))
+
+;; How many arguments a function's type `t` takes (0 if it isn't a function's).
+(sig value-arity (Fn (CType) Int))
+(defn value-arity (t)
+  (match t
+    ((TFn params _) (len params))
+    (else 0)))
+
+;; The operator `name` as a value of type `t`, a function of its arguments: a lambda that
+;; calls it with them (`(lambda _cdy_a0, _cdy_a1, _cdy_a2: ...)`).
+(sig operator-lambda (Fn (String CType Env) String))
+(defn operator-lambda (name t env)
+  (match t
+    ((TFn params _)
+      (let ((names (map (fn (i) (format "_cdy_a{i}")) (range 0 (len params))))
+            (args (map (fn (p) (Local "_" 0 NOWHERE p)) params)))
+        (format "(lambda {(comma-join names)}: {(emit-prim-call name args names env)})")))
+    (else (fail "internal error: emit: an operator's value that isn't a function"))))
 
 ;; The integer type an operator's value `t` takes, as int-size names it.
 (sig value-size (Fn (CType) String))

@@ -170,6 +170,13 @@ The rest changes the translator as ordinary steps do.
    program runs with macro code's table, so `fresh-name` (`gensym`'s) runs. Tested in
    `test_interp.py`, since a `candy errors` example is checked by translating.
 2. **[[B280]] Every type error** ([[B134]]) and **an operator's arity** ([[B266]]).
+   *As built:* the checker collected its errors already; `type-check` now fails with
+   them all, a line each, in the order found. Where two types don't unify, what neither
+   had solved is solved as `Any` (`given-up`), so a mistake isn't reported again where
+   its types are met later ([[checking.errors]]). An operator as a value is checked as a
+   rest function's name is (`check-rest-value`); on Python one of more than two
+   arguments is a lambda writing the call (`operator-lambda`), so the runtime is
+   unchanged, and the interpreter's operators took any number already.
 3. **[[B281]] The decisions:** [[B18]] (with [[B79]]'s program and the test), [[B34]],
    [[B37]], [[B246]], each a spec rule *lasting* and its item closed.
 4. **[[B282]] The layout** (Question 3), in as many bootstrap steps as it needs.
