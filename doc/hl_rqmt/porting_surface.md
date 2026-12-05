@@ -193,9 +193,20 @@ The rest changes the translator as ordinary steps do.
    `test_bootstrap.py` does. Open items' `where:` lines, the living docs and the
    library's comments say the new path; the closed items and older HLDs keep the old
    one, as history. *(4b):* `emit.cdy` is `py_emit.cdy` (its Python names `py_emit__x`;
-   the tests reach `py_emit.py-global-name`), an ordinary step.
+   the tests reach `py_emit.py-global-name`), an ordinary step. *(4c):* `py-spellings`
+   is `translator.spellings`, its key in `spelling.py` with it. Not staged after all: a
+   step runs the translator before it with the step's own library and runtime, and those
+   agree (its code reads the runtime's `SPELLINGS` by its Python name, unchanged); only
+   rebuilding `bin` here needed the new library copied beside it first.
 5. **[[B283]] The checker as an option** ([[B125]], [[B75]]).
+   *Added (2026-12-05, the owner):* `self_host.py` checks T2 through `--check` too, not
+   mypy by hand, so the host's build names no target's checker.
 6. **[[B284]] The porting document,** with its test.
+   *Added (2026-12-05, the owner):* a section on the tools, each of the six Python
+   files run directly sorted into the host's driver (`main.py`, `self_host.py`: a new
+   host writes its own), the Python target's (`bootstrap.py`, whose chain is
+   `bin/py`'s; one per target is [[B287]]), and the repository's own, outside the
+   surface (`backlog.py`, `doc_links.py`, `chat_archive.py`).
 7. **[[B285]] Docs and the exit test:** CLAUDE.md; the epic's HLD *done*, each condition
    checked, with "Looking back" for the epic.
 

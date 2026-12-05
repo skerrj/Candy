@@ -49,7 +49,7 @@ file 7 3
 ```
 
 `fail` is a panic: the program stops with its message ([[library.errors]]). Eight
-built-ins are only for the translator and the tools that run it: `py-spellings`,
+built-ins are only for the translator and the tools that run it: `spellings`,
 `call-macro`, `host-fn`, `module-dir`, `fresh-name`, `restart-fresh-names`, `run-caught`
 and `capture-output`, declared in `translator.cdy`, a declaration module, with its host
 type `HostFn` ([[types.host]]), and with `catch-panic`, Candy over `run-caught`, and seen
