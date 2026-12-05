@@ -1,0 +1,191 @@
+# The porting surface, and the epic's exit test (HLD)
+
+**Status: draft (2026-12-04), for branch `porting-surface`. Epic: `python_complete.md`
+(its thirteenth and last branch). After tag `interfaces`.** What a new target or host
+must supply, written down in one place and specified; the per-target files in a layout a
+second target fills in; mypy kept as the Python target's own checker, run as an option
+([[B125]]); and the exit test checked: every open item in the groups *borrowed
+semantics*, *static types* and *macros on the host* fixed or decided *lasting*. Then the
+epic is *done*.
+
+## Where things stand
+
+The exit test (`python_complete.md`, "Goals"), condition by condition:
+
+1. **The spec runs on two implementations, with the same output.** Done since
+   `interpreter`: every `run` and `panic` example and every test program run on the
+   Python target and on the interpreter (`test_spec.py`, `test_self_host.py`).
+2. **No open item in the S, T or M groups.** Nine are open:
+
+   | Item | Group | What |
+   |---|---|---|
+   | [[B18]] `Any` turns checking off | T | the translator and the library write no `Any` now (`interfaces`); one test program does ([[B79]]) |
+   | [[B34]] no `Collection` interface | T | left for the kernel by `interfaces` ([[B269]]) |
+   | [[B134]] translation stops at the first type error | T | the checker collects errors; the driver stops at the first |
+   | [[B266]] an operator as a value takes two arguments | T | `(the (Fn (Int Int Int) Int) +)` is an error |
+   | [[B37]] only self tail calls are loops | S | the depth of other recursion is an implementation's (`expr.tail-calls`, *for now*) |
+   | [[B246]] `=` on a structure holding not a number | S | `(= (List math.NAN) (List math.NAN))` is `true`, by Python's rule |
+   | [[B254]] a template's prelude types aren't qualified | M | a defect |
+   | [[B255]] a file's `defmacro` calling its own function | M | a defect: the message |
+   | [[B278]] a `translator` built-in on the interpreter | M | a defect: an internal error a program reaches |
+
+3. **The porting surface is written down, specified and small.** Specified, rule by
+   rule: each built-in has its `library.*` rule (since `library-layers`). Not written
+   down in one place: what a target supplies is spread over `special.cdy`, five
+   declaration modules, `spelling.py`, `primitives.py`, `interp_builtins.cdy` and the
+   backend (`lower.cdy`, `emit.cdy`). Its size today:
+
+   | Part | What a target supplies | Count |
+   |---|---|---|
+   | special forms (`special.cdy`) | a backend for each | 23 |
+   | `system.cdy` | each built-in, typed | 55 sigs, 12 types, 6 interfaces |
+   | `math`, `string`, `map` | their built-ins (each module's Candy is free) | 9, 21, 10 sigs (10 defns of Candy) |
+   | `translator.cdy` | the translator's own, on its host | 9 sigs, 1 type |
+   | the Python runtime | a spelling each (`spelling.py`), and the functions (`primitives.py`) | 104 spellings, 115 functions, 914 lines |
+   | the interpreter | its table (`interp_builtins.cdy`) | 77 |
+
+4. **What only one target has is in its extension modules.** Mostly: `translator.cdy`
+   is a declaration module only the translator imports (`library-layers`). What isn't:
+   Python's names in code every target shares, `translator.py-spellings` and
+   `emit.cdy`, which sits with the front end in `src/cdy/`; and `src/cdy_rt/`, the
+   Python runtime, in no target's directory.
+
+## Goals
+
+- **One document of the porting surface:** what a target, and a host, must supply,
+  part by part, with each part's rule or file; the counts above, checked by a test so
+  they can't drift.
+- **A layout a second target fills in:** the target in each target's path
+  (`src/runtime/py/`, as `bin/py/`), the shared front end in one place (Question 3).
+- **mypy as the Python target's checker,** run by the driver when asked (`--check`),
+  and by the tests through it ([[B125]], Question 4).
+- **The exit test's condition 2,** each of the nine fixed or decided *lasting*.
+- **The epic *done*:** its HLD's status, "Looking back", CLAUDE.md.
+
+## Not goals
+
+- **A second target.** The point is that one could start; Rust is the next epic.
+- **A smaller surface by moving built-ins into Candy.** `with-default` and the list
+  set moved in earlier branches; what is left is the host's leaf work. A built-in that
+  could be Candy, found while writing the document, is an item.
+- **The P group** (Python's own limits, [[B29]], [[B113]], [[B114]], [[B55]]...): they
+  stay, the Python target's, written down as such in the porting document.
+
+## Proposal
+
+### The porting document (Question 1)
+
+`doc/porting.md`, a reference (not an HLD): for a **target**, the special forms its
+backend writes (from Core after `elaborate`), the declared built-ins its runtime gives,
+each with its rule, and how the Python target does each (`lower.cdy`, `emit.cdy`,
+`spelling.py`, `primitives.py`); for a **host**, what the translator itself needs
+(`translator.cdy`'s nine, the library beside it, *lasting*) and the interpreter's table;
+the optional checker. `test_doc_links.py` checks its counts against the files.
+
+### The open items (Question 2)
+
+- **[[B18]] `Any`:** decided *lasting*: the gradual escape hatch, which the spec keeps
+  ([[checking.any]]) for code that can't be typed yet; no built-in is typed with it, and
+  a test checks that (`system.cdy` and the other declaration modules). [[B79]]'s test
+  program is rewritten with a sum for its forms, so only the spec's `Any` examples use
+  it.
+- **[[B34]] `Collection`:** decided *lasting* for this design: each collection has its
+  own operations (`string.len`, `map.size`), as Elm's and Gleam's do. A shared interface
+  is an idea under the kernel ([[B269]]); the item becomes an `idea`.
+- **[[B134]] every type error:** fixed: the checker goes on after an error, the failed
+  node `Any` so one mistake doesn't cascade, and the driver prints every message.
+- **[[B266]] an operator's arity:** fixed: each operator as a value is an n-ary function
+  (the runtime's, and the interpreter's), so it takes as many as the type expected asks.
+- **[[B37]] tail calls:** decided *lasting*: a self tail call in a `defn` is a loop on
+  every target; any other call's depth is an implementation's. The interpreter's loops
+  for every tail call stay, allowed and not required. Rust has no general tail calls
+  either.
+- **[[B246]] not a number in a structure:** decided *lasting*: `=` on a structure takes
+  an item as equal to itself first (Java's `Double.equals`, Python's containers), so
+  `(= (List math.NAN) (List math.NAN))` is `true`, and the two floats alone are not
+  equal. Both implementations do this already; the spec says so.
+- **[[B254]], [[B255]], [[B278]]:** fixed. [[B278]]: a program run on the interpreter
+  that uses a `translator` built-in it hasn't got is an error with a position, at the
+  front end.
+
+### The layout (Question 3)
+
+The target in the path, the package's name the same for every target, as `bin/<target>/`
+already is:
+
+```text
+bin/py/cdy_translator.py      the checked-in translators, a directory per target
+src/runtime/py/cdy_rt/        the Python runtime: spelling.py, primitives.py
+src/runtime/rs/cdy_rt/        later: a Rust crate, the same name
+```
+
+`src/cdy_rt/` moves to `src/runtime/py/cdy_rt/`, and its tests, `tst/cdy_rt/`, to
+`tst/runtime/py/`. Generated code imports `cdy_rt` on every target (`import
+cdy_rt.primitives`, a Rust `use cdy_rt::...`), so the translator and every generated
+program are unchanged, and the move needs no bootstrap staging: what changes is
+`pyproject.toml`'s package path (and a reinstall), `script/bootstrap.py`'s `old-runtime`
+staging (the runtime's path by commit: `src/cdy_rt` before the move), and the docs.
+Besides: `emit.cdy` becomes `py_emit.cdy`, since `import` finds a module beside its
+importer or in the library, not under a path, and `translator.py-spellings` becomes
+`translator.spellings`; `lower.cdy` stays shared, its IR a statement language a second
+target could read too. `src/py_cdy/` is the Python *host's* driver, not a target's: its
+name stays, and the porting document says which is which.
+
+### mypy (Question 4)
+
+The driver's `--check` runs the target's checker on what it wrote, `mypy --strict` for
+Python ([[B125]]); `main.py` passes it through; the tests call it instead of mypy by
+hand, and check a spec file's programs in one run ([[B75]]). mypy stays, as the check
+that `emit` writes well-typed Python, which neither Candy's checker nor the interpreter
+can see.
+
+## Pros and cons
+
+- **For:** the epic ends with a list a second target can work through, and with no
+  *for now* in the groups the exit test names; the decisions are each one line in the
+  spec. The fixes are small.
+- **Against:** the renames (Question 3) are churn for a target that doesn't exist yet
+  (the runtime's move is plumbing only; `emit.cdy`'s and `py-spellings`' change what the
+  translator reads); and four of the nine items are decided, not fixed.
+
+## Bootstrap
+
+The runtime's move needs no staging: generated code and the translator import `cdy_rt`
+as before, and only `old-runtime` staging learns the runtime's path by commit. Renaming
+`py-spellings` changes a built-in the translator before reads, so it is staged, or two
+steps, as `interfaces` step 5 was (`old-both`); `emit.cdy`'s rename is an ordinary step.
+The rest changes the translator as ordinary steps do.
+
+## Steps
+
+1. **The defects:** [[B254]], [[B255]], [[B278]].
+2. **Every type error** ([[B134]]) and **an operator's arity** ([[B266]]).
+3. **The decisions:** [[B18]] (with [[B79]]'s program and the test), [[B34]], [[B37]],
+   [[B246]], each a spec rule *lasting* and its item closed.
+4. **The layout** (Question 3), in as many bootstrap steps as it needs.
+5. **The checker as an option** ([[B125]], [[B75]]).
+6. **The porting document,** with its test.
+7. **Docs and the exit test:** CLAUDE.md; the epic's HLD *done*, each condition checked,
+   with "Looking back" for the epic.
+
+## Questions
+
+1. **The porting document:** `doc/porting.md`, a reference with counts a test checks
+   (proposed); or a spec file (`spec/70-porting.md`), rules with ids; or part of
+   `multi_target.md`.
+2. **The nine items:** as proposed (fix five: [[B134]], [[B266]] and the three defects;
+   decide four *lasting*: [[B18]], [[B34]], [[B37]], [[B246]]); or fix [[B37]] too,
+   mutual tail calls by trampolines on Python ([[B98]]), at a cost on every call that
+   isn't a self one; or fix [[B246]] the other way, `=` on floats at every depth (a cost
+   on every structural `=` on Python).
+3. **The layout:** the runtime under `src/runtime/py/cdy_rt/`, the package's name the
+   same for every target, with `py_emit.cdy` and `translator.spellings` (proposed); or
+   the package renamed, `cdy_py` (every generated program's import changes, and the
+   bootstrap); or none, the porting document naming which files are Python's; or the
+   backend in a directory per target too (`src/cdy/py/`), which needs `import` to read
+   a path.
+4. **mypy:** kept, as the Python target's checker behind `--check` (proposed); or
+   dropped from the tests, run only when asked; or kept as it is, by hand in the tests.
+5. **The P group:** stays, written down in the porting document as the Python target's
+   (proposed); or [[B113]] and [[B114]] (a field's name) fixed by mangling, so the
+   Python target has no limit a program sees.
