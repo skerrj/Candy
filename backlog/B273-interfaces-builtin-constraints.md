@@ -1,10 +1,10 @@
 # B273: interfaces step 4: the built-in constraints
 
 kind: task
-state: review
+state: done
 priority: normal
 found: interfaces, 2026-12-01
-fixed:
+fixed: interfaces, 2026-12-03
 where: `src/cdy/system.cdy`, `src/cdy/core.cdy`, `src/cdy/check.cdy`, `src/cdy/list.cdy`, `src/cdy/math.cdy`
 refs: [[B216]]
 
@@ -25,3 +25,4 @@ Python; `CONSTRAINTS` and the constraint names gone, `where` the one way (Questi
   dictionary and checks each step.
 - 2026-12-02, Claude: 4b done: `zero` and `one` (closes B216).
 - 2026-12-03, Claude: step 4 done (4a-1, 4a-2, 4c, 4b); to review.
+- 2026-12-04, the owner: ticked in review.

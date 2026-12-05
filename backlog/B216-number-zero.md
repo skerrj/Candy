@@ -1,10 +1,10 @@
 # B216: A number type variable has no zero
 
 kind: leak
-state: review
+state: done
 priority: low
 found: stdlib, 2026-11-20
-fixed: interfaces
+fixed: interfaces, 2026-12-03
 where: `src/cdy/list.cdy`, `src/cdy/math.cdy`
 refs: [[checking.constraints]], [[library.list]], [[library.math]]
 
@@ -33,3 +33,4 @@ an `Int` whatever the list holds.
   type expected ([[expr.zero]]), each its type's literal or, in generic code, its
   dictionary's. `list.sum` starts from `zero` (the empty list's is `zero`), and
   `math.abs` is three lines comparing with it.
+- 2026-12-04, the owner: ticked in review.

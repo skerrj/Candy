@@ -1,10 +1,10 @@
 # B274: interfaces step 5: opaque host types
 
 kind: task
-state: review
+state: done
 priority: normal
 found: interfaces, 2026-12-01
-fixed:
+fixed: interfaces, 2026-12-03
 where: `src/cdy/core.cdy`, `src/cdy/translator.cdy`
 refs: [[B49]]
 
@@ -19,3 +19,4 @@ opaque type; `module-dir` takes one.
   a new kind: the translator before reads neither the new `translator.cdy` nor the new
   `spelling.py`), 5b types `module-dir` with it.
 - 2026-12-03, Claude: 5b done: `module-dir` takes a `HostFn` (closes B49); to review.
+- 2026-12-04, the owner: ticked in review.

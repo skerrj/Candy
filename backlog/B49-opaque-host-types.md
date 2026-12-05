@@ -1,10 +1,10 @@
 # B49: Host objects have no Candy type
 
 kind: leak
-state: review
+state: done
 priority: normal
 found: system-prelude, 2026-10-19
-fixed: interfaces
+fixed: interfaces, 2026-12-03
 where: `src/cdy/translator.cdy`
 refs: [[library.builtins]], [[checking.any]]
 
@@ -41,3 +41,4 @@ gives, so it is typed `(Fn (Any) String)`. Fix: opaque types. From
   declares a host type, `(deft HostFn)`, and `host-fn`, a function as one; `module-dir`
   is `(Fn (HostFn) String)`, `include.cdy` passing `(host-fn sym-name)`. No built-in is
   typed `Any` now.
+- 2026-12-04, the owner: ticked in review.
