@@ -1,10 +1,10 @@
 # B254: A template's prelude types and variants aren't qualified
 
 kind: defect
-state: open
+state: review
 priority: low
 found: macros-2 step 4, 2026-11-27
-fixed:
+fixed: porting-surface, 2026-12-04
 where: `src/cdy/core.cdy` (`module-name`, `is-prelude-value`)
 refs: [[macros.hygiene]], [[programs.shadowing]], [[B46]]
 
@@ -21,3 +21,5 @@ Fix: qualify them too, `prelude.Some` (`is-prelude-value` takes values only).
   `macros-2` step 4.
 - 2026-12-04, Claude: planned in `porting-surface` step 1 (`doc/hl_rqmt/porting_surface.md`,
   accepted).
+- 2026-12-04, Claude: fixed by `porting-surface` step 1: `is-prelude-name` takes a
+  prelude type or variant too (`prelude.Some`); an example in [[macros.hygiene]].

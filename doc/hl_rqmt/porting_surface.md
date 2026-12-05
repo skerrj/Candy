@@ -160,6 +160,15 @@ The rest changes the translator as ordinary steps do.
 ## Steps
 
 1. **[[B279]] The defects:** [[B254]], [[B255]], [[B278]].
+   *As built:* a template qualifies a prelude type or variant too (`prelude.Some`;
+   `is-prelude-name`), so a file's own `Some` doesn't change a template's. A file's own
+   `defmacro`s are analysed with its run-time names read so far, each "defined" by a
+   marker no module's stem can be (`RUN_TIME`), so a call of one says why it can't be
+   (two spec rows said `unknown name`). On the interpreter, a use of a `translator`
+   built-in the interpreter hasn't got, in a program's own code, is an error at the use,
+   before it runs (`uninterpreted`), the translator's own `catch-panic` not counted; a
+   program runs with macro code's table, so `fresh-name` (`gensym`'s) runs. Tested in
+   `test_interp.py`, since a `candy errors` example is checked by translating.
 2. **[[B280]] Every type error** ([[B134]]) and **an operator's arity** ([[B266]]).
 3. **[[B281]] The decisions:** [[B18]] (with [[B79]]'s program and the test), [[B34]],
    [[B37]], [[B246]], each a spec rule *lasting* and its item closed.

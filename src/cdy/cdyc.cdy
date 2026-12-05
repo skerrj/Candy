@@ -181,18 +181,26 @@
 ;; analysed as macro code of no module (""), as a top module's names have none, importing
 ;; the prelude, macro code's imports, and the macro files the file imports (whose helpers
 ;; they can call); then checked and loaded with the base and those files' modules,
-;; giving the function each defn is, by its name.
+;; giving the function each defn is, by its name. The file's run-time names (`run-time`)
+;; are names macro code can't call, each with its error (core.cdy's RUN_TIME).
 (sig load-own-macros
-  (Fn ((Map String Builtin) MacroBase) (Fn ((List Form) (List MacroFile)) (Fn (String) (Fn ((List Form)) Form)))))
+  (Fn ((Map String Builtin) MacroBase) (Fn ((List Form) (List MacroFile) (List String)) (Fn (String) (Fn ((List Form)) Form)))))
 (defn load-own-macros (builtins base)
-  (fn (forms files)
+  (fn (forms files run-time)
     (let ((deps (add-loaded (concat (map (fn (f) (get f modules)) files)) empty-list))
           (prelude (get (at (get base modules) 0) exports))
           (imports (++ (List (Import prelude NOWHERE None)) (get base imports) (file-imports files))))
       (load-macro-tops
         builtins
         (++ (get base modules) deps)
-        (analyse-module forms (module-exports forms "") imports map.empty builtins map.empty true "")))))
+        (analyse-module forms (module-exports forms "") imports (run-time-elsewhere run-time) builtins map.empty true "")))))
+
+;; The names `run-time` as defined elsewhere, by a file's run-time code (RUN_TIME).
+(sig run-time-elsewhere (Fn ((List String)) (Map String String)))
+(defn run-time-elsewhere (run-time) (fold (fn (m n) (map.set m n RUN_TIME)) NO_ELSEWHERE run-time))
+
+(sig NO_ELSEWHERE (Map String String))
+(def NO_ELSEWHERE map.empty)
 
 ;; The macro program of the modules `loaded` and the definitions `tops`, type-checked as a
 ;; program is (check.cdy; doc/hl_rqmt/host_macros.md, "What checking macro code checks")
@@ -323,7 +331,11 @@
 (defn interpret-ready (ready args builtins)
   (do
     (check-interp-builtins builtins)
-    (interpret (elaborate (type-check (program-tops ready builtins) builtins)) (top-stem ready) args BUILTINS)))
+    (let ((tops (elaborate (type-check (program-tops ready builtins) builtins)))
+          (errors (uninterpreted tops MACRO_BUILTINS)))
+      (if (> (len errors) 0)
+        (fail (at errors 0))
+        (interpret tops (top-stem ready) args MACRO_BUILTINS)))))
 
 ;; --- the driver ---
 

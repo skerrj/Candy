@@ -1,10 +1,10 @@
 # B255: A file's defmacro calling the file's own function says only "unknown name"
 
 kind: defect
-state: open
+state: review
 priority: low
 found: macros-2 step 4, 2026-11-27
-fixed:
+fixed: porting-surface, 2026-12-04
 where: `src/cdy/core.cdy`, `src/cdy/cdyc.cdy` (`load-own-macros`)
 refs: [[macros.defmacro]], [[macros.macro-code]], [[macros.import-macros]]
 
@@ -23,3 +23,6 @@ code; a macro that calls a function while it expands goes in a macro file
   that defines a macro, in `macros-2` step 4.
 - 2026-12-04, Claude: planned in `porting-surface` step 1 (`doc/hl_rqmt/porting_surface.md`,
   accepted).
+- 2026-12-04, Claude: fixed by `porting-surface` step 1: a file's own defmacros are
+  analysed with its run-time names read so far (`run-time-names`), each defined by
+  `RUN_TIME`, so `resolve` says why ([[macros.macro-code]]); two examples updated.

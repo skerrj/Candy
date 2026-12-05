@@ -52,11 +52,14 @@ file 7 3
 built-ins are only for the translator and the tools that run it: `py-spellings`,
 `call-macro`, `host-fn`, `module-dir`, `fresh-name`, `restart-fresh-names`, `run-caught`
 and `capture-output`, declared in `translator.cdy`, a declaration module, with its host
-type `HostFn` ([[types.host]]), and with
-`catch-panic`, Candy over `run-caught`, and seen only by a file that imports
-`translator` ([[programs.import]]). `catch-panic` and
-`capture-output` are for tools that run the translator or a program in-process, such as
-the spec's runner: a program's panic is a bug, and its expected failure a `Result`.
+type `HostFn` ([[types.host]]), and with `catch-panic`, Candy over `run-caught`, and seen
+only by a file that imports `translator` ([[programs.import]]). They run on the
+translator's host, not on the interpreter, but for `fresh-name` (`gensym`'s): a program
+run there that uses another is an error at the use, before it runs (since
+`porting-surface`, [[B278]]; *Tested in* `tst/py_cdy/test_interp.py`, since a
+`candy errors` example is checked by translating). `catch-panic` and `capture-output`
+are for tools that run the translator or a program in-process, such as the spec's runner:
+a program's panic is a bug, and its expected failure a `Result`.
 
 <a id="library.lists"></a>
 ## Lists

@@ -1,7 +1,7 @@
 # B279: porting-surface step 1: the defects
 
 kind: task
-state: open
+state: review
 priority: normal
 found: porting-surface, 2026-12-04
 fixed:
@@ -15,3 +15,4 @@ prelude types qualified; a file's `defmacro` calling the file's own function tol
 ## Notes
 
 - 2026-12-04, Claude: filed on the HLD's acceptance (the owner, 2026-12-04).
+- 2026-12-04, Claude: done: B254, B255 and B278 fixed, each to review.

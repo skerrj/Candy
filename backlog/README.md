@@ -18,9 +18,9 @@ By kind, then priority.
 | [B9](B9-nil-redefinable.md) | `nil` can be defined | defect | open | low |
 | [B13](B13-long-cond-value.md) | A `cond` of about 200 clauses, used as a value, doesn't compile | defect | open | low |
 | [B131](B131-errors-without-position.md) | Python-name errors have no position, and a format hole's column can be off | defect | open | low |
-| [B254](B254-template-prelude-variants.md) | A template's prelude types and variants aren't qualified | defect | open | low |
-| [B255](B255-own-defmacro-calls-own-defn.md) | A file's defmacro calling the file's own function says only "unknown name" | defect | open | low |
-| [B278](B278-translator-builtins-on-the-interpreter.md) | A translator built-in on the interpreter is an internal error | defect | open | low |
+| [B254](B254-template-prelude-variants.md) | A template's prelude types and variants aren't qualified | defect | review | low |
+| [B255](B255-own-defmacro-calls-own-defn.md) | A file's defmacro calling the file's own function says only "unknown name" | defect | review | low |
+| [B278](B278-translator-builtins-on-the-interpreter.md) | A translator built-in on the interpreter is an internal error | defect | review | low |
 
 ### leak
 
@@ -65,7 +65,7 @@ By kind, then priority.
 
 | Item | | Kind | State | Priority |
 |---|---|---|---|---|
-| [B279](B279-porting-surface-defects.md) | porting-surface step 1: the defects | task | open | normal |
+| [B279](B279-porting-surface-defects.md) | porting-surface step 1: the defects | task | review | normal |
 | [B280](B280-porting-surface-errors-and-arity.md) | porting-surface step 2: every type error, an operator's arity | task | open | normal |
 | [B281](B281-porting-surface-decisions.md) | porting-surface step 3: the decisions | task | open | normal |
 | [B282](B282-porting-surface-layout.md) | porting-surface step 4: the layout | task | open | normal |
