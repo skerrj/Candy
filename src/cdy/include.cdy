@@ -36,7 +36,7 @@
 ;; The library's directory: the translator's own (bin/py/; py_cdy/self_host.py copies the
 ;; library there).
 (sig library-dir (Fn (Unit) String))
-(defn library-dir (_) (module-dir sym-name))
+(defn library-dir (_) (module-dir (host-fn sym-name)))
 
 ;; The path of the library file `name` (form.cdy, special.cdy, system.cdy, the prelude and
 ;; its macros), which is kept next to the translator.

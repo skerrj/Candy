@@ -32,6 +32,10 @@ a bridge: the translator before translates the step's translator source, and the
   translator before, which reads it as it runs, for a step whose library that translator
   can't read (the operators' ``sig``s in ``system.cdy``, ``collections`` step 2); the
   step's ``self_host.py`` then builds as usual, putting the step's own library back.
+- ``old-both``: as ``old-runtime``, with the parent's library too, put back to the step's
+  once the bridge is built: for a step that declares a built-in in the library and spells
+  it in the runtime, neither of which the translator before reads (``interfaces`` step 5a,
+  a host type).
 """
 
 import argparse
@@ -65,6 +69,10 @@ STAGING = {
     "f957aa893ca43feb03b688e6c1d9a2d7d576d0c2": "old-library",
     "19736fcc5112ba1a971b3d33ddc8b9d6af3ea01f": "old-runtime",
     "ced41909ef2b59b2bbedf88a95358b5b19239cc3": "old-library",
+    "35981660b68ba58ee90e62ba302f7324f22c0f6b": "old-library",
+    "5ef02c8f742205bc3f25c1df318e51b844b037cf": "old-library",
+    "e6b1948eec880dde2b29cfc11db9e8f250d508e5": "old-library",
+    "ad295f9978ad85be04d98072dd137e41d4c4d465": "old-both",
 }
 
 
@@ -154,7 +162,7 @@ def stage(step: Step, tree: Path) -> None:
     kind = staging[0]
     if kind == "joined":
         run_python(tree, tree / "src", str(Path(__file__)), "--bridge", *staging)
-    elif kind == "old-runtime":
+    elif kind in ("old-runtime", "old-both"):
         parent = WORK / f"{step.commit[:12]}-parent"
         shutil.rmtree(parent, ignore_errors=True)
         parent.mkdir(parents=True)
@@ -165,17 +173,26 @@ def stage(step: Step, tree: Path) -> None:
             capture_output=True,
         )
         subprocess.run(("tar", "-x", "-C", str(parent)), input=archive.stdout, check=True)
+        if kind == "old-both":
+            parent_library(step, tree)
         run_python(tree, parent / "src", str(Path(__file__)), "--bridge", *staging)
+        if kind == "old-both":
+            git("-C", str(tree), "checkout", "--", ":(glob)bin/*/*.cdy")
     elif kind == "old-library":
-        archive = subprocess.run(
-            ("git", "archive", f"{step.commit}^", "--", ":(glob)bin/*/*.cdy"),
-            cwd=ROOT,
-            check=True,
-            capture_output=True,
-        )
-        subprocess.run(("tar", "-x", "-C", str(tree)), input=archive.stdout, check=True)
+        parent_library(step, tree)
     else:
         raise StepFailed(f"unknown staging {kind!r}")
+
+
+def parent_library(step: Step, tree: Path) -> None:
+    """The library of ``step``'s parent (``bin/<target>/*.cdy``) put in ``tree``."""
+    archive = subprocess.run(
+        ("git", "archive", f"{step.commit}^", "--", ":(glob)bin/*/*.cdy"),
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(("tar", "-x", "-C", str(tree)), input=archive.stdout, check=True)
 
 
 def load_translator() -> ModuleType:

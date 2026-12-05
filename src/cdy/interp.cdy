@@ -84,7 +84,9 @@
     ((TDef module name init _ _) (define cx module name (eval cx map.empty init)))
     ((TDefn module name params body ty _)
       (define cx module name (VFn params body map.empty (global-key module name) (is-variadic ty))))
-    ((TExpr expr) (do (eval cx map.empty expr) cx))))
+    ((TExpr expr) (do (eval cx map.empty expr) cx))
+    ;; An interface, instance or where: plain Core once elaborate is (interfaces step 3).
+    (else cx)))
 
 (sig define (Fn (Ctx String String Value) Ctx))
 (defn define (cx module name v) (assoc cx globals (map.set (get cx globals) (global-key module name) v)))

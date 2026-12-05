@@ -34,6 +34,7 @@ in `30-match.md`.
 | `(Fn (a b ...) r)` | a function from an `a`, a `b`, ... to an `r` |
 | `(Fn (a (Rest b)) r)` | in a `sig`, a function from an `a` and any number of `b`s ([[expr.rest]]) |
 | `Name`, `(Name a ...)` | a `deft` type, possibly generic |
+| `HostFn` | a host's value, which only the host looks into ([[types.host]]) |
 | `Any` | anything: an escape hatch, which turns checking off |
 
 Type names are Capitalised; lowercase names in a type are type variables (`a`, `b`), so a
@@ -84,6 +85,8 @@ annotation, and `mypy --strict` checks the translation. *Tested in*
 one, anywhere before its definition, one per name. `(def name init)` defines a value; the
 initial value is required. Both are top level only (`10-programs.md`), and a name is
 defined once. A `def` is a constant (*lasting*, [[programs.top-level]]).
+A `sig` may end with `(where (Interface a) ...)`, constraining its type variables
+([[interfaces.where]]).
 
 A top-level function can call one defined after it, but a value is only there once its
 `def` has run (forms run in order), so using it earlier is an error
@@ -105,8 +108,8 @@ A top-level function can call one defined after it, but a value is only there on
 
 ```candy errors
 (def x 1) => x needs a (sig x Type)
-(sig x) => sig: expected (sig Name Type)
-(sig 1 Int) => sig: expected (sig Name Type)
+(sig x) => sig: expected (sig Name Type [Form])
+(sig 1 Int) => sig: expected (sig Name Type [Form])
 (sig y Int) => sig for y, but no def or defn of y in this file
 (sig x Int) (def x 1) (sig x Int) => sig for x comes after its definition
 (sig x Int) (sig x Int) (def x 1) => more than one sig
@@ -127,9 +130,8 @@ A record is a `deft` with one field list: each field a name and its type. The ty
 name is also its constructor, taking the fields in order. `get` reads a field, and
 `assoc` makes a copy with fields replaced, written as flat `field value` pairs; neither
 evaluates the field's name. A record's (or a variant's) fields have different names, and
-so do a type's type variables (*lasting*), and none of them is a constraint variable,
-`number` or the rest, *lasting* (until interfaces, [[B34]]): a constraint is on the
-functions that need it ([[checking.constraints]]), not on the type. Two fields can't be one name in Python (`a-b`
+so do a type's type variables (*lasting*); a constraint is on the functions that need it
+([[checking.constraints]]), not on the type. Two fields can't be one name in Python (`a-b`
 and `a_b`, as for top-level names, `[[syntax.python-names]]`), and a field can't start
 with `_` in Python (`_x`, `-x`; *for now*: [[B113]]). A record is immutable (*for now*:
 `doc/hl_rqmt/mutation_optimization.md`). A record can be generic.
@@ -162,8 +164,6 @@ boxed
 (deft V ((x Int) (x Int))) => deft V: field names must be different (x)
 (deft S (A ((x Int) (y Int) (x Int))) (B)) => deft S, variant A: field names must be different (x)
 (deft (P a a) ((x a))) => deft P: type variables must be different (a)
-(deft (Box number) ((v number))) => deft Box: a type variable can't be a constraint (number)
-(deft (Pair a comparable2) ((x a) (y comparable2))) => deft Pair: a type variable can't be a constraint (comparable2)
 (deft V ((a-b Int) (a_b Int))) => deft V: fields a-b and a_b are one name in Python (a_b)
 (deft V ((_x Int))) => deft V: field _x can't start with _ in Python (_x)
 (deft S (A) (B ((-x Int)))) => deft S, variant B: field -x can't start with _ in Python (_x)
@@ -242,4 +242,30 @@ for later (`doc/hl_rqmt/python_complete.md`, `collections`).
 (put (List 1 "a")) => List: an item: expected Int, got String
 (put List) => show: a function can't be shown
 (put (len Tup)) => unknown name Tup
+```
+
+<a id="types.host"></a>
+## Host types
+
+Some values belong to the host: Candy passes them along but never looks inside. A
+declaration module declares the type of such a value with no definition, `(deft
+HostFn)`: a host type (since `interfaces`; before, such a value was typed `Any`, which
+checks nothing, [[B49]]). It has no constructor and no fields, so only the module's
+built-ins make one or take one, and a file sees it only if it imports the module
+([[programs.import]]). Since Candy can't see what's inside, a host value isn't data:
+comparing one with `=` is an error, and so is showing one, in a list too.
+
+`translator`'s `HostFn` is the one so far. The translator finds its own directory, where
+its library is, by asking the host where one of its functions is defined: `(module-dir
+(host-fn sym-name))`. `host-fn` makes a function into a `HostFn`, a handle for the host
+to look at, not a function to call.
+
+```candy errors
+(import translator) (put (= (host-fn not) (host-fn not))) => =: a host's value can't be compared, got HostFn
+(import translator) (put (= (List (host-fn not)) empty-list)) => =: a host's value can't be compared, got (List HostFn)
+(import translator) (put (host-fn not)) => show: a host's value can't be shown, got HostFn
+(import translator) (sig h HostFn) (def h not) => def h: expected HostFn, got (Fn (Bool) Bool)
+(sig h HostFn) (def h 1) => HostFn is declared by translator, which this file doesn't import: (import translator)
+(import translator) (put (HostFn)) => HostFn is a type, not a value
+(deft HostFn) => deft: expected (deft Name ((field Type)+))
 ```

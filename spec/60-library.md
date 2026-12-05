@@ -18,8 +18,8 @@ provides it, with that type. Only a declaration module (`system.cdy`, `translato
 `math.cdy`, `string.cdy`, `map.cdy`) may have a `sig` with no definition. A built-in's arity is its type's
 (`40-expressions.md`). Lists, strings and maps each have their own operations (`len` a
 list's, `string.len` a string's, `map.size` a map's), *for now*, until interfaces let one
-name work on each ([[B34]]). None is typed `Any`; only `translator`'s `module-dir` is,
-which takes a host function (*for now*: [[B49]]).
+name work on each ([[B34]]). None is typed `Any` (since `interfaces`, `module-dir` takes
+a host type's value, [[types.host]]).
 
 Each group's rule names its built-ins with their types, and what they do at the edges (an
 empty list, an index out of range, a missing key or file), *lasting*. This table is the
@@ -29,6 +29,7 @@ the prelude's are marked.
 | Group | Rules | Built-ins |
 |---|---|---|
 | the operators | `40-expressions.md`: [[expr.arithmetic]], [[expr.append]], [[expr.comparisons]], [[expr.equality]], [[expr.logic]] | `+`, `-`, `*`, `/`, `quot`, `mod`, `++`, `=`, `!=`, `<`, `>`, `<=`, `>=`, `and`, `or`, `not` |
+| a number's zero and one | `40-expressions.md`: [[expr.zero]] | `zero`, `one` |
 | the conversions | `40-expressions.md`: [[expr.conversions]] | `to-int`, `to-long`, `to-byte`, `to-float`, `to-double` |
 | output | [[library.put]], [[library.show]] | `put` (the prelude's, a macro), `put-line`, `text`, `show`, `put-err` |
 | files | [[library.files]] | `slurp`, `spit`, `file-exists`, `make-dirs`, `path-stem`, `path-dir`, `path-join`, `path-resolve` |
@@ -47,10 +48,11 @@ the prelude's are marked.
 file 7 3
 ```
 
-`fail` is a panic: the program stops with its message ([[library.errors]]). Seven
+`fail` is a panic: the program stops with its message ([[library.errors]]). Eight
 built-ins are only for the translator and the tools that run it: `py-spellings`,
-`call-macro`, `module-dir`, `fresh-name`, `restart-fresh-names`, `run-caught` and
-`capture-output`, declared in `translator.cdy`, a declaration module, with
+`call-macro`, `host-fn`, `module-dir`, `fresh-name`, `restart-fresh-names`, `run-caught`
+and `capture-output`, declared in `translator.cdy`, a declaration module, with its host
+type `HostFn` ([[types.host]]), and with
 `catch-panic`, Candy over `run-caught`, and seen only by a file that imports
 `translator` ([[programs.import]]). `catch-panic` and
 `capture-output` are for tools that run the translator or a program in-process, such as
@@ -78,7 +80,7 @@ speed, since Candy adds to a list by copying it. `find` and `index-of` give a `(
 | `(any keep xs)` | `(Fn ((Fn (a) Bool) (List a)) Bool)` | whether `keep` is true of some item; `false` for none |
 | `(all keep xs)` | `(Fn ((Fn (a) Bool) (List a)) Bool)` | whether `keep` is true of every item; `true` for none |
 | `(find-index keep xs)` | `(Fn ((Fn (a) Bool) (List a)) Int)` | the index of the first item `keep` is true of, or `-1` |
-| `(contains x xs)` | `(Fn (equatable (List equatable)) Bool)` | whether an item is equal to `x` |
+| `(contains x xs)` | `(Fn (a (List a)) Bool) (where (Equatable a))` | whether an item is equal to `x` |
 | `(reverse xs)` | `(Fn ((List a)) (List a))` | the items, last first |
 | `(range a b)` | `(Fn (Int Int) (List Int))` | the integers from `a` up to, not including, `b`; empty when `b <= a` |
 | `(take n xs)` | `(Fn (Int (List a)) (List a))` | the first `n` items; all past the end, none when `n` is negative |
@@ -87,7 +89,7 @@ speed, since Candy adds to a list by copying it. `find` and `index-of` give a `(
 | `(zip xs ys)` | `(Fn ((List a) (List b)) (List (Tup a b)))` | the items paired, up to the shorter list ([[library.zip]]) |
 | `(rest xs)`, the prelude's | `(Fn ((List a)) (List a))` | all but the first item; empty for none ([[library.rest]]) |
 | `(find keep xs)`, the prelude's | `(Fn ((Fn (a) Bool) (List a)) (Maybe a))` | the first item `keep` is true of, or `None` ([[library.maybe]]) |
-| `(index-of x xs)`, the prelude's | `(Fn (equatable (List equatable)) (Maybe Int))` | the index of the first item equal to `x`, or `None` |
+| `(index-of x xs)`, the prelude's | `(Fn (a (List a)) (Maybe Int)) (where (Equatable a))` | the index of the first item equal to `x`, or `None` |
 | `(with-default x m)`, the prelude's | `(Fn (a (Maybe a)) a)` | `m`'s value, or `x` for `None` |
 
 ```candy run
@@ -166,14 +168,12 @@ A program imports it by convention with no names unqualified, `(import list ())`
 | Call | Type | Gives |
 |---|---|---|
 | `(list.last xs)` | `(Fn ((List a)) a)` | the last item; the empty list's a panic, as `at`'s ([[library.bounds]]) |
-| `(list.sort xs)` | `(Fn ((List comparable)) (List comparable))` | the items smallest first, equal ones in their order (a merge sort) |
-| `(list.sum xs)` | `(Fn ((List number)) number)` | the items added; the empty list's a panic ("list.sum: the list is empty") |
+| `(list.sort xs)` | `(Fn ((List a)) (List a)) (where (Comparable a))` | the items smallest first, equal ones in their order (a merge sort) |
+| `(list.sum xs)` | `(Fn ((List a)) a) (where (Number a))` | the items added, from `zero` ([[expr.zero]]): the empty list's is `zero` |
 | `(list.flat-map f xs)` | `(Fn ((Fn (a) (List b)) (List a)) (List b))` | `f` of each item, a list each, joined |
 | `(list.partition keep xs)` | `(Fn ((Fn (a) Bool) (List a)) (Tup (List a) (List a)))` | the items `keep` is true of, and the others |
 
-`sum` needs an item, since a type variable's number type has no zero of its own to start
-from (a literal `0` is an `Int`; *for now*: [[B216]]). Each of `sort`'s merges copies its
-list as it grows (*for now*: [[B69]]).
+Each of `sort`'s merges copies its list as it grows (*for now*: [[B69]]).
 
 ```candy run
 (import list ())
@@ -189,14 +189,14 @@ list as it grows (*for now*: [[B69]]).
 500 499
 ```
 
-```candy panic
+```candy run
 (import list ())
-(sig none (List Int))
+(sig none (List Long))
 (def none empty-list)
 (put (list.sum none))
 ```
-```expect-panic
-list.sum: the list is empty
+```expect
+0l
 ```
 
 <a id="library.rest"></a>
@@ -479,8 +479,8 @@ with no names unqualified, `(import math ())`, and writes `math.sin`.
 | `math.PI` | `Double` | π, as near as a `Double` is |
 | `math.INF`, `math.NAN` | `Double` | infinity, and not a number (IEEE 754) |
 | `(math.sin x)`, `(math.cos x)`, `(math.tan x)` | `(Fn (Double) Double)` | the sine, cosine and tangent of `x` |
-| `(math.abs x)` | `(Fn (number) number)` | `x` without its sign |
-| `(math.min a b)`, `(math.max a b)` | `(Fn (comparable comparable) comparable)` | the smaller, the larger (`a` if they are equal) |
+| `(math.abs x)` | `(Fn (a) a) (where (Number a))` | `x` without its sign |
+| `(math.min a b)`, `(math.max a b)` | `(Fn (a a) a) (where (Comparable a))` | the smaller, the larger (`a` if they are equal) |
 
 ```candy run
 (import math ())

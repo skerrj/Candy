@@ -14,6 +14,7 @@
 (import lower)
 (import emit)
 (import check)
+(import elaborate)
 (import interp)
 (import interp_builtins)
 (import interp_macros)
@@ -29,7 +30,7 @@
 ;; lowered and emitted together.
 (sig translate-ready (Fn ((List Ready) (Map String Builtin)) String))
 (defn translate-ready (ready builtins)
-  (python-of (type-check (program-tops ready builtins) builtins) (top-stem ready)))
+  (python-of (elaborate (type-check (program-tops ready builtins) builtins)) (top-stem ready)))
 
 ;; The top module's stem, whose names have no prefix.
 (sig top-stem (Fn ((List Ready)) String))
@@ -199,7 +200,7 @@
 ;; its key (global-key).
 (sig load-macro-tops (Fn ((Map String Builtin) (List Loaded) (List Top)) (Fn (String) (Fn ((List Form)) Form))))
 (defn load-macro-tops (builtins loaded tops)
-  (macro-runner (type-check (++ (concat (map (fn (l) (get l tops)) loaded)) tops) builtins)))
+  (macro-runner (elaborate (type-check (++ (concat (map (fn (l) (get l tops)) loaded)) tops) builtins))))
 
 ;; `start` with the modules `loaded` added, each once, in order.
 (sig add-loaded (Fn ((List Loaded) (List Loaded)) (List Loaded)))
@@ -276,7 +277,7 @@
 (sig python-of (Fn ((List Top) String) String))
 (defn python-of (tops top)
   (let ((stmts (lower-program tops 0))
-        (globals (global-names tops (Env map.empty map.empty map.empty (generic-variants tops) py-spellings map.empty (deft-field-types tops) top (numeric-functions tops))))
+        (globals (global-names tops (Env map.empty map.empty map.empty (generic-variants tops) py-spellings map.empty (deft-field-types tops) top)))
         (env (bind-locals (bound-locals stmts empty-list) globals)))
     (++ HEADER
        (emit-imports PY_IMPORTS)
@@ -322,7 +323,7 @@
 (defn interpret-ready (ready args builtins)
   (do
     (check-interp-builtins builtins)
-    (interpret (type-check (program-tops ready builtins) builtins) (top-stem ready) args BUILTINS)))
+    (interpret (elaborate (type-check (program-tops ready builtins) builtins)) (top-stem ready) args BUILTINS)))
 
 ;; --- the driver ---
 

@@ -22,7 +22,7 @@ def test_staging_names_steps() -> None:
     found = {step.commit for step in bootstrap.found_steps()}
     assert set(bootstrap.STAGING) <= found
     for staging in bootstrap.STAGING.values():
-        assert staging.split()[0] in ("joined", "old-runtime", "old-library")
+        assert staging.split()[0] in ("joined", "old-runtime", "old-library", "old-both")
 
 
 def test_tags_cover_the_steps() -> None:
@@ -43,8 +43,9 @@ def test_newest_step_reads_the_library(tmp_path: Path) -> None:
     """The newest step's translator, next to today's library (``src/cdy``) and with today's
     runtime, builds the translator, as the next step's check will (``bootstrap.run_step``):
     a library or a runtime it can't read is found before the commit. If only its own
-    library works, the next step needs ``old-library`` staging, and if only its own runtime
-    does, ``old-runtime`` (a warning); if none does, it needs two steps."""
+    library works, the next step needs ``old-library`` staging, if only its own runtime
+    does, ``old-runtime``, and if only both, ``old-both`` (a warning); if none does, it
+    needs two steps."""
     tagged = bootstrap.tagged_steps()
     if not tagged:
         pytest.skip("no boot/NN tags yet")
@@ -75,6 +76,13 @@ def test_newest_step_reads_the_library(tmp_path: Path) -> None:
         if f"bin/py/{name}" in own:
             (tmp_path / name).write_text(bootstrap.git("show", f"{newest}:bin/py/{name}"))
     done = build(translator, tmp_path)
+    if done.returncode != 0 and build(translator, tmp_path, runtime / "src").returncode == 0:
+        warnings.warn(
+            f"{tagged[-1].label} reads neither today's library nor today's runtime: the next "
+            "boot step needs staging old-both (script/bootstrap.py, STAGING)",
+            stacklevel=1,
+        )
+        return
     assert done.returncode == 0, (
         f"{tagged[-1].label} reads neither today's library and runtime nor its own: two steps "
         "are needed\n" + done.stderr

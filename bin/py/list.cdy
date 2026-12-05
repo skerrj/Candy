@@ -11,7 +11,7 @@
 
 ;; `xs` in order, smallest first; equal items keep their order (a merge sort). Each merge
 ;; copies its list as it grows (*for now*: B69).
-(sig sort (Fn ((List comparable)) (List comparable)))
+(sig sort (Fn ((List a)) (List a)) (where (Comparable a)))
 (defn sort (xs)
   (if (< (len xs) 2)
     xs
@@ -20,7 +20,7 @@
 
 ;; `acc` with the sorted `xs` from `i` and `ys` from `j` merged after it, an `xs` item
 ;; first of two equal ones.
-(sig merge (Fn ((List comparable) (List comparable) Int Int (List comparable)) (List comparable)))
+(sig merge (Fn ((List a) (List a) Int Int (List a)) (List a)) (where (Comparable a)))
 (defn merge (xs ys i j acc)
   (cond
     ((= i (len xs)) (++ acc (drop j ys)))
@@ -28,13 +28,9 @@
     ((< (at ys j) (at xs i)) (merge xs ys i (+ j 1) (++ acc (List (at ys j)))))
     (else (merge xs ys (+ i 1) j (++ acc (List (at xs i)))))))
 
-;; The sum of `xs`, which must have an item: a number type has no zero of its own to start
-;; from (a literal 0 is an Int; *for now*: B216).
-(sig sum (Fn ((List number)) number))
-(defn sum (xs)
-  (if (= (len xs) 0)
-    (fail "list.sum: the list is empty")
-    (fold + (at xs 0) (drop 1 xs))))
+;; The sum of `xs`, from its type's zero (spec/40-expressions.md, expr.zero).
+(sig sum (Fn ((List a)) a) (where (Number a)))
+(defn sum (xs) (fold + zero xs))
 
 ;; `f` of each item, a list each, joined into one.
 (sig flat-map (Fn ((Fn (a) (List b)) (List a)) (List b)))

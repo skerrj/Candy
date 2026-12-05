@@ -269,7 +269,7 @@ to it.
 | `/` | reserved in names, *for now*; `/` on its own is division | [[syntax.names]] |
 | `'`, `#`, `__` | `'` reserved (a quote shorthand, later); no name starts with `#`; only `gensym` makes a name with `__` | [[syntax.reserved]] |
 | Types | Capitalised; a lowercase name in a type is a type variable | [[types.table]] |
-| Type variables | different within one `deft`; not a constraint's name (`number`, `comparable`, ...) | [[types.records]], [[checking.constraints]] |
+| Type variables | different within one `deft` | [[types.records]] |
 | Variants | Capitalised | [[match.namespace]] |
 | Fields | different within one record or variant | [[types.records]] |
 | Pattern names | different within one pattern | [[match.clauses]] |

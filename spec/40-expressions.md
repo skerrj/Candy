@@ -59,12 +59,12 @@ sizes).
 
 | Operators | Type |
 |---|---|
-| `+`, `-`, `*` | `(Fn (number number (Rest number)) number)` |
-| `/` | `(Fn (float float (Rest float)) float)` |
-| `quot`, `mod` | `(Fn (integer integer (Rest integer)) integer)` |
-| `++` ([[expr.append]]) | `(Fn (appendable appendable (Rest appendable)) appendable)` |
-| `=`, `!=` ([[expr.equality]]) | `(Fn (equatable equatable (Rest equatable)) Bool)` |
-| `<`, `>`, `<=`, `>=` ([[expr.comparisons]]) | `(Fn (comparable comparable (Rest comparable)) Bool)` |
+| `+`, `-`, `*` | `(Fn (a a (Rest a)) a) (where (Number a))` |
+| `/` | `(Fn (a a (Rest a)) a) (where (Floating a))` |
+| `quot`, `mod` | `(Fn (a a (Rest a)) a) (where (Integer a))` |
+| `++` ([[expr.append]]) | `(Fn (a a (Rest a)) a) (where (Appendable a))` |
+| `=`, `!=` ([[expr.equality]]) | `(Fn (a a (Rest a)) Bool) (where (Equatable a))` |
+| `<`, `>`, `<=`, `>=` ([[expr.comparisons]]) | `(Fn (a a (Rest a)) Bool) (where (Comparable a))` |
 | `and`, `or` ([[expr.logic]]) | `(Fn (Bool Bool (Rest Bool)) Bool)` |
 | `not` | `(Fn (Bool) Bool)` |
 
@@ -95,11 +95,10 @@ panics, naming the operator, the type and the operands, on every target (since
 one Candy defines, [[B238]]). `+`, `-`, `*` and `quot` can overflow (`quot` only the least
 `Int` or `Long` divided by -1); a `Byte` is unsigned, so below 0 overflows too; `mod`
 can't. So does `string.to-int` (and `string.to-long`) of a number out of range, in the
-words a conversion uses ([[expr.conversions]]). In a function generic over `number` or
-`integer` (`list.sum`, `math.abs`), the Python target checks the result where a call
-gives it a known type, not each step: a step that overflows and comes back in range
-isn't seen there, and the message names the function (*for now*: [[B216]]); the
-interpreter checks each step.
+words a conversion uses ([[expr.conversions]]). A function generic over a number type,
+`(where (Number a))` (`list.sum`, `math.abs`), checks each step too, at the type it is
+called at (since `interfaces`, which passes it the type's operations,
+[[interfaces.where]]): a step that overflows is a panic even if the result is in range.
 
 ```candy run
 (put (+ 2147483646 1) (- -2147483647 1) (* 65536 32767) (quot -2147483647 -1))
@@ -122,6 +121,16 @@ candy: +: Int overflow: 2147483647 + 1
 ```
 ```expect-panic
 candy: *: Long overflow: 4611686018427387904 * 2
+```
+
+```candy panic
+(sig there-and-back (Fn (a) a) (where (Number a)))
+(defn there-and-back (x) (- (+ x x) x))
+(put (there-and-back 1) (there-and-back 1.5))
+(put (there-and-back 2000000000))
+```
+```expect-panic
+candy: +: Int overflow: 2000000000 + 2000000000
 ```
 
 ```candy panic
@@ -184,6 +193,37 @@ false true false false false
 true true math.INF
 ```
 
+<a id="expr.zero"></a>
+## A number type's zero and one
+
+`zero` and `one` are a number type's 0 and 1, of the type expected where they are
+(since `interfaces`; a literal `0` is an `Int`, [[syntax.numbers]]): `(the Long zero)`
+is `0l`. So a function generic over a number type, `(where (Number a))`, can write them,
+each its type's, passed in its dictionary ([[interfaces.where]]). A type never known is
+an error, since the value depends on it.
+
+```candy run
+(sig cube (Fn (a) a) (where (Number a)))
+(defn cube (x) (* x x x))
+(sig sum-from-zero (Fn ((List a)) a) (where (Number a)))
+(defn sum-from-zero (xs) (fold + zero xs))
+(sig b Byte)
+(def b one)
+(put (the Int zero) (the Double one) b (+ zero 2))
+(put (sum-from-zero (List 1.5f 2.5f)) (cube (the Int (+ one one))) (cube 3l))
+```
+```expect
+0 1.0 1b 2
+4.0f 8 27l
+```
+
+```candy errors
+(put zero) => zero: the number type it is used at is never known
+(sig f (Fn (Int) Int)) (defn f (n) (do (fn (y) (+ y one)) n)) => one: the number type it is used at is never known
+(sig f (Fn (a) a)) (defn f (x) (+ x one)) => argument 1 of +: expected number, got a
+(put (the String zero)) => the: the expression: expected String, got number
+```
+
 <a id="expr.conversions"></a>
 ## Conversions
 
@@ -196,11 +236,11 @@ infinite one or not a number panics. `to-float` rounds to 32 bits ([[syntax.numb
 
 | Call | Type | Gives |
 |---|---|---|
-| `(to-int x)` | `(Fn (number) Int)` | `x` as an `Int` |
-| `(to-long x)` | `(Fn (number) Long)` | `x` as a `Long` |
-| `(to-byte x)` | `(Fn (number) Byte)` | `x` as a `Byte` |
-| `(to-float x)` | `(Fn (number) Float)` | `x` as a `Float` |
-| `(to-double x)` | `(Fn (number) Double)` | `x` as a `Double` |
+| `(to-int x)` | `(Fn (a) Int) (where (Number a))` | `x` as an `Int` |
+| `(to-long x)` | `(Fn (a) Long) (where (Number a))` | `x` as a `Long` |
+| `(to-byte x)` | `(Fn (a) Byte) (where (Number a))` | `x` as a `Byte` |
+| `(to-float x)` | `(Fn (a) Float) (where (Number a))` | `x` as a `Float` |
+| `(to-double x)` | `(Fn (a) Double) (where (Number a))` | `x` as a `Double` |
 
 ```candy run
 (put (to-long 7) (to-int 7l) (to-byte 200) (to-int 200b) (to-double 3) (to-float 2))
@@ -374,7 +414,7 @@ Each operator takes the number of arguments its type says: two or more, a rest p
 ones before its rest parameter ([[expr.rest]]), and `not` of one: `+` is an `(Fn (number
 number) number)` ([[checking.operators]]), so `(fold + 0 xs)` adds. `and` and `or` as
 values evaluate both arguments, as any function does; only a call written out
-short-circuits. `=` and `!=` as values are `(Fn (equatable equatable) Bool)`, so a
+short-circuits. `=` and `!=` as values are `(Fn (a a) Bool) (where (Equatable a))`, so a
 function can't be compared through one either ([[checking.constraints]]).
 
 ```candy run

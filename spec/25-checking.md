@@ -57,7 +57,7 @@ line 3, column 3: def x: expected Int, got String
 A `sig` with type variables (`(Fn (a a Bool) a)`) is generic: each use gives its type
 variables fresh types, so one function works on `Int`s in one call and `String`s in the
 next. Inside its own body a type variable is one fixed, unknown type, so the body can't
-treat it as an `Int`, nor add or compare it, unless it is a constraint variable
+treat it as an `Int`, nor add or compare it, unless a built-in interface constrains it
 ([[checking.constraints]]).
 
 ```candy run
@@ -130,28 +130,53 @@ loud
 ```
 
 <a id="checking.constraints"></a>
-## Constraint variables (since `collections`)
+## Constraints: the built-in interfaces (since `collections`)
 
-A type variable named for a constraint takes only the types the constraint lists,
-*lasting* (until interfaces, [[B34]]), as Elm's do:
+A type variable that a built-in interface constrains, `(where (Number a))` in its `sig`
+([[interfaces.where]]), takes only the types the interface lists, *lasting*, as Elm's
+constraint variables do. `system.cdy` declares the six:
 
-| Variable | Takes |
+| Interface | Takes |
 |---|---|
-| `number` | `Int`, `Long`, `Byte`, `Float`, `Double` |
-| `integer` | `Int`, `Long`, `Byte` |
-| `float` | `Float`, `Double` |
-| `comparable` | the numbers, `String`, `Char` |
-| `appendable` | `String`, `(List a)` |
-| `equatable` (since `collections-2`) | every type but one that is or holds a function |
+| `Number` | `Int`, `Long`, `Byte`, `Float`, `Double` |
+| `Integer` | `Int`, `Long`, `Byte` |
+| `Floating` | `Float`, `Double` (the type `Float` has that name) |
+| `Comparable` | the numbers, `String`, `Char` |
+| `Appendable` | `String`, `(List a)` |
+| `Equatable` (since `collections-2`) | every type but one that is or holds a function |
 
-Any other lowercase name is an ordinary type variable, which takes any type. Like one,
-each use of a constraint variable is one type in a `sig`: `(Fn (number number) number)`
-takes two numbers of one type. A second, independent one is numbered: `number2`,
-`comparable2`. A program's own `sig` can use them, so a generic function can add or
-compare its arguments; inside its body, a `number` is one unknown number type, so it
-isn't an `Int` (a literal is, so `(+ x 1)` on a `number` is an error). So a `number`'s
-body can't write its zero or one: `math.abs` writes `(- x x)`, and `list.sum` of an empty
-list is a panic, since it starts from the first item (*for now*: [[B216]]).
+Until `interfaces`, a `sig` named the variable for its constraint, `(Fn (number) number)`;
+now `number` is an ordinary type variable, and a message names a constraint as those
+variables were named, lowercase: `expected number, got String`. Each constrained
+variable is one type in a `sig`: `(sig add (Fn (a a) a) (where (Number a)))` takes two
+numbers of one type, and two independent ones are two variables, `(where (Number a)
+(Number b))`. A variable with two takes the narrower's types (`(Number a) (Comparable
+a)` is a number), and two that neither is within are an error. So a generic function can
+add or compare its arguments; inside its body, a `Number`'s variable is one unknown
+number type, so it isn't an `Int` (a literal is, so `(+ x 1)` on one is an error); it
+writes its type's `zero` and `one` ([[expr.zero]]), as `math.abs` and `list.sum` do. Any
+other type variable takes any type.
+
+```candy run
+(sig twice (Fn (a) a) (where (Number a)))
+(defn twice (x) (+ x x))
+(sig biggest (Fn (a a) a) (where (Comparable a)))
+(defn biggest (x y) (if (> x y) x y))
+(sig grow (Fn (a a) a) (where (Number a) (Comparable a)))
+(defn grow (x y) (if (< x y) (+ x y) y))
+(put (twice 3) (twice 1.5) (biggest "ab" "b") (grow 1 2))
+```
+```expect
+6 3.0 b 3
+```
+
+```candy errors
+(sig f (Fn (a) a) (where (Number a))) (defn f (x) (++ x x)) => argument 1 of ++: expected appendable, got a
+(sig f (Fn (a) a) (where (Number a) (Appendable a))) (defn f (x) x) => sig f: a can't be both number and appendable
+(sig f (Fn (a) a) (where (Number a))) (defn f (x) x) (put (f "s")) => argument 1 of f: expected number, got String
+(sig f (Fn (number) number)) (defn f (x) (+ x x)) => argument 1 of +: expected number, got number
+(sig f (Fn (a:number) a)) (defn f (x) x) => a:number isn't a type variable's name: a constraint is (where (Number a))
+```
 
 `equatable` is what `=` and `!=` take ([[expr.equality]]), and the built-ins that compare
 (`contains`, the prelude's `index-of`): a function, a list of them, or a
@@ -163,14 +188,14 @@ definition's types are known, so the error is at the use: `=: a function can't b
 compared`, or the generic function's name.
 
 ```candy run
-(sig total (Fn ((List number) number) number))
+(sig total (Fn ((List a) a) a) (where (Number a)))
 (defn total (xs zero) (fold (fn (a b) (+ a b)) zero xs))
-(sig biggest (Fn (comparable comparable) comparable))
+(sig biggest (Fn (a a) a) (where (Comparable a)))
 (defn biggest (a b) (if (> a b) a b))
-(sig scale (Fn (number number2) number))
+(sig scale (Fn (a b) a) (where (Number a) (Number b)))
 (defn scale (x n) x)
 (put (total (List 1 2 3) 0) (total (List 1.5 2.5) 0.0) (biggest "ab" "b") (biggest 3 2) (scale 1 2.0))
-(sig same (Fn (equatable equatable) Bool))
+(sig same (Fn (a a) Bool) (where (Equatable a)))
 (defn same (x y) (= x y))
 (put (same (List 1 2) (List 1 2)) (same "a" "b") (same (Some 1) (Some 1)))
 ```
@@ -180,15 +205,15 @@ true false true
 ```
 
 ```candy errors
-(sig total (Fn ((List number) number) number)) (defn total (xs z) z) (put (total (List "a") "b")) => argument 1 of total: expected (List number), got (List String)
-(sig big (Fn (comparable comparable) comparable)) (defn big (a b) a) (put (big true false)) => argument 1 of big: expected comparable, got Bool
-(sig f (Fn (number) number)) (defn f (x) (+ x 1)) => argument 2 of +: expected number, got Int
+(sig total (Fn ((List a) a) a) (where (Number a))) (defn total (xs z) z) (put (total (List "a") "b")) => argument 1 of total: expected (List number), got (List String)
+(sig big (Fn (a a) a) (where (Comparable a))) (defn big (a b) a) (put (big true false)) => argument 1 of big: expected comparable, got Bool
+(sig f (Fn (a) a) (where (Number a))) (defn f (x) (+ x 1)) => argument 2 of +: expected a, got Int
 (sig f (Fn (a) a)) (defn f (x) (+ x x)) => argument 1 of +: expected number, got a
-(sig f (Fn (comparable) Int)) (defn f (x) (quot x 2)) => argument 1 of quot: expected integer, got comparable
-(sig f (Fn (number Int) Bool)) (defn f (x n) (< x n)) => argument 2 of <: expected number, got Int
-(sig f (Fn (appendable) Bool)) (defn f (x) (= x x)) => argument 1 of =: expected equatable, got appendable
-(sig same (Fn (equatable equatable) Bool)) (defn same (x y) (= x y)) (sig inc (Fn (Int) Int)) (defn inc (n) (+ n 1)) (put (same inc inc)) => same: a function can't be compared, got (Fn (Int) Int)
-(sig has (Fn (equatable (List equatable)) Bool)) (defn has (x xs) (contains x xs)) (sig fs (List (Fn (Int) Int))) (def fs empty-list) (put (has fs (List fs))) => has: a function can't be compared, got (List (Fn (Int) Int))
+(sig f (Fn (a) Int) (where (Comparable a))) (defn f (x) (quot x 2)) => argument 1 of quot: expected integer, got a
+(sig f (Fn (a Int) Bool) (where (Number a))) (defn f (x n) (< x n)) => argument 2 of <: expected a, got Int
+(sig f (Fn (a) Bool) (where (Appendable a))) (defn f (x) (= x x)) => argument 1 of =: expected equatable, got a
+(sig same (Fn (a a) Bool) (where (Equatable a))) (defn same (x y) (= x y)) (sig inc (Fn (Int) Int)) (defn inc (n) (+ n 1)) (put (same inc inc)) => same: a function can't be compared, got (Fn (Int) Int)
+(sig has (Fn (a (List a)) Bool) (where (Equatable a))) (defn has (x xs) (contains x xs)) (sig fs (List (Fn (Int) Int))) (def fs empty-list) (put (has fs (List fs))) => has: a function can't be compared, got (List (Fn (Int) Int))
 ```
 
 A generic function's `=` on an ordinary type variable is an error ([[B173]], fixed):
@@ -207,15 +232,15 @@ argument 1 of =: expected equatable, got a
 <a id="checking.operators"></a>
 ## Operators
 
-The operators are typed built-ins, as any function, with constraint variables and rest
+The operators are typed built-ins, as any function, with built-in interfaces and rest
 parameters ([[expr.rest]]), declared in `src/cdy/system.cdy`; Candy has no overloading.
-`+`, `-` and `*` take a `number`, `/` a `float`, `quot` and `mod` an `integer`, and `++`
-an `appendable`, a `String` or a list ([[expr.append]]). The comparisons take arguments
-of one type and give a `Bool`: `=` and `!=` any type but a function's ([[expr.equality]]),
-the orderings (`<`, `>`, `<=`, `>=`) a `comparable` (lists and records aren't ordered,
-*for now*, until interfaces: [[B34]]). `and` and `or` take two `Bool`s or more, and `not`
-one. Each argument is checked as a function's is, and its error is at it. The number
-types don't mix: `(+ 1 1.0)` is an error.
+`+`, `-` and `*` take a `Number`, `/` a `Floating`, `quot` and `mod` an `Integer`,
+and `++` an `Appendable`, a `String` or a list ([[expr.append]]). The comparisons take
+arguments of one type and give a `Bool`: `=` and `!=` any type but a function's
+([[expr.equality]]), the orderings (`<`, `>`, `<=`, `>=`) a `Comparable` (lists and
+records aren't ordered, *for now*, until interfaces: [[B34]]). `and` and `or` take two
+`Bool`s or more, and `not` one. Each argument is checked as a function's is, and its
+error is at it. The number types don't mix: `(+ 1 1.0)` is an error.
 
 ```candy run
 (put (+ 1 2) (++ "a" "b") (/ 7.0 2.0) (if (< 1 2 3) "yes" "no") (< "ab" "b") (< \a \b))
@@ -440,8 +465,8 @@ gives the value or a fallback. A `(Maybe (Maybe t))` is two layers, `(Some None)
 ## Any
 
 `Any` matches every type, both ways, and nothing passing through it is checked (*for
-now*: [[B18]]). The built-ins Candy can't type yet are `Any`: three of `translator`'s,
-which take or give a host function, such as a macro ([[B49]]).
+now*: [[B18]]). No built-in is typed `Any` (since `interfaces`: a host's value has a
+host type, [[types.host]]).
 
 `Any` binds no type variable it meets, so a later use can still solve it; one that met
 `Any` and nothing else is `Any` once its definition is checked, as gradual inference

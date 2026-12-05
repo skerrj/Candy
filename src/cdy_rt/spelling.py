@@ -221,6 +221,8 @@ TRANSLATOR: Spellings = {
 # interpreter; ``fresh-name`` is behind ``gensym`` (form.cdy).
 MACRO: Spellings = {
     "translator.call-macro": primitive("call_macro"),
+    "translator.HostFn": type_("_cdy_Callable[..., object]"),
+    "translator.host-fn": primitive("host_fn"),
     "translator.module-dir": primitive("module_dir"),
     "translator.fresh-name": primitive("fresh_name"),
     "translator.restart-fresh-names": primitive("restart_fresh_names"),

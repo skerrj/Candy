@@ -1,0 +1,2 @@
+;; A type with no interface of its own, for interfaces.cdy (lib/geometry gives it one).
+(deft Metres ((n Double)))
