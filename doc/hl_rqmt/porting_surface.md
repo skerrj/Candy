@@ -1,6 +1,7 @@
 # The porting surface, and the epic's exit test (HLD)
 
-**Status: draft (2026-12-04), for branch `porting-surface`. Epic: `python_complete.md`
+**Status: accepted (2026-12-04), with the answers to its questions, as proposed (tasks
+[[B279]] to [[B285]]); for branch `porting-surface`. Epic: `python_complete.md`
 (its thirteenth and last branch). After tag `interfaces`.** What a new target or host
 must supply, written down in one place and specified; the per-target files in a layout a
 second target fills in; mypy kept as the Python target's own checker, run as an option
@@ -158,34 +159,39 @@ The rest changes the translator as ordinary steps do.
 
 ## Steps
 
-1. **The defects:** [[B254]], [[B255]], [[B278]].
-2. **Every type error** ([[B134]]) and **an operator's arity** ([[B266]]).
-3. **The decisions:** [[B18]] (with [[B79]]'s program and the test), [[B34]], [[B37]],
-   [[B246]], each a spec rule *lasting* and its item closed.
-4. **The layout** (Question 3), in as many bootstrap steps as it needs.
-5. **The checker as an option** ([[B125]], [[B75]]).
-6. **The porting document,** with its test.
-7. **Docs and the exit test:** CLAUDE.md; the epic's HLD *done*, each condition checked,
-   with "Looking back" for the epic.
+1. **[[B279]] The defects:** [[B254]], [[B255]], [[B278]].
+2. **[[B280]] Every type error** ([[B134]]) and **an operator's arity** ([[B266]]).
+3. **[[B281]] The decisions:** [[B18]] (with [[B79]]'s program and the test), [[B34]],
+   [[B37]], [[B246]], each a spec rule *lasting* and its item closed.
+4. **[[B282]] The layout** (Question 3), in as many bootstrap steps as it needs.
+5. **[[B283]] The checker as an option** ([[B125]], [[B75]]).
+6. **[[B284]] The porting document,** with its test.
+7. **[[B285]] Docs and the exit test:** CLAUDE.md; the epic's HLD *done*, each condition
+   checked, with "Looking back" for the epic.
 
 ## Questions
 
 1. **The porting document:** `doc/porting.md`, a reference with counts a test checks
    (proposed); or a spec file (`spec/70-porting.md`), rules with ids; or part of
    `multi_target.md`.
+   *Answer (2026-12-04, the owner): as proposed.*
 2. **The nine items:** as proposed (fix five: [[B134]], [[B266]] and the three defects;
    decide four *lasting*: [[B18]], [[B34]], [[B37]], [[B246]]); or fix [[B37]] too,
    mutual tail calls by trampolines on Python ([[B98]]), at a cost on every call that
    isn't a self one; or fix [[B246]] the other way, `=` on floats at every depth (a cost
    on every structural `=` on Python).
+   *Answer (2026-12-04, the owner): as proposed.*
 3. **The layout:** the runtime under `src/runtime/py/cdy_rt/`, the package's name the
    same for every target, with `py_emit.cdy` and `translator.spellings` (proposed); or
    the package renamed, `cdy_py` (every generated program's import changes, and the
    bootstrap); or none, the porting document naming which files are Python's; or the
    backend in a directory per target too (`src/cdy/py/`), which needs `import` to read
    a path.
+   *Answer (2026-12-04, the owner): as proposed.*
 4. **mypy:** kept, as the Python target's checker behind `--check` (proposed); or
    dropped from the tests, run only when asked; or kept as it is, by hand in the tests.
+   *Answer (2026-12-04, the owner): as proposed.*
 5. **The P group:** stays, written down in the porting document as the Python target's
    (proposed); or [[B113]] and [[B114]] (a field's name) fixed by mangling, so the
    Python target has no limit a program sees.
+   *Answer (2026-12-04, the owner): as proposed.*

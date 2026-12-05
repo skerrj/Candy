@@ -489,6 +489,11 @@ brackets:
     spec extensions) in a layout a second target fills in; the porting surface's own
     doc; whether mypy stays (Question 3; [[B15]]'s part, now [[B125]]'s), and each
     target's own checker as an option ([[B125]]); the exit test checked. (T, L, P)
+    *Planned (`porting_surface.md`, accepted 2026-12-04):* five items fixed ([[B134]],
+    [[B266]], [[B254]], [[B255]], [[B278]]) and four decided *lasting* ([[B18]], [[B34]],
+    [[B37]], [[B246]]); the Python runtime under `src/runtime/py/cdy_rt/`, `py_emit.cdy`,
+    `translator.spellings`; mypy behind `--check` ([[B125]]); `doc/porting.md`; the exit
+    test checked and the epic *done*.
 
 Defects (D) and the translator's own items (X) go into whichever branch is near them.
 

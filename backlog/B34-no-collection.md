@@ -33,3 +33,5 @@ and `doc/archive/leaks_system_prelude.md` ("Built-ins typed `Any`").
   (`python_complete.md`, "The branches").
 - 2026-12-01, Claude: not in `interfaces` (`doc/hl_rqmt/interfaces.md`, Question 1): the
   per-collection modules stay, *for now*; `Collection` waits for the kernel ([[B269]]).
+- 2026-12-04, Claude: planned in `porting-surface` step 3 (`doc/hl_rqmt/porting_surface.md`,
+  accepted).

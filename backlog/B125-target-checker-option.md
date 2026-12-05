@@ -18,3 +18,5 @@ the `porting-surface` branch).
 ## Notes
 
 - 2026-10-31, Claude: takes [[B15]]'s mypy part ("mypy still checks the Python"), closed by typed-core: whether mypy stays is decided with this, in `porting-surface`.
+- 2026-12-04, Claude: planned in `porting-surface` step 5 (`doc/hl_rqmt/porting_surface.md`,
+  accepted).

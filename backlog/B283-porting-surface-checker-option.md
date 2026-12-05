@@ -1,0 +1,17 @@
+# B283: porting-surface step 5: the checker as an option
+
+kind: task
+state: open
+priority: normal
+found: porting-surface, 2026-12-04
+fixed:
+where: `src/cdy/cdyc.cdy`, `src/py_cdy/main.py`, `tst/py_cdy/`
+refs: 
+
+Step 5 of `doc/hl_rqmt/porting_surface.md`. [[B125]]: the driver's `--check` runs the
+target's checker, `mypy --strict` for Python; the tests call it, a spec file's programs in
+one run ([[B75]]).
+
+## Notes
+
+- 2026-12-04, Claude: filed on the HLD's acceptance (the owner, 2026-12-04).

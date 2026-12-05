@@ -31,3 +31,5 @@ and, for a field the value lacks, fails when run (`AttributeError`). Every use i
 - 2026-11-26, Claude: on Python, the message of `map.at`'s panic (`numbers` step 5) names
   a key whose type is a type variable as `Any` is shown, from its value: `map.at: no key
   2` for `2l`.
+- 2026-12-04, Claude: planned in `porting-surface` step 3 (`doc/hl_rqmt/porting_surface.md`,
+  accepted).

@@ -19,3 +19,5 @@ Fix: qualify them too, `prelude.Some` (`is-prelude-value` takes values only).
 
 - 2026-11-28, Claude: found while the owner asked where hygiene's line falls, in
   `macros-2` step 4.
+- 2026-12-04, Claude: planned in `porting-surface` step 1 (`doc/hl_rqmt/porting_surface.md`,
+  accepted).

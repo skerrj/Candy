@@ -21,3 +21,5 @@ interpreter's table), then `check-rest-value` applies to built-ins too.
 
 - 2026-11-30, Claude: filed with `patterns` step 6 (B263), which left the operators on the
   old rule.
+- 2026-12-04, Claude: planned in `porting-surface` step 2 (`doc/hl_rqmt/porting_surface.md`,
+  accepted).

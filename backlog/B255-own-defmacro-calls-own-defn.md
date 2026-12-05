@@ -21,3 +21,5 @@ code; a macro that calls a function while it expands goes in a macro file
 
 - 2026-11-28, Claude: found while the owner asked how a macro file differs from a module
   that defines a macro, in `macros-2` step 4.
+- 2026-12-04, Claude: planned in `porting-surface` step 1 (`doc/hl_rqmt/porting_surface.md`,
+  accepted).

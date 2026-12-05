@@ -31,3 +31,5 @@ on both implementations with one mark, and Python passes it.
 ## Notes
 
 - 2026-12-04, Claude: filed (the owner, 2026-12-04).
+- 2026-12-04, Claude: planned in `porting-surface` step 1 (`doc/hl_rqmt/porting_surface.md`,
+  accepted).

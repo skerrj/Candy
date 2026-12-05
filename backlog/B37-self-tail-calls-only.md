@@ -19,3 +19,5 @@ so about 1000 levels deep it fails with `RecursionError`. From `doc/archive/leak
   call as a loop (`apply`'s trampoline), mutual ones too, but other recursion goes only
   138 calls deep there, about seven Python frames a call, against about 1000 on the
   Python target; [[expr.tail-calls]] now says the depth is an implementation's.
+- 2026-12-04, Claude: planned in `porting-surface` step 3 (`doc/hl_rqmt/porting_surface.md`,
+  accepted).

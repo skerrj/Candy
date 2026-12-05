@@ -22,3 +22,5 @@ step 4 (`doc/hl_rqmt/numbers.md`).
 
 - 2026-11-26, Claude: filed in `numbers` step 4; left for later, as `=` on a structure
   holding not a number is rare and either fix is a decision of its own.
+- 2026-12-04, Claude: planned in `porting-surface` step 3 (`doc/hl_rqmt/porting_surface.md`,
+  accepted).

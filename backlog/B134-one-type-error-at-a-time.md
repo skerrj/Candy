@@ -13,3 +13,5 @@ program with several errors is fixed one translation at a time. The checker alre
 collects errors in `St`'s `errors` (`check-program` returns them), so reporting them all
 is mostly a driver change: keep checking after an error (with `Any` for the failed node's
 type, so one mistake doesn't cascade) and print every message. Split out of [[B15]].
+- 2026-12-04, Claude: planned in `porting-surface` step 2 (`doc/hl_rqmt/porting_surface.md`,
+  accepted).

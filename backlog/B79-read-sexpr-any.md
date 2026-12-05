@@ -16,3 +16,5 @@ here.
 ## Notes
 
 - 2026-10-26, the owner: `low` in triage ([[B103]]): cosmetic or harmless.
+- 2026-12-04, Claude: planned in `porting-surface` step 3 (`doc/hl_rqmt/porting_surface.md`,
+  accepted).
