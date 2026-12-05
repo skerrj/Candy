@@ -5167,7 +5167,7 @@ def lower__lower_program(tops: tuple[core__Top, ...], n: int) -> tuple[lower__St
     parts = _cdy_t310[1]
     return cdy_rt.primitives.list_concat(parts)
 
-class emit__Env(_cdy_NamedTuple):
+class py_emit__Env(_cdy_NamedTuple):
     globals_: _cdy_Mapping[str, str]
     locals_: _cdy_Mapping[int, str]
     taken: _cdy_Mapping[str, bool]
@@ -5182,72 +5182,72 @@ class emit__Env(_cdy_NamedTuple):
         return not self == other
     def __hash__(self) -> int:
         return hash((type(self), tuple(self)))
-cdy_rt.primitives.register_type(emit__Env, 'Env', (), (('Map', 'String', 'String'), ('Map', 'Int', 'String'), ('Map', 'String', 'Bool'), ('Map', 'String', ('List', 'String')), ('Map', 'String', ('Tup', 'String', 'String', 'String')), ('Map', 'Int', ('Tup', 'String', ('List', 'String'))), ('Map', 'String', ('List', 'core.CType')), 'String'))
-emit__HEADER: str = 'from __future__ import annotations\n\nfrom collections.abc import Callable as _cdy_Callable, Mapping as _cdy_Mapping\nfrom typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_cast\n'
+cdy_rt.primitives.register_type(py_emit__Env, 'Env', (), (('Map', 'String', 'String'), ('Map', 'Int', 'String'), ('Map', 'String', 'Bool'), ('Map', 'String', ('List', 'String')), ('Map', 'String', ('Tup', 'String', 'String', 'String')), ('Map', 'Int', ('Tup', 'String', ('List', 'String'))), ('Map', 'String', ('List', 'core.CType')), 'String'))
+py_emit__HEADER: str = 'from __future__ import annotations\n\nfrom collections.abc import Callable as _cdy_Callable, Mapping as _cdy_Mapping\nfrom typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_cast\n'
 
-def emit__comma_join(strs: tuple[str, ...]) -> str:
+def py_emit__comma_join(strs: tuple[str, ...]) -> str:
     return cdy_rt.primitives.join(strs, ', ')
 
-def emit__line(level: int, text: str) -> str:
-    return (emit__indent(level) + text + '\n')
-emit__INDENT_STEP: str = '    '
+def py_emit__line(level: int, text: str) -> str:
+    return (py_emit__indent(level) + text + '\n')
+py_emit__INDENT_STEP: str = '    '
 
-def emit__indent(level: int) -> str:
+def py_emit__indent(level: int) -> str:
     if (level <= 0):
         return ''
     else:
-        return (emit__INDENT_STEP + emit__indent(cdy_rt.primitives.int_sub(level, 1)))
-emit__PY_IMPORTS: tuple[str, ...] = ('math', 'cdy_rt.spelling', 'cdy_rt.primitives')
+        return (py_emit__INDENT_STEP + py_emit__indent(cdy_rt.primitives.int_sub(level, 1)))
+py_emit__PY_IMPORTS: tuple[str, ...] = ('math', 'cdy_rt.spelling', 'cdy_rt.primitives')
 
-def emit__name_set(names: tuple[str, ...]) -> _cdy_Mapping[str, bool]:
+def py_emit__name_set(names: tuple[str, ...]) -> _cdy_Mapping[str, bool]:
     return cdy_rt.primitives.list_fold((lambda acc, n: cdy_rt.primitives.map_set(acc, n, True)), {}, names)
-emit__PY_RESERVED: _cdy_Mapping[str, bool] = emit__name_set((('ArithmeticError', 'AssertionError', 'AttributeError', 'BaseException', 'BaseExceptionGroup', 'BlockingIOError', 'BrokenPipeError', 'BufferError', 'BytesWarning', 'ChildProcessError', 'ConnectionAbortedError', 'ConnectionError', 'ConnectionRefusedError', 'ConnectionResetError', 'DeprecationWarning', 'EOFError', 'Ellipsis', 'EncodingWarning', 'EnvironmentError', 'Exception', 'ExceptionGroup', 'False', 'FileExistsError', 'FileNotFoundError', 'FloatingPointError', 'FutureWarning', 'GeneratorExit', 'IOError', 'ImportError', 'ImportWarning', 'IndentationError', 'IndexError', 'InterruptedError', 'IsADirectoryError', 'KeyError', 'KeyboardInterrupt', 'LookupError', 'MemoryError', 'ModuleNotFoundError', 'NameError', 'None', 'NotADirectoryError', 'NotImplemented', 'NotImplementedError', 'OSError', 'OverflowError', 'PendingDeprecationWarning', 'PermissionError', 'ProcessLookupError', 'PythonFinalizationError', 'RecursionError', 'ReferenceError', 'ResourceWarning', 'RuntimeError', 'RuntimeWarning', 'StopAsyncIteration', 'StopIteration', 'SyntaxError', 'SyntaxWarning', 'SystemError', 'SystemExit', 'TabError', 'TimeoutError', 'True', 'TypeError', 'UnboundLocalError', 'UnicodeDecodeError', 'UnicodeEncodeError', 'UnicodeError', 'UnicodeTranslateError', 'UnicodeWarning', 'UserWarning', 'ValueError', 'Warning', 'ZeroDivisionError', '_IncompleteInputError', '__build_class__', '__debug__', '__doc__', '__import__', '__loader__', '__name__', '__package__', '__spec__', 'abs', 'aiter', 'all', 'and', 'anext', 'any', 'as', 'ascii', 'assert', 'async', 'await', 'bin', 'bool', 'break', 'breakpoint', 'bytearray', 'bytes', 'callable', 'chr', 'class', 'classmethod', 'compile', 'complex', 'continue', 'copyright', 'credits', 'def', 'del', 'delattr', 'dict', 'dir', 'divmod', 'elif', 'else', 'enumerate', 'eval', 'except', 'exec', 'exit', 'filter', 'finally', 'float', 'for', 'format', 'from', 'frozenset', 'getattr', 'global', 'globals', 'hasattr', 'hash', 'help', 'hex', 'id', 'if', 'import', 'in', 'input', 'int', 'is', 'isinstance', 'issubclass', 'iter', 'lambda', 'len', 'license', 'list', 'locals', 'map', 'max', 'memoryview', 'min', 'next', 'nonlocal', 'not', 'object', 'oct', 'open', 'or', 'ord', 'pass', 'pow', 'print', 'property', 'quit', 'raise', 'range', 'repr', 'return', 'reversed', 'round', 'set', 'setattr', 'slice', 'sorted', 'staticmethod', 'str', 'sum', 'super', 'try', 'tuple', 'type', 'vars', 'while', 'with', 'yield', 'zip') + ('math', 'cdy_rt')))
-emit__MANGLED: _cdy_Mapping[str, str] = cdy_rt.primitives.map_set(cdy_rt.primitives.map_set(cdy_rt.primitives.map_set({}, '-', '_'), '?', '_p'), '!', '_x')
+py_emit__PY_RESERVED: _cdy_Mapping[str, bool] = py_emit__name_set((('ArithmeticError', 'AssertionError', 'AttributeError', 'BaseException', 'BaseExceptionGroup', 'BlockingIOError', 'BrokenPipeError', 'BufferError', 'BytesWarning', 'ChildProcessError', 'ConnectionAbortedError', 'ConnectionError', 'ConnectionRefusedError', 'ConnectionResetError', 'DeprecationWarning', 'EOFError', 'Ellipsis', 'EncodingWarning', 'EnvironmentError', 'Exception', 'ExceptionGroup', 'False', 'FileExistsError', 'FileNotFoundError', 'FloatingPointError', 'FutureWarning', 'GeneratorExit', 'IOError', 'ImportError', 'ImportWarning', 'IndentationError', 'IndexError', 'InterruptedError', 'IsADirectoryError', 'KeyError', 'KeyboardInterrupt', 'LookupError', 'MemoryError', 'ModuleNotFoundError', 'NameError', 'None', 'NotADirectoryError', 'NotImplemented', 'NotImplementedError', 'OSError', 'OverflowError', 'PendingDeprecationWarning', 'PermissionError', 'ProcessLookupError', 'PythonFinalizationError', 'RecursionError', 'ReferenceError', 'ResourceWarning', 'RuntimeError', 'RuntimeWarning', 'StopAsyncIteration', 'StopIteration', 'SyntaxError', 'SyntaxWarning', 'SystemError', 'SystemExit', 'TabError', 'TimeoutError', 'True', 'TypeError', 'UnboundLocalError', 'UnicodeDecodeError', 'UnicodeEncodeError', 'UnicodeError', 'UnicodeTranslateError', 'UnicodeWarning', 'UserWarning', 'ValueError', 'Warning', 'ZeroDivisionError', '_IncompleteInputError', '__build_class__', '__debug__', '__doc__', '__import__', '__loader__', '__name__', '__package__', '__spec__', 'abs', 'aiter', 'all', 'and', 'anext', 'any', 'as', 'ascii', 'assert', 'async', 'await', 'bin', 'bool', 'break', 'breakpoint', 'bytearray', 'bytes', 'callable', 'chr', 'class', 'classmethod', 'compile', 'complex', 'continue', 'copyright', 'credits', 'def', 'del', 'delattr', 'dict', 'dir', 'divmod', 'elif', 'else', 'enumerate', 'eval', 'except', 'exec', 'exit', 'filter', 'finally', 'float', 'for', 'format', 'from', 'frozenset', 'getattr', 'global', 'globals', 'hasattr', 'hash', 'help', 'hex', 'id', 'if', 'import', 'in', 'input', 'int', 'is', 'isinstance', 'issubclass', 'iter', 'lambda', 'len', 'license', 'list', 'locals', 'map', 'max', 'memoryview', 'min', 'next', 'nonlocal', 'not', 'object', 'oct', 'open', 'or', 'ord', 'pass', 'pow', 'print', 'property', 'quit', 'raise', 'range', 'repr', 'return', 'reversed', 'round', 'set', 'setattr', 'slice', 'sorted', 'staticmethod', 'str', 'sum', 'super', 'try', 'tuple', 'type', 'vars', 'while', 'with', 'yield', 'zip') + ('math', 'cdy_rt')))
+py_emit__MANGLED: _cdy_Mapping[str, str] = cdy_rt.primitives.map_set(cdy_rt.primitives.map_set(cdy_rt.primitives.map_set({}, '-', '_'), '?', '_p'), '!', '_x')
 
-def emit__py_mangle(name: str) -> str:
-    out = emit__mangle_chars(name, 0, '')
-    if (cdy_rt.primitives.map_has(emit__PY_RESERVED, out) or cdy_rt.primitives.starts_with(out, '_cdy_')):
+def py_emit__py_mangle(name: str) -> str:
+    out = py_emit__mangle_chars(name, 0, '')
+    if (cdy_rt.primitives.map_has(py_emit__PY_RESERVED, out) or cdy_rt.primitives.starts_with(out, '_cdy_')):
         return (out + '_')
     else:
         return out
 
-def emit__mangle_chars(name: str, i: int, acc: str) -> str:
+def py_emit__mangle_chars(name: str, i: int, acc: str) -> str:
     while True:
         if (i == len(name)):
             return acc
         else:
-            i, acc = (cdy_rt.primitives.int_add(i, 1), (acc + emit__mangle_char(cdy_rt.primitives.substring(name, i, cdy_rt.primitives.int_add(i, 1)))))
+            i, acc = (cdy_rt.primitives.int_add(i, 1), (acc + py_emit__mangle_char(cdy_rt.primitives.substring(name, i, cdy_rt.primitives.int_add(i, 1)))))
             continue
 
-def emit__mangle_char(ch: str) -> str:
+def py_emit__mangle_char(ch: str) -> str:
     if (('a' <= ch <= 'z') or ('A' <= ch <= 'Z') or ('0' <= ch <= '9') or (ch == '_')):
         return ch
-    elif cdy_rt.primitives.map_has(emit__MANGLED, ch):
-        return cdy_rt.primitives.map_get(emit__MANGLED, ch, 'String')
+    elif cdy_rt.primitives.map_has(py_emit__MANGLED, ch):
+        return cdy_rt.primitives.map_get(py_emit__MANGLED, ch, 'String')
     else:
-        return ('_u' + emit__hex(cdy_rt.primitives.code(ch), 4))
-emit__HEX_DIGITS: str = '0123456789abcdef'
+        return ('_u' + py_emit__hex(cdy_rt.primitives.code(ch), 4))
+py_emit__HEX_DIGITS: str = '0123456789abcdef'
 
-def emit__hex(n: int, width: int) -> str:
-    digit = cdy_rt.primitives.substring(emit__HEX_DIGITS, cdy_rt.primitives.int_sub(n, cdy_rt.primitives.int_mul(16, cdy_rt.primitives.int_quot(n, 16))), cdy_rt.primitives.int_add(cdy_rt.primitives.int_sub(n, cdy_rt.primitives.int_mul(16, cdy_rt.primitives.int_quot(n, 16))), 1))
+def py_emit__hex(n: int, width: int) -> str:
+    digit = cdy_rt.primitives.substring(py_emit__HEX_DIGITS, cdy_rt.primitives.int_sub(n, cdy_rt.primitives.int_mul(16, cdy_rt.primitives.int_quot(n, 16))), cdy_rt.primitives.int_add(cdy_rt.primitives.int_sub(n, cdy_rt.primitives.int_mul(16, cdy_rt.primitives.int_quot(n, 16))), 1))
     if ((n < 16) and (width <= 1)):
         return digit
     else:
-        return (emit__hex(cdy_rt.primitives.int_quot(n, 16), cdy_rt.primitives.int_sub(width, 1)) + digit)
+        return (py_emit__hex(cdy_rt.primitives.int_quot(n, 16), cdy_rt.primitives.int_sub(width, 1)) + digit)
 
-def emit__py_str(s: str) -> str:
+def py_emit__py_str(s: str) -> str:
     q = ('"' if (cdy_rt.primitives.str_contains("'", s) and (not cdy_rt.primitives.str_contains('"', s))) else "'")
-    return (q + emit__escape_chars(s, q, 0, '') + q)
+    return (q + py_emit__escape_chars(s, q, 0, '') + q)
 
-def emit__escape_chars(s: str, q: str, i: int, acc: str) -> str:
+def py_emit__escape_chars(s: str, q: str, i: int, acc: str) -> str:
     while True:
         if (i == len(s)):
             return acc
         else:
-            i, acc = (cdy_rt.primitives.int_add(i, 1), (acc + emit__escape_char(cdy_rt.primitives.substring(s, i, cdy_rt.primitives.int_add(i, 1)), q)))
+            i, acc = (cdy_rt.primitives.int_add(i, 1), (acc + py_emit__escape_char(cdy_rt.primitives.substring(s, i, cdy_rt.primitives.int_add(i, 1)), q)))
             continue
 
-def emit__escape_char(ch: str, q: str) -> str:
+def py_emit__escape_char(ch: str, q: str) -> str:
     code = cdy_rt.primitives.code(ch)
     if ((ch == q) or (ch == '\\')):
         return ('\\' + ch)
@@ -5258,42 +5258,42 @@ def emit__escape_char(ch: str, q: str) -> str:
     elif (ch == '\t'):
         return '\\t'
     elif ((code < 32) or (127 <= code <= 160)):
-        return ('\\x' + emit__hex(code, 2))
+        return ('\\x' + py_emit__hex(code, 2))
     else:
         return ch
 
-def emit__spelled_in(module: str, name: str, top: str) -> str:
+def py_emit__spelled_in(module: str, name: str, top: str) -> str:
     if ((module == '') or (module == top)):
         return name
     else:
         return (module + '__' + name)
 
-def emit__spelled(module: str, name: str, env: emit__Env) -> str:
-    return emit__spelled_in(module, name, env.top)
+def py_emit__spelled(module: str, name: str, env: py_emit__Env) -> str:
+    return py_emit__spelled_in(module, name, env.top)
 
-def emit__py_global_name(module: str, name: str, top: str) -> str:
-    return emit__py_mangle(emit__spelled_in(module, name, top))
+def py_emit__py_global_name(module: str, name: str, top: str) -> str:
+    return py_emit__py_mangle(py_emit__spelled_in(module, name, top))
 
-def emit__global_py(module: str, name: str, env: emit__Env) -> str:
+def py_emit__global_py(module: str, name: str, env: py_emit__Env) -> str:
     return cdy_rt.primitives.map_get(env.globals_, core__global_key(module, name), 'String')
 
-def emit__global_names(tops: tuple[core__Top, ...], start: emit__Env) -> emit__Env:
-    return cdy_rt.primitives.list_fold((lambda env, top: emit__add_globals(emit__top_module_of(top), emit__top_names_of(top), env)), start, tops)
+def py_emit__global_names(tops: tuple[core__Top, ...], start: py_emit__Env) -> py_emit__Env:
+    return cdy_rt.primitives.list_fold((lambda env, top: py_emit__add_globals(py_emit__top_module_of(top), py_emit__top_names_of(top), env)), start, tops)
 
-def emit__add_globals(module: str, names: tuple[str, ...], start: emit__Env) -> emit__Env:
-    def _cdy_t311(env: emit__Env, name: str) -> emit__Env:
+def py_emit__add_globals(module: str, names: tuple[str, ...], start: py_emit__Env) -> py_emit__Env:
+    def _cdy_t311(env: py_emit__Env, name: str) -> py_emit__Env:
         key = core__global_key(module, name)
-        py = emit__py_global_name(module, name, env.top)
+        py = py_emit__py_global_name(module, name, env.top)
         if (cdy_rt.primitives.map_has(env.taken, py) and (not cdy_rt.primitives.map_has(env.globals_, key))):
-            return cdy_rt.primitives.fail((emit__candy_name(emit__holder(py, cdy_rt.primitives.map_keys(env.globals_), env.globals_), env) + ' and ' + emit__candy_name(key, env) + ' are one name in Python (' + py + ')'))
+            return cdy_rt.primitives.fail((py_emit__candy_name(py_emit__holder(py, cdy_rt.primitives.map_keys(env.globals_), env.globals_), env) + ' and ' + py_emit__candy_name(key, env) + ' are one name in Python (' + py + ')'))
         else:
             return env._replace(globals_=cdy_rt.primitives.map_set(env.globals_, key, py), taken=cdy_rt.primitives.map_set(env.taken, py, True))
     return cdy_rt.primitives.list_fold(_cdy_t311, start, names)
 
-def emit__holder(py: str, names: tuple[str, ...], globals_: _cdy_Mapping[str, str]) -> str:
+def py_emit__holder(py: str, names: tuple[str, ...], globals_: _cdy_Mapping[str, str]) -> str:
     return prelude__with_default(py, prelude__find((lambda n: (cdy_rt.primitives.map_get(globals_, n, 'String') == py)), names))
 
-def emit__candy_name(key: str, env: emit__Env) -> str:
+def py_emit__candy_name(key: str, env: py_emit__Env) -> str:
     parts = cdy_rt.primitives.split(key, '.')
     name = cdy_rt.primitives.at(parts, cdy_rt.primitives.int_sub(len(parts), 1))
     if ((len(parts) == 1) or (cdy_rt.primitives.at(parts, 0) == env.top)):
@@ -5301,22 +5301,22 @@ def emit__candy_name(key: str, env: emit__Env) -> str:
     else:
         return (name + ' (from module ' + cdy_rt.primitives.at(parts, 0) + ')')
 
-def emit__top_names_of(top: core__Top) -> tuple[str, ...]:
+def py_emit__top_names_of(top: core__Top) -> tuple[str, ...]:
     _cdy_t312: object = top
     if isinstance(_cdy_t312, core__TDeftSum):
         name = _cdy_t312.name
         variants = _cdy_t312.variants
-        return ((name,) + emit__variant_list_names(variants))
+        return ((name,) + py_emit__variant_list_names(variants))
     else:
-        if (emit__top_name(top) == ''):
+        if (py_emit__top_name(top) == ''):
             return ()
         else:
-            return (emit__top_name(top),)
+            return (py_emit__top_name(top),)
 
-def emit__variant_list_names(variants: tuple[core__Variant, ...]) -> tuple[str, ...]:
+def py_emit__variant_list_names(variants: tuple[core__Variant, ...]) -> tuple[str, ...]:
     return cdy_rt.primitives.list_map((lambda v: v.name), variants)
 
-def emit__top_name(top: core__Top) -> str:
+def py_emit__top_name(top: core__Top) -> str:
     _cdy_t313: object = top
     if isinstance(_cdy_t313, core__TDeft):
         name = _cdy_t313.name
@@ -5330,7 +5330,7 @@ def emit__top_name(top: core__Top) -> str:
     else:
         return ''
 
-def emit__top_module_of(top: core__Top) -> str:
+def py_emit__top_module_of(top: core__Top) -> str:
     _cdy_t314: object = top
     if isinstance(_cdy_t314, core__TDeft):
         m = _cdy_t314.module
@@ -5347,10 +5347,10 @@ def emit__top_module_of(top: core__Top) -> str:
     else:
         return ''
 
-def emit__generic_variants(tops: tuple[core__Top, ...]) -> _cdy_Mapping[str, tuple[str, ...]]:
-    return cdy_rt.primitives.list_fold((lambda m, top: emit__generic_sum(top, m)), {}, tops)
+def py_emit__generic_variants(tops: tuple[core__Top, ...]) -> _cdy_Mapping[str, tuple[str, ...]]:
+    return cdy_rt.primitives.list_fold((lambda m, top: py_emit__generic_sum(top, m)), {}, tops)
 
-def emit__generic_sum(top: core__Top, acc: _cdy_Mapping[str, tuple[str, ...]]) -> _cdy_Mapping[str, tuple[str, ...]]:
+def py_emit__generic_sum(top: core__Top, acc: _cdy_Mapping[str, tuple[str, ...]]) -> _cdy_Mapping[str, tuple[str, ...]]:
     _cdy_t315: object = top
     if isinstance(_cdy_t315, core__TDeftSum):
         module = _cdy_t315.module
@@ -5359,29 +5359,29 @@ def emit__generic_sum(top: core__Top, acc: _cdy_Mapping[str, tuple[str, ...]]) -
         if (len(tvars) == 0):
             return acc
         else:
-            return cdy_rt.primitives.list_fold((lambda m, v: cdy_rt.primitives.map_set(m, core__global_key(module, v.name), emit__generic_fields(v.fields))), acc, variants)
+            return cdy_rt.primitives.list_fold((lambda m, v: cdy_rt.primitives.map_set(m, core__global_key(module, v.name), py_emit__generic_fields(v.fields))), acc, variants)
     else:
         return acc
 
-def emit__deft_field_types(tops: tuple[core__Top, ...]) -> _cdy_Mapping[str, tuple[core__CType, ...]]:
-    return cdy_rt.primitives.list_fold((lambda m, top: emit__top_field_types(top, m)), {}, tops)
+def py_emit__deft_field_types(tops: tuple[core__Top, ...]) -> _cdy_Mapping[str, tuple[core__CType, ...]]:
+    return cdy_rt.primitives.list_fold((lambda m, top: py_emit__top_field_types(top, m)), {}, tops)
 
-def emit__top_field_types(top: core__Top, acc: _cdy_Mapping[str, tuple[core__CType, ...]]) -> _cdy_Mapping[str, tuple[core__CType, ...]]:
+def py_emit__top_field_types(top: core__Top, acc: _cdy_Mapping[str, tuple[core__CType, ...]]) -> _cdy_Mapping[str, tuple[core__CType, ...]]:
     _cdy_t316: object = top
     if isinstance(_cdy_t316, core__TDeft):
         module = _cdy_t316.module
         name = _cdy_t316.name
         fields = _cdy_t316.fields
-        return cdy_rt.primitives.map_set(acc, core__global_key(module, name), emit__field_types(fields))
+        return cdy_rt.primitives.map_set(acc, core__global_key(module, name), py_emit__field_types(fields))
     elif isinstance(_cdy_t316, core__TDeftSum):
         _cdy_module_88 = _cdy_t316.module
         _cdy_name_89 = _cdy_t316.name
         variants = _cdy_t316.variants
-        return cdy_rt.primitives.list_fold((lambda m, v: cdy_rt.primitives.map_set(m, core__global_key(_cdy_module_88, v.name), emit__field_types(v.fields))), cdy_rt.primitives.map_set(acc, core__global_key(_cdy_module_88, _cdy_name_89), cdy_rt.primitives.list_map((lambda v: core__TCon(_cdy_module_88, v.name, ())), variants)), variants)
+        return cdy_rt.primitives.list_fold((lambda m, v: cdy_rt.primitives.map_set(m, core__global_key(_cdy_module_88, v.name), py_emit__field_types(v.fields))), cdy_rt.primitives.map_set(acc, core__global_key(_cdy_module_88, _cdy_name_89), cdy_rt.primitives.list_map((lambda v: core__TCon(_cdy_module_88, v.name, ())), variants)), variants)
     else:
         return acc
 
-def emit__generic_fields(fields: tuple[tuple[str, core__CType], ...]) -> tuple[str, ...]:
+def py_emit__generic_fields(fields: tuple[tuple[str, core__CType], ...]) -> tuple[str, ...]:
     def _cdy_t318(f: tuple[str, core__CType]) -> str:
         _cdy_t317 = f
         name = _cdy_t317[0]
@@ -5391,17 +5391,17 @@ def emit__generic_fields(fields: tuple[tuple[str, core__CType], ...]) -> tuple[s
         _cdy_t319 = f
         _name = _cdy_t319[0]
         t = _cdy_t319[1]
-        return (len(emit__type_vars((t,), ())) > 0)
+        return (len(py_emit__type_vars((t,), ())) > 0)
     return cdy_rt.primitives.list_map(_cdy_t318, cdy_rt.primitives.list_filter(_cdy_t320, fields))
 
-def emit__local_py(name: str, id_: int, env: emit__Env) -> str:
+def py_emit__local_py(name: str, id_: int, env: py_emit__Env) -> str:
     if cdy_rt.primitives.map_has(env.locals_, id_):
         return cdy_rt.primitives.map_get(env.locals_, id_, 'Int')
     else:
         return cdy_rt.primitives.fail(('internal error: emit: local ' + name + ' has no Python name'))
 
-def emit__bind_locals(locs: tuple[core__Expr, ...], start: emit__Env) -> emit__Env:
-    def _cdy_t322(env: emit__Env, loc: core__Expr) -> emit__Env:
+def py_emit__bind_locals(locs: tuple[core__Expr, ...], start: py_emit__Env) -> py_emit__Env:
+    def _cdy_t322(env: py_emit__Env, loc: core__Expr) -> py_emit__Env:
         _cdy_t321: object = loc
         if isinstance(_cdy_t321, core__Local):
             name = _cdy_t321.name
@@ -5409,14 +5409,14 @@ def emit__bind_locals(locs: tuple[core__Expr, ...], start: emit__Env) -> emit__E
             if cdy_rt.primitives.map_has(env.locals_, id_):
                 return env
             else:
-                base = emit__py_mangle(name)
+                base = py_emit__py_mangle(name)
                 py = (('_cdy_' + base + '_' + str(id_)) if cdy_rt.primitives.map_has(env.taken, base) else base)
                 return env._replace(locals_=cdy_rt.primitives.map_set(env.locals_, id_, py), taken=cdy_rt.primitives.map_set(env.taken, py, True))
         else:
             return env
     return cdy_rt.primitives.list_fold(_cdy_t322, start, locs)
 
-def emit__bound_locals(stmts: tuple[lower__Stmt, ...], start: tuple[core__Expr, ...]) -> tuple[core__Expr, ...]:
+def py_emit__bound_locals(stmts: tuple[lower__Stmt, ...], start: tuple[core__Expr, ...]) -> tuple[core__Expr, ...]:
     def _cdy_t325(acc: tuple[core__Expr, ...], stmt: lower__Stmt) -> tuple[core__Expr, ...]:
         _cdy_t323: object = stmt
         if isinstance(_cdy_t323, lower__SAssign):
@@ -5429,52 +5429,52 @@ def emit__bound_locals(stmts: tuple[lower__Stmt, ...], start: tuple[core__Expr, 
         elif isinstance(_cdy_t323, lower__SIf):
             then = _cdy_t323.then
             other = _cdy_t323.other
-            return emit__bound_locals(other, emit__bound_locals(then, acc))
+            return py_emit__bound_locals(other, py_emit__bound_locals(then, acc))
         elif isinstance(_cdy_t323, lower__SMatch):
             cases = _cdy_t323.cases
             default = _cdy_t323.default
-            return emit__bound_in_cases(cases, emit__bound_in_lists(default, acc))
+            return py_emit__bound_in_cases(cases, py_emit__bound_in_lists(default, acc))
         elif isinstance(_cdy_t323, lower__SLoop):
             body = _cdy_t323.body
-            return emit__bound_locals(body, acc)
+            return py_emit__bound_locals(body, acc)
         else:
             return acc
     return cdy_rt.primitives.list_fold(_cdy_t325, start, stmts)
 
-def emit__bound_in_cases(cases: tuple[lower__Case, ...], start: tuple[core__Expr, ...]) -> tuple[core__Expr, ...]:
-    return cdy_rt.primitives.list_fold((lambda acc, c: emit__bound_locals(c.body, (acc + core__pat_locals(c.pat)))), start, cases)
+def py_emit__bound_in_cases(cases: tuple[lower__Case, ...], start: tuple[core__Expr, ...]) -> tuple[core__Expr, ...]:
+    return cdy_rt.primitives.list_fold((lambda acc, c: py_emit__bound_locals(c.body, (acc + core__pat_locals(c.pat)))), start, cases)
 
-def emit__bound_in_lists(lists: tuple[tuple[lower__Stmt, ...], ...], start: tuple[core__Expr, ...]) -> tuple[core__Expr, ...]:
-    return cdy_rt.primitives.list_fold((lambda acc, stmts: emit__bound_locals(stmts, acc)), start, lists)
+def py_emit__bound_in_lists(lists: tuple[tuple[lower__Stmt, ...], ...], start: tuple[core__Expr, ...]) -> tuple[core__Expr, ...]:
+    return cdy_rt.primitives.list_fold((lambda acc, stmts: py_emit__bound_locals(stmts, acc)), start, lists)
 
-def emit__emit_expr(e: core__Expr, env: emit__Env) -> str:
+def py_emit__emit_expr(e: core__Expr, env: py_emit__Env) -> str:
     while True:
         _cdy_t326: object = e
         if isinstance(_cdy_t326, core__Lit):
             form = _cdy_t326.form
-            return emit__emit_lit(form)
+            return py_emit__emit_lit(form)
         elif isinstance(_cdy_t326, core__Local):
             name = _cdy_t326.name
             id_ = _cdy_t326.id_
-            return emit__local_py(name, id_, env)
+            return py_emit__local_py(name, id_, env)
         elif isinstance(_cdy_t326, core__Global):
             module = _cdy_t326.module
             _cdy_name_136 = _cdy_t326.name
-            return emit__global_py(module, _cdy_name_136, env)
+            return py_emit__global_py(module, _cdy_name_136, env)
         elif isinstance(_cdy_t326, core__Prim):
             _cdy_name_137 = _cdy_t326.name
             pos = _cdy_t326.pos
             t = _cdy_t326.t
-            return emit__emit_prim(_cdy_name_137, pos, t, env)
+            return py_emit__emit_prim(_cdy_name_137, pos, t, env)
         elif isinstance(_cdy_t326, core__Call):
             callee = _cdy_t326.callee
             args = _cdy_t326.args
-            return emit__emit_call(callee, args, env)
+            return py_emit__emit_call(callee, args, env)
         elif isinstance(_cdy_t326, core__If):
             test = _cdy_t326.test
             then = _cdy_t326.then
             other = _cdy_t326.other
-            return ('(' + emit__emit_expr(then, env) + ' if ' + emit__emit_expr(test, env) + ' else ' + emit__emit_expr(other, env) + ')')
+            return ('(' + py_emit__emit_expr(then, env) + ' if ' + py_emit__emit_expr(test, env) + ' else ' + py_emit__emit_expr(other, env) + ')')
         elif isinstance(_cdy_t326, core__Do):
             return cdy_rt.primitives.fail('internal error: emit: a do inside an expression (lower should have removed it)')
         elif isinstance(_cdy_t326, core__MatchE):
@@ -5485,17 +5485,17 @@ def emit__emit_expr(e: core__Expr, env: emit__Env) -> str:
             params = _cdy_t326.params
             body = _cdy_t326.body
             _cdy_t_147 = _cdy_t326.t
-            inner = emit__bind_locals(params, env)
-            names = emit__emit_exprs(params, inner)
+            inner = py_emit__bind_locals(params, env)
+            names = py_emit__emit_exprs(params, inner)
             ps = ((cdy_rt.primitives.list_take(cdy_rt.primitives.int_sub(len(names), 1), names) + (('*' + cdy_rt.primitives.at(names, cdy_rt.primitives.int_sub(len(names), 1))),)) if core__is_variadic(_cdy_t_147) else names)
-            return ('(lambda ' + emit__comma_join(ps) + ': ' + emit__emit_expr(body, inner) + ')')
+            return ('(lambda ' + py_emit__comma_join(ps) + ': ' + py_emit__emit_expr(body, inner) + ')')
         elif isinstance(_cdy_t326, core__Tuple):
             items = _cdy_t326.items
-            strs = emit__emit_exprs(items, env)
+            strs = py_emit__emit_exprs(items, env)
             if (len(strs) == 1):
                 return ('(' + cdy_rt.primitives.at(strs, 0) + ',)')
             else:
-                return ('(' + emit__comma_join(strs) + ')')
+                return ('(' + py_emit__comma_join(strs) + ')')
         elif isinstance(_cdy_t326, core__ListOf):
             _cdy_items_153 = _cdy_t326.items
             _cdy_pos_154 = _cdy_t326.pos
@@ -5506,17 +5506,17 @@ def emit__emit_expr(e: core__Expr, env: emit__Env) -> str:
             obj = _cdy_t326.obj
             field = _cdy_t326.field
             _cdy_t_158 = _cdy_t326.t
-            return emit__emit_get(obj, field, _cdy_t_158, env)
+            return py_emit__emit_get(obj, field, _cdy_t_158, env)
         elif isinstance(_cdy_t326, core__Assoc):
             _cdy_obj_159 = _cdy_t326.obj
             fields = _cdy_t326.fields
-            return (emit__emit_obj(_cdy_obj_159, env) + '._replace(' + emit__comma_join(emit__emit_fields(fields, env)) + ')')
+            return (py_emit__emit_obj(_cdy_obj_159, env) + '._replace(' + py_emit__comma_join(py_emit__emit_fields(fields, env)) + ')')
         else:
             assert isinstance(_cdy_t326, core__Temp)
             _cdy_id__161 = _cdy_t326.id_
             return ('_cdy_t' + str(_cdy_id__161))
 
-def emit__emit_obj(obj: core__Expr, env: emit__Env) -> str:
+def py_emit__emit_obj(obj: core__Expr, env: py_emit__Env) -> str:
     _cdy_t327: object = obj
     if isinstance(_cdy_t327, core__Local):
         id_ = _cdy_t327.id_
@@ -5526,12 +5526,12 @@ def emit__emit_obj(obj: core__Expr, env: emit__Env) -> str:
             _fields = _cdy_t328[1]
             return tmp
         else:
-            return emit__emit_expr(obj, env)
+            return py_emit__emit_expr(obj, env)
     else:
-        return emit__emit_expr(obj, env)
+        return py_emit__emit_expr(obj, env)
 
-def emit__emit_get(obj: core__Expr, field: str, t: core__CType, env: emit__Env) -> str:
-    text = (emit__emit_obj(obj, env) + '.' + emit__py_mangle(field))
+def py_emit__emit_get(obj: core__Expr, field: str, t: core__CType, env: py_emit__Env) -> str:
+    text = (py_emit__emit_obj(obj, env) + '.' + py_emit__py_mangle(field))
     _cdy_t329: object = obj
     if isinstance(_cdy_t329, core__Local):
         id_ = _cdy_t329.id_
@@ -5543,16 +5543,16 @@ def emit__emit_get(obj: core__Expr, field: str, t: core__CType, env: emit__Env) 
             _cdy_t330 = cdy_rt.primitives.list_contains(field, fields)
             _cdy_t332 = _cdy_t330
         if _cdy_t332:
-            return ("_cdy_cast('" + emit__emit_type(t, env) + "', " + text + ')')
+            return ("_cdy_cast('" + py_emit__emit_type(t, env) + "', " + text + ')')
         else:
             return text
     else:
         return text
 
-def emit__emit_text(e: core__Expr, pos: form__Pos, env: emit__Env) -> str:
-    return emit__text_of(emit__emit_expr(e, env), e.t, pos, env)
+def py_emit__emit_text(e: core__Expr, pos: form__Pos, env: py_emit__Env) -> str:
+    return py_emit__text_of(py_emit__emit_expr(e, env), e.t, pos, env)
 
-def emit__text_of(x: str, t: core__CType, pos: form__Pos, env: emit__Env) -> str:
+def py_emit__text_of(x: str, t: core__CType, pos: form__Pos, env: py_emit__Env) -> str:
     _cdy_t334: object = t
     if isinstance(_cdy_t334, core__TCon):
         m = _cdy_t334.module
@@ -5568,27 +5568,27 @@ def emit__text_of(x: str, t: core__CType, pos: form__Pos, env: emit__Env) -> str
     elif (_cdy_name_184 == 'Any'):
         return ('cdy_rt.primitives.text_any(' + x + ')')
     else:
-        return emit__show_call(x, t, pos, env)
+        return py_emit__show_call(x, t, pos, env)
 
-def emit__show_call(x: str, t: core__CType, pos: form__Pos, env: emit__Env) -> str:
-    return ('cdy_rt.primitives.show(' + x + ', ' + emit__show_type(t, pos, env) + ')')
+def py_emit__show_call(x: str, t: core__CType, pos: form__Pos, env: py_emit__Env) -> str:
+    return ('cdy_rt.primitives.show(' + x + ', ' + py_emit__show_type(t, pos, env) + ')')
 
-def emit__show_type(t: core__CType, pos: form__Pos, env: emit__Env) -> str:
+def py_emit__show_type(t: core__CType, pos: form__Pos, env: py_emit__Env) -> str:
     _cdy_t335: object = t
     if isinstance(_cdy_t335, core__TCon):
         m = _cdy_t335.module
         name = _cdy_t335.name
         args = _cdy_t335.args
         key = core__global_key(m, name)
-        shown = emit__py_str(emit__show_name(m, name))
-        if emit__is_host_key(m, key, env):
+        shown = py_emit__py_str(py_emit__show_name(m, name))
+        if py_emit__is_host_key(m, key, env):
             return cdy_rt.primitives.fail((form__pos_text(pos) + ("show: a host's value can't be shown, got " + name)))
-        elif emit__holds_fn(key, env, (key,)):
+        elif py_emit__holds_fn(key, env, (key,)):
             return cdy_rt.primitives.fail((form__pos_text(pos) + ("show: a function can't be shown, and " + name + ' holds one')))
         elif (len(args) == 0):
             return shown
         else:
-            return ('(' + emit__comma_join(((shown,) + cdy_rt.primitives.list_map((lambda a: emit__show_type(a, pos, env)), args))) + ')')
+            return ('(' + py_emit__comma_join(((shown,) + cdy_rt.primitives.list_map((lambda a: py_emit__show_type(a, pos, env)), args))) + ')')
     elif isinstance(_cdy_t335, core__TFn):
         return cdy_rt.primitives.fail((form__pos_text(pos) + "show: a function can't be shown"))
     else:
@@ -5597,16 +5597,16 @@ def emit__show_type(t: core__CType, pos: form__Pos, env: emit__Env) -> str:
         _cdy_shown_199 = (('t' + cdy_rt.primitives.substring(_cdy_name_198, 1, len(_cdy_name_198))) if cdy_rt.primitives.starts_with(_cdy_name_198, '?') else _cdy_name_198)
         return cdy_rt.primitives.fail((form__pos_text(pos) + ("show: can't show a value of type " + _cdy_shown_199 + ', a type variable')))
 
-def emit__show_name(m: str, name: str) -> str:
+def py_emit__show_name(m: str, name: str) -> str:
     if (m == core__SYSTEM):
         return name
     else:
         return (m + ('.' + name))
 
-def emit__holds_fn(name: str, env: emit__Env, seen: tuple[str, ...]) -> bool:
-    return (cdy_rt.primitives.map_has(env.fields, name) and cdy_rt.primitives.list_any((lambda t: emit__field_holds_fn(t, env, seen)), cdy_rt.primitives.map_get(env.fields, name, 'String')))
+def py_emit__holds_fn(name: str, env: py_emit__Env, seen: tuple[str, ...]) -> bool:
+    return (cdy_rt.primitives.map_has(env.fields, name) and cdy_rt.primitives.list_any((lambda t: py_emit__field_holds_fn(t, env, seen)), cdy_rt.primitives.map_get(env.fields, name, 'String')))
 
-def emit__field_holds_fn(t: core__CType, env: emit__Env, seen: tuple[str, ...]) -> bool:
+def py_emit__field_holds_fn(t: core__CType, env: py_emit__Env, seen: tuple[str, ...]) -> bool:
     _cdy_t336: object = t
     if isinstance(_cdy_t336, core__TFn):
         return True
@@ -5615,76 +5615,76 @@ def emit__field_holds_fn(t: core__CType, env: emit__Env, seen: tuple[str, ...]) 
         n = _cdy_t336.name
         args = _cdy_t336.args
         key = core__global_key(m, n)
-        return (cdy_rt.primitives.list_any((lambda a: emit__field_holds_fn(a, env, seen)), args) or ((not cdy_rt.primitives.list_contains(key, seen)) and emit__holds_fn(key, env, (seen + (key,)))))
+        return (cdy_rt.primitives.list_any((lambda a: py_emit__field_holds_fn(a, env, seen)), args) or ((not cdy_rt.primitives.list_contains(key, seen)) and py_emit__holds_fn(key, env, (seen + (key,)))))
     else:
         return False
 
-def emit__field_show_type(t: core__CType, env: emit__Env) -> str:
+def py_emit__field_show_type(t: core__CType, env: py_emit__Env) -> str:
     _cdy_t337: object = t
     if isinstance(_cdy_t337, core__TCon):
         m = _cdy_t337.module
         name = _cdy_t337.name
         args = _cdy_t337.args
-        shown = emit__py_str(emit__show_name(m, name))
+        shown = py_emit__py_str(py_emit__show_name(m, name))
         if (len(args) == 0):
             return shown
         else:
-            return ('(' + emit__comma_join(((shown,) + cdy_rt.primitives.list_map((lambda a: emit__field_show_type(a, env)), args))) + ')')
+            return ('(' + py_emit__comma_join(((shown,) + cdy_rt.primitives.list_map((lambda a: py_emit__field_show_type(a, env)), args))) + ')')
     elif isinstance(_cdy_t337, core__TFn):
-        return emit__py_str('Fn')
+        return py_emit__py_str('Fn')
     else:
         assert isinstance(_cdy_t337, core__TVar)
         _cdy_name_221 = _cdy_t337.name
-        return emit__py_str(("'" + _cdy_name_221))
+        return py_emit__py_str(("'" + _cdy_name_221))
 
-def emit__register_line(module: str, name: str, tvars: tuple[str, ...], fields: tuple[tuple[str, core__CType], ...], level: int, env: emit__Env) -> str:
-    _cdy_t340 = emit__global_py(module, name, env)
-    _cdy_t341 = emit__py_str(name)
-    _cdy_t342 = emit__py_tuple(cdy_rt.primitives.list_map(emit__py_str, tvars))
+def py_emit__register_line(module: str, name: str, tvars: tuple[str, ...], fields: tuple[tuple[str, core__CType], ...], level: int, env: py_emit__Env) -> str:
+    _cdy_t340 = py_emit__global_py(module, name, env)
+    _cdy_t341 = py_emit__py_str(name)
+    _cdy_t342 = py_emit__py_tuple(cdy_rt.primitives.list_map(py_emit__py_str, tvars))
     def _cdy_t339(f: tuple[str, core__CType]) -> str:
         _cdy_t338 = f
         _name = _cdy_t338[0]
         t = _cdy_t338[1]
-        return emit__field_show_type(t, env)
-    return emit__line(level, ('cdy_rt.primitives.register_type(' + _cdy_t340 + ', ' + _cdy_t341 + ', ' + _cdy_t342 + ', ' + emit__py_tuple(cdy_rt.primitives.list_map(_cdy_t339, fields)) + ')'))
+        return py_emit__field_show_type(t, env)
+    return py_emit__line(level, ('cdy_rt.primitives.register_type(' + _cdy_t340 + ', ' + _cdy_t341 + ', ' + _cdy_t342 + ', ' + py_emit__py_tuple(cdy_rt.primitives.list_map(_cdy_t339, fields)) + ')'))
 
-def emit__py_tuple(items: tuple[str, ...]) -> str:
+def py_emit__py_tuple(items: tuple[str, ...]) -> str:
     if (len(items) == 1):
         return ('(' + cdy_rt.primitives.at(items, 0) + ',)')
     else:
-        return ('(' + emit__comma_join(items) + ')')
+        return ('(' + py_emit__comma_join(items) + ')')
 
-def emit__emit_fields(fields: tuple[tuple[str, core__Expr], ...], env: emit__Env) -> tuple[str, ...]:
+def py_emit__emit_fields(fields: tuple[tuple[str, core__Expr], ...], env: py_emit__Env) -> tuple[str, ...]:
     def _cdy_t344(fv: tuple[str, core__Expr]) -> str:
         _cdy_t343 = fv
         f = _cdy_t343[0]
         v = _cdy_t343[1]
-        return (emit__py_mangle(f) + '=' + emit__emit_expr(v, env))
+        return (py_emit__py_mangle(f) + '=' + py_emit__emit_expr(v, env))
     return cdy_rt.primitives.list_map(_cdy_t344, fields)
 
-def emit__emit_exprs(exprs: tuple[core__Expr, ...], env: emit__Env) -> tuple[str, ...]:
-    return cdy_rt.primitives.list_map((lambda e: emit__emit_expr(e, env)), exprs)
+def py_emit__emit_exprs(exprs: tuple[core__Expr, ...], env: py_emit__Env) -> tuple[str, ...]:
+    return cdy_rt.primitives.list_map((lambda e: py_emit__emit_expr(e, env)), exprs)
 
-def emit__no_suffix(s: str) -> str:
+def py_emit__no_suffix(s: str) -> str:
     return cdy_rt.primitives.substring(s, 0, cdy_rt.primitives.int_sub(len(s), 1))
 
-def emit__emit_lit(form: form__Form) -> str:
+def py_emit__emit_lit(form: form__Form) -> str:
     _cdy_t345: object = form
     if isinstance(_cdy_t345, form__Txt):
         v = _cdy_t345.val
-        return emit__py_str(v)
+        return py_emit__py_str(v)
     elif isinstance(_cdy_t345, form__CharLit):
         _cdy_v_243 = _cdy_t345.val
-        return emit__py_str(_cdy_v_243)
+        return py_emit__py_str(_cdy_v_243)
     elif isinstance(_cdy_t345, form__IntLit):
         _cdy_v_244 = _cdy_t345.val
         return str(_cdy_v_244)
     elif isinstance(_cdy_t345, form__LongLit):
         _cdy_v_245 = _cdy_t345.val
-        return emit__no_suffix(cdy_rt.primitives.show(_cdy_v_245, 'Long'))
+        return py_emit__no_suffix(cdy_rt.primitives.show(_cdy_v_245, 'Long'))
     elif isinstance(_cdy_t345, form__ByteLit):
         _cdy_v_246 = _cdy_t345.val
-        return emit__no_suffix(cdy_rt.primitives.show(_cdy_v_246, 'Byte'))
+        return py_emit__no_suffix(cdy_rt.primitives.show(_cdy_v_246, 'Byte'))
     elif isinstance(_cdy_t345, form__FloatLit):
         _cdy_v_247 = _cdy_t345.val
         return cdy_rt.primitives.show(cdy_rt.primitives.num_to_double(_cdy_v_247), 'Double')
@@ -5700,33 +5700,33 @@ def emit__emit_lit(form: form__Form) -> str:
     else:
         return cdy_rt.primitives.fail('internal error: emit: not a literal')
 
-def emit__emit_prim(name: str, pos: form__Pos, t: core__CType, env: emit__Env) -> str:
+def py_emit__emit_prim(name: str, pos: form__Pos, t: core__CType, env: py_emit__Env) -> str:
     if (name == 'show'):
         _cdy_t346: object = t
         if isinstance(_cdy_t346, core__TFn):
             params = _cdy_t346.params
-            return ('(lambda _cdy_x: ' + emit__show_call('_cdy_x', cdy_rt.primitives.at(params, 0), pos, env) + ')')
+            return ('(lambda _cdy_x: ' + py_emit__show_call('_cdy_x', cdy_rt.primitives.at(params, 0), pos, env) + ')')
         else:
             return cdy_rt.primitives.fail((form__pos_text(pos) + "show: its type isn't known here"))
     elif (name == 'text'):
         _cdy_t347: object = t
         if isinstance(_cdy_t347, core__TFn):
             _cdy_params_255 = _cdy_t347.params
-            return ('(lambda _cdy_x: ' + emit__text_of('_cdy_x', cdy_rt.primitives.at(_cdy_params_255, 0), pos, env) + ')')
+            return ('(lambda _cdy_x: ' + py_emit__text_of('_cdy_x', cdy_rt.primitives.at(_cdy_params_255, 0), pos, env) + ')')
         else:
             return cdy_rt.primitives.fail((form__pos_text(pos) + "text: its type isn't known here"))
     elif cdy_rt.primitives.list_contains(core__spelling_kind(env.spellings, name), core__TYPED_KINDS):
         return core__spelling_py(env.spellings, name)
-    elif (emit__value_arity(t) > 2):
-        return emit__operator_lambda(name, t, env)
-    elif (emit__checked_op(name, emit__value_size(t)) != ''):
-        return emit__checked_op(name, emit__value_size(t))
+    elif (py_emit__value_arity(t) > 2):
+        return py_emit__operator_lambda(name, t, env)
+    elif (py_emit__checked_op(name, py_emit__value_size(t)) != ''):
+        return py_emit__checked_op(name, py_emit__value_size(t))
     elif (core__spelling_value(env.spellings, name) != ''):
         return core__spelling_value(env.spellings, name)
     else:
         return cdy_rt.primitives.fail((form__pos_text(pos) + ('the operator ' + name + " can't be used as a value, for now; wrap it in a fn")))
 
-def emit__int_size(t: core__CType) -> str:
+def py_emit__int_size(t: core__CType) -> str:
     _cdy_t348: object = t
     if isinstance(_cdy_t348, core__TCon):
         m = _cdy_t348.module
@@ -5748,7 +5748,7 @@ def emit__int_size(t: core__CType) -> str:
     else:
         return ''
 
-def emit__checked_op(name: str, size: str) -> str:
+def py_emit__checked_op(name: str, size: str) -> str:
     op = ('add' if (name == '+') else ('sub' if (name == '-') else ('mul' if (name == '*') else ('quot' if (name == 'quot') else ('mod' if (name == 'mod') else ('div' if (name == '/') else ''))))))
     if (op == 'div'):
         if (size == 'float'):
@@ -5764,7 +5764,7 @@ def emit__checked_op(name: str, size: str) -> str:
     else:
         return ('cdy_rt.primitives.' + size + '_' + op)
 
-def emit__value_arity(t: core__CType) -> int:
+def py_emit__value_arity(t: core__CType) -> int:
     _cdy_t349: object = t
     if isinstance(_cdy_t349, core__TFn):
         params = _cdy_t349.params
@@ -5772,43 +5772,43 @@ def emit__value_arity(t: core__CType) -> int:
     else:
         return 0
 
-def emit__operator_lambda(name: str, t: core__CType, env: emit__Env) -> str:
+def py_emit__operator_lambda(name: str, t: core__CType, env: py_emit__Env) -> str:
     _cdy_t350: object = t
     if isinstance(_cdy_t350, core__TFn):
         params = _cdy_t350.params
         names = cdy_rt.primitives.list_map((lambda i: ('_cdy_a' + str(i))), cdy_rt.primitives.list_range(0, len(params)))
         args = cdy_rt.primitives.list_map((lambda p: core__Local('_', 0, form__NOWHERE, p)), params)
-        return ('(lambda ' + emit__comma_join(names) + ': ' + emit__emit_prim_call(name, args, names, env) + ')')
+        return ('(lambda ' + py_emit__comma_join(names) + ': ' + py_emit__emit_prim_call(name, args, names, env) + ')')
     else:
         return cdy_rt.primitives.fail("internal error: emit: an operator's value that isn't a function")
 
-def emit__value_size(t: core__CType) -> str:
+def py_emit__value_size(t: core__CType) -> str:
     _cdy_t351: object = t
     if isinstance(_cdy_t351, core__TFn):
         params = _cdy_t351.params
         if (len(params) > 0):
-            return emit__int_size(cdy_rt.primitives.at(params, 0))
+            return py_emit__int_size(cdy_rt.primitives.at(params, 0))
         else:
             return ''
     else:
         return ''
 
-def emit__emit_call(callee: core__Expr, args: tuple[core__Expr, ...], env: emit__Env) -> str:
-    strs = emit__emit_exprs(args, env)
+def py_emit__emit_call(callee: core__Expr, args: tuple[core__Expr, ...], env: py_emit__Env) -> str:
+    strs = py_emit__emit_exprs(args, env)
     _cdy_t352: object = callee
     if isinstance(_cdy_t352, core__Prim):
         name = _cdy_t352.name
         pos = _cdy_t352.pos
         if (name == 'text'):
-            return emit__emit_text(cdy_rt.primitives.at(args, 0), pos, env)
+            return py_emit__emit_text(cdy_rt.primitives.at(args, 0), pos, env)
         elif (name == 'show'):
-            return emit__show_call(cdy_rt.primitives.at(strs, 0), cdy_rt.primitives.at(args, 0).t, pos, env)
+            return py_emit__show_call(cdy_rt.primitives.at(strs, 0), cdy_rt.primitives.at(args, 0).t, pos, env)
         else:
-            return emit__emit_prim_call(name, args, strs, env)
+            return py_emit__emit_prim_call(name, args, strs, env)
     else:
-        return (emit__emit_expr(callee, env) + '(' + emit__comma_join(strs) + ')')
+        return (py_emit__emit_expr(callee, env) + '(' + py_emit__comma_join(strs) + ')')
 
-def emit__is_tup(t: core__CType) -> bool:
+def py_emit__is_tup(t: core__CType) -> bool:
     _cdy_t353: object = t
     if isinstance(_cdy_t353, core__TCon):
         m = _cdy_t353.module
@@ -5817,41 +5817,41 @@ def emit__is_tup(t: core__CType) -> bool:
     else:
         return False
 
-def emit__key_type(t: core__CType, env: emit__Env) -> str:
-    if emit__showable(t, env):
-        return (', ' + emit__show_type(t, form__NOWHERE, env))
+def py_emit__key_type(t: core__CType, env: py_emit__Env) -> str:
+    if py_emit__showable(t, env):
+        return (', ' + py_emit__show_type(t, form__NOWHERE, env))
     else:
         return ''
 
-def emit__showable(t: core__CType, env: emit__Env) -> bool:
+def py_emit__showable(t: core__CType, env: py_emit__Env) -> bool:
     _cdy_t354: object = t
     if isinstance(_cdy_t354, core__TCon):
         m = _cdy_t354.module
         name = _cdy_t354.name
         args = _cdy_t354.args
-        return ((not emit__holds_fn(core__global_key(m, name), env, (core__global_key(m, name),))) and cdy_rt.primitives.list_all((lambda a: emit__showable(a, env)), args))
+        return ((not py_emit__holds_fn(core__global_key(m, name), env, (core__global_key(m, name),))) and cdy_rt.primitives.list_all((lambda a: py_emit__showable(a, env)), args))
     else:
         return False
 
-def emit__emit_prim_call(name: str, args: tuple[core__Expr, ...], strs: tuple[str, ...], env: emit__Env) -> str:
+def py_emit__emit_prim_call(name: str, args: tuple[core__Expr, ...], strs: tuple[str, ...], env: py_emit__Env) -> str:
     kind = core__spelling_kind(env.spellings, name)
     py = core__spelling_py(env.spellings, name)
     op = (' ' + py + ' ')
-    if (emit__checked_op(name, emit__int_size(cdy_rt.primitives.at(args, 0).t)) != ''):
-        f = emit__checked_op(name, emit__int_size(cdy_rt.primitives.at(args, 0).t))
+    if (py_emit__checked_op(name, py_emit__int_size(cdy_rt.primitives.at(args, 0).t)) != ''):
+        f = py_emit__checked_op(name, py_emit__int_size(cdy_rt.primitives.at(args, 0).t))
         return cdy_rt.primitives.list_fold((lambda acc, s: (f + '(' + acc + ', ' + s + ')')), cdy_rt.primitives.at(strs, 0), cdy_rt.primitives.list_drop(1, strs))
     elif cdy_rt.primitives.list_contains(kind, ('binop', 'compare', 'boolop')):
         return ('(' + cdy_rt.primitives.join(strs, op) + ')')
     elif (kind == 'unary'):
         return ('(' + py + ' ' + cdy_rt.primitives.at(strs, 0) + ')')
     elif (name == 'map.at'):
-        return (py + '(' + emit__comma_join(strs) + emit__key_type(cdy_rt.primitives.at(args, 1).t, env) + ')')
-    elif ((kind == 'index') and emit__is_tup(cdy_rt.primitives.at(args, 0).t)):
+        return (py + '(' + py_emit__comma_join(strs) + py_emit__key_type(cdy_rt.primitives.at(args, 1).t, env) + ')')
+    elif ((kind == 'index') and py_emit__is_tup(cdy_rt.primitives.at(args, 0).t)):
         return (cdy_rt.primitives.at(strs, 0) + '[' + cdy_rt.primitives.at(strs, 1) + ']')
     else:
-        return (py + '(' + emit__comma_join(strs) + ')')
+        return (py + '(' + py_emit__comma_join(strs) + ')')
 
-def emit__emit_type(t: core__CType, env: emit__Env) -> str:
+def py_emit__emit_type(t: core__CType, env: py_emit__Env) -> str:
     _cdy_t355: object = t
     if isinstance(_cdy_t355, core__TVar):
         name = _cdy_t355.name
@@ -5862,43 +5862,43 @@ def emit__emit_type(t: core__CType, env: emit__Env) -> str:
         elif (core__constraint_of(name) == 'float'):
             return 'float'
         else:
-            return emit__py_mangle(core__tvar_base(name))
+            return py_emit__py_mangle(core__tvar_base(name))
     elif isinstance(_cdy_t355, core__TFn):
         params = _cdy_t355.params
         ret = _cdy_t355.ret
         if core__is_variadic(t):
-            return ('_cdy_Callable[..., ' + emit__emit_type(ret, env) + ']')
+            return ('_cdy_Callable[..., ' + py_emit__emit_type(ret, env) + ']')
         else:
-            return ('_cdy_Callable[[' + emit__comma_join(emit__emit_types(params, env)) + '], ' + emit__emit_type(ret, env) + ']')
+            return ('_cdy_Callable[[' + py_emit__comma_join(py_emit__emit_types(params, env)) + '], ' + py_emit__emit_type(ret, env) + ']')
     else:
         assert isinstance(_cdy_t355, core__TCon)
         m = _cdy_t355.module
         _cdy_name_307 = _cdy_t355.name
         args = _cdy_t355.args
         if (m == core__SYSTEM):
-            return emit__emit_tcon(_cdy_name_307, emit__emit_types(args, env), env.spellings)
-        elif emit__is_host_key(m, core__global_key(m, _cdy_name_307), env):
-            return emit__emit_tcon(core__global_key(m, _cdy_name_307), emit__emit_types(args, env), env.spellings)
+            return py_emit__emit_tcon(_cdy_name_307, py_emit__emit_types(args, env), env.spellings)
+        elif py_emit__is_host_key(m, core__global_key(m, _cdy_name_307), env):
+            return py_emit__emit_tcon(core__global_key(m, _cdy_name_307), py_emit__emit_types(args, env), env.spellings)
         else:
-            return emit__emit_tcon(emit__spelled(m, _cdy_name_307, env), emit__emit_types(args, env), {})
+            return py_emit__emit_tcon(py_emit__spelled(m, _cdy_name_307, env), py_emit__emit_types(args, env), {})
 
-def emit__is_host_key(m: str, key: str, env: emit__Env) -> bool:
+def py_emit__is_host_key(m: str, key: str, env: py_emit__Env) -> bool:
     return ((m != core__SYSTEM) and (m != '') and (core__spelling_kind(env.spellings, key) == 'type'))
 
-def emit__emit_types(types: tuple[core__CType, ...], env: emit__Env) -> tuple[str, ...]:
-    return cdy_rt.primitives.list_map((lambda t: emit__emit_type(t, env)), types)
+def py_emit__emit_types(types: tuple[core__CType, ...], env: py_emit__Env) -> tuple[str, ...]:
+    return cdy_rt.primitives.list_map((lambda t: py_emit__emit_type(t, env)), types)
 
-def emit__emit_tcon(name: str, args: tuple[str, ...], spellings: _cdy_Mapping[str, tuple[str, str, str]]) -> str:
+def py_emit__emit_tcon(name: str, args: tuple[str, ...], spellings: _cdy_Mapping[str, tuple[str, str, str]]) -> str:
     if (core__spelling_kind(spellings, name) == 'type'):
-        return cdy_rt.primitives.replace(core__spelling_py(spellings, name), '{}', emit__comma_join(args))
+        return cdy_rt.primitives.replace(core__spelling_py(spellings, name), '{}', py_emit__comma_join(args))
     elif (name == 'Tup'):
-        return ('tuple[' + emit__comma_join(args) + ']')
+        return ('tuple[' + py_emit__comma_join(args) + ']')
     elif (len(args) == 0):
-        return emit__py_mangle(name)
+        return py_emit__py_mangle(name)
     else:
-        return (emit__py_mangle(name) + '[' + emit__comma_join(args) + ']')
+        return (py_emit__py_mangle(name) + '[' + py_emit__comma_join(args) + ']')
 
-def emit__type_vars(types: tuple[core__CType, ...], start: tuple[str, ...]) -> tuple[str, ...]:
+def py_emit__type_vars(types: tuple[core__CType, ...], start: tuple[str, ...]) -> tuple[str, ...]:
     def _cdy_t357(acc: tuple[str, ...], t: core__CType) -> tuple[str, ...]:
         _cdy_t356: object = t
         if isinstance(_cdy_t356, core__TVar):
@@ -5909,92 +5909,92 @@ def emit__type_vars(types: tuple[core__CType, ...], start: tuple[str, ...]) -> t
                 return (acc + (name,))
         elif isinstance(_cdy_t356, core__TCon):
             args = _cdy_t356.args
-            return emit__type_vars(args, acc)
+            return py_emit__type_vars(args, acc)
         else:
             assert isinstance(_cdy_t356, core__TFn)
             params = _cdy_t356.params
             ret = _cdy_t356.ret
-            return emit__type_vars((params + (ret,)), acc)
+            return py_emit__type_vars((params + (ret,)), acc)
     return cdy_rt.primitives.list_fold(_cdy_t357, start, types)
 
-def emit__emit_stmt(s: lower__Stmt, level: int, env: emit__Env) -> str:
+def py_emit__emit_stmt(s: lower__Stmt, level: int, env: py_emit__Env) -> str:
     _cdy_t358: object = s
     if isinstance(_cdy_t358, lower__SRecord):
         m = _cdy_t358.module
         name = _cdy_t358.name
         tvars = _cdy_t358.tvars
         fields = _cdy_t358.fields
-        checked = emit__check_py_fields(('deft ' + emit__candy_name(core__global_key(m, name), env)), fields, {})
-        return ('\n' + emit__line(level, ('class ' + emit__global_py(m, name, env) + emit__type_params(tvars) + '(_cdy_NamedTuple):')) + emit__emit_record_fields(fields, cdy_rt.primitives.int_add(level, 1), env) + emit__eq_methods(cdy_rt.primitives.int_add(level, 1)) + emit__register_line(m, name, tvars, fields, level, env))
+        checked = py_emit__check_py_fields(('deft ' + py_emit__candy_name(core__global_key(m, name), env)), fields, {})
+        return ('\n' + py_emit__line(level, ('class ' + py_emit__global_py(m, name, env) + py_emit__type_params(tvars) + '(_cdy_NamedTuple):')) + py_emit__emit_record_fields(fields, cdy_rt.primitives.int_add(level, 1), env) + py_emit__eq_methods(cdy_rt.primitives.int_add(level, 1)) + py_emit__register_line(m, name, tvars, fields, level, env))
     elif isinstance(_cdy_t358, lower__SSum):
         _cdy_m_334 = _cdy_t358.module
         _cdy_name_335 = _cdy_t358.name
         _cdy_tvars_336 = _cdy_t358.tvars
         variants = _cdy_t358.variants
-        return (emit__emit_variants(_cdy_m_334, _cdy_name_335, variants, _cdy_tvars_336, level, env) + emit__line(level, ('type ' + emit__global_py(_cdy_m_334, _cdy_name_335, env) + emit__type_params(_cdy_tvars_336) + ' = ' + cdy_rt.primitives.join(emit__variant_refs(_cdy_m_334, variants, _cdy_tvars_336, env), ' | '))))
+        return (py_emit__emit_variants(_cdy_m_334, _cdy_name_335, variants, _cdy_tvars_336, level, env) + py_emit__line(level, ('type ' + py_emit__global_py(_cdy_m_334, _cdy_name_335, env) + py_emit__type_params(_cdy_tvars_336) + ' = ' + cdy_rt.primitives.join(py_emit__variant_refs(_cdy_m_334, variants, _cdy_tvars_336, env), ' | '))))
     elif isinstance(_cdy_t358, lower__SMatch):
         temp = _cdy_t358.temp
         subject = _cdy_t358.subject
         cases = _cdy_t358.cases
         default = _cdy_t358.default
-        t = emit__emit_expr(temp, env)
-        val = emit__emit_expr(subject, env)
-        generic = cdy_rt.primitives.map_has(env.generic, emit__case_key(cdy_rt.primitives.at(cases, 0)))
-        typed = (generic or cdy_rt.primitives.list_any((lambda c: (emit__case_key(c) == '')), cases))
-        return (emit__line(level, ((t + ' = ' + val) if typed else (t + ': object = ' + val))) + emit__emit_match(t, cases, default, ((not typed) and (len(default) == 0)), 'if', level, env, subject, 0))
+        t = py_emit__emit_expr(temp, env)
+        val = py_emit__emit_expr(subject, env)
+        generic = cdy_rt.primitives.map_has(env.generic, py_emit__case_key(cdy_rt.primitives.at(cases, 0)))
+        typed = (generic or cdy_rt.primitives.list_any((lambda c: (py_emit__case_key(c) == '')), cases))
+        return (py_emit__line(level, ((t + ' = ' + val) if typed else (t + ': object = ' + val))) + py_emit__emit_match(t, cases, default, ((not typed) and (len(default) == 0)), 'if', level, env, subject, 0))
     elif isinstance(_cdy_t358, lower__SLoop):
         body = _cdy_t358.body
-        return (emit__line(level, 'while True:') + emit__emit_block(body, cdy_rt.primitives.int_add(level, 1), env))
+        return (py_emit__line(level, 'while True:') + py_emit__emit_block(body, cdy_rt.primitives.int_add(level, 1), env))
     elif isinstance(_cdy_t358, lower__SRebind):
         targets = _cdy_t358.targets
         vals = _cdy_t358.vals
-        return emit__line(level, ((emit__emit_expr(cdy_rt.primitives.at(targets, 0), env) + ' = ' + emit__emit_expr(cdy_rt.primitives.at(vals, 0), env)) if (len(targets) == 1) else (emit__comma_join(emit__emit_exprs(targets, env)) + ' = (' + emit__comma_join(emit__emit_exprs(vals, env)) + ')')))
+        return py_emit__line(level, ((py_emit__emit_expr(cdy_rt.primitives.at(targets, 0), env) + ' = ' + py_emit__emit_expr(cdy_rt.primitives.at(vals, 0), env)) if (len(targets) == 1) else (py_emit__comma_join(py_emit__emit_exprs(targets, env)) + ' = (' + py_emit__comma_join(py_emit__emit_exprs(vals, env)) + ')')))
     elif isinstance(_cdy_t358, lower__SContinue):
-        return emit__line(level, 'continue')
+        return py_emit__line(level, 'continue')
     elif isinstance(_cdy_t358, lower__SAssign):
         target = _cdy_t358.target
         _cdy_val_351 = _cdy_t358.val
-        return emit__line(level, (emit__emit_expr(target, env) + emit__lambda_annotation(target, _cdy_val_351, env) + ' = ' + emit__emit_expr(_cdy_val_351, env)))
+        return py_emit__line(level, (py_emit__emit_expr(target, env) + py_emit__lambda_annotation(target, _cdy_val_351, env) + ' = ' + py_emit__emit_expr(_cdy_val_351, env)))
     elif isinstance(_cdy_t358, lower__SDefAssign):
         _cdy_m_352 = _cdy_t358.module
         _cdy_name_353 = _cdy_t358.name
         _cdy_val_354 = _cdy_t358.val
         _cdy_t_355 = _cdy_t358.t
-        return emit__line(level, (emit__global_py(_cdy_m_352, _cdy_name_353, env) + ': ' + emit__emit_type(_cdy_t_355, env) + ' = ' + emit__emit_expr(_cdy_val_354, env)))
+        return py_emit__line(level, (py_emit__global_py(_cdy_m_352, _cdy_name_353, env) + ': ' + py_emit__emit_type(_cdy_t_355, env) + ' = ' + py_emit__emit_expr(_cdy_val_354, env)))
     elif isinstance(_cdy_t358, lower__SExpr):
         e = _cdy_t358.expr
-        return emit__line(level, emit__emit_expr(e, env))
+        return py_emit__line(level, py_emit__emit_expr(e, env))
     elif isinstance(_cdy_t358, lower__SReturn):
         _cdy_e_357 = _cdy_t358.val
-        return emit__line(level, ('return ' + emit__emit_expr(_cdy_e_357, env)))
+        return py_emit__line(level, ('return ' + py_emit__emit_expr(_cdy_e_357, env)))
     elif isinstance(_cdy_t358, lower__SIf):
         test = _cdy_t358.test
         then = _cdy_t358.then
         other = _cdy_t358.other
-        return emit__emit_if('if', test, then, other, level, env)
+        return py_emit__emit_if('if', test, then, other, level, env)
     elif isinstance(_cdy_t358, lower__SFunc):
         _cdy_m_361 = _cdy_t358.module
         _cdy_name_362 = _cdy_t358.name
         params = _cdy_t358.params
         _cdy_body_364 = _cdy_t358.body
         _cdy_t_365 = _cdy_t358.t
-        return emit__emit_func(_cdy_m_361, _cdy_name_362, params, _cdy_body_364, _cdy_t_365, level, env)
+        return py_emit__emit_func(_cdy_m_361, _cdy_name_362, params, _cdy_body_364, _cdy_t_365, level, env)
     else:
         assert isinstance(_cdy_t358, lower__SLocalFunc)
         _cdy_target_366 = _cdy_t358.target
         _cdy_params_367 = _cdy_t358.params
         _cdy_body_368 = _cdy_t358.body
         _cdy_t_369 = _cdy_t358.t
-        inner = emit__bind_locals((_cdy_params_367 + emit__bound_locals(_cdy_body_368, ())), env)
+        inner = py_emit__bind_locals((_cdy_params_367 + py_emit__bound_locals(_cdy_body_368, ())), env)
         _cdy_t359: object = _cdy_t_369
         if isinstance(_cdy_t359, core__TFn):
             types = _cdy_t359.params
             ret = _cdy_t359.ret
-            return (emit__line(level, ('def ' + emit__emit_expr(_cdy_target_366, env) + '(' + emit__comma_join(emit__emit_params(_cdy_params_367, types, inner, ())) + ') -> ' + emit__emit_type(ret, env) + ':')) + emit__emit_block(_cdy_body_368, cdy_rt.primitives.int_add(level, 1), inner))
+            return (py_emit__line(level, ('def ' + py_emit__emit_expr(_cdy_target_366, env) + '(' + py_emit__comma_join(py_emit__emit_params(_cdy_params_367, types, inner, ())) + ') -> ' + py_emit__emit_type(ret, env) + ':')) + py_emit__emit_block(_cdy_body_368, cdy_rt.primitives.int_add(level, 1), inner))
         else:
-            return (emit__line(level, ('def ' + emit__emit_expr(_cdy_target_366, env) + '(' + emit__comma_join(emit__emit_any_params(_cdy_params_367, inner)) + ') -> _cdy_Any:')) + emit__emit_block(_cdy_body_368, cdy_rt.primitives.int_add(level, 1), inner))
+            return (py_emit__line(level, ('def ' + py_emit__emit_expr(_cdy_target_366, env) + '(' + py_emit__comma_join(py_emit__emit_any_params(_cdy_params_367, inner)) + ') -> _cdy_Any:')) + py_emit__emit_block(_cdy_body_368, cdy_rt.primitives.int_add(level, 1), inner))
 
-def emit__lambda_annotation(target: core__Expr, val: core__Expr, env: emit__Env) -> str:
+def py_emit__lambda_annotation(target: core__Expr, val: core__Expr, env: py_emit__Env) -> str:
     _cdy_t360: object = target
     if isinstance(_cdy_t360, core__Local):
         _cdy_t361: object = val
@@ -6002,7 +6002,7 @@ def emit__lambda_annotation(target: core__Expr, val: core__Expr, env: emit__Env)
             t = _cdy_t361.t
             _cdy_t362: object = t
             if isinstance(_cdy_t362, core__TFn):
-                return (': ' + emit__emit_type(t, env))
+                return (': ' + py_emit__emit_type(t, env))
             else:
                 return ''
         else:
@@ -6010,9 +6010,9 @@ def emit__lambda_annotation(target: core__Expr, val: core__Expr, env: emit__Env)
     else:
         return ''
 
-def emit__emit_if(keyword: str, test: core__Expr, then: tuple[lower__Stmt, ...], other: tuple[lower__Stmt, ...], level: int, env: emit__Env) -> str:
-    _cdy_t366 = emit__line(level, (keyword + ' ' + emit__emit_expr(test, env) + ':'))
-    _cdy_t367 = emit__emit_block(then, cdy_rt.primitives.int_add(level, 1), env)
+def py_emit__emit_if(keyword: str, test: core__Expr, then: tuple[lower__Stmt, ...], other: tuple[lower__Stmt, ...], level: int, env: py_emit__Env) -> str:
+    _cdy_t366 = py_emit__line(level, (keyword + ' ' + py_emit__emit_expr(test, env) + ':'))
+    _cdy_t367 = py_emit__emit_block(then, cdy_rt.primitives.int_add(level, 1), env)
     if (len(other) == 0):
         _cdy_t365 = ''
     elif (len(other) == 1):
@@ -6021,49 +6021,49 @@ def emit__emit_if(keyword: str, test: core__Expr, then: tuple[lower__Stmt, ...],
             test2 = _cdy_t364.test
             then2 = _cdy_t364.then
             other2 = _cdy_t364.other
-            _cdy_t363 = emit__emit_if('elif', test2, then2, other2, level, env)
+            _cdy_t363 = py_emit__emit_if('elif', test2, then2, other2, level, env)
         else:
-            _cdy_t363 = (emit__line(level, 'else:') + emit__emit_block(other, cdy_rt.primitives.int_add(level, 1), env))
+            _cdy_t363 = (py_emit__line(level, 'else:') + py_emit__emit_block(other, cdy_rt.primitives.int_add(level, 1), env))
         _cdy_t365 = _cdy_t363
     else:
-        _cdy_t365 = (emit__line(level, 'else:') + emit__emit_block(other, cdy_rt.primitives.int_add(level, 1), env))
+        _cdy_t365 = (py_emit__line(level, 'else:') + py_emit__emit_block(other, cdy_rt.primitives.int_add(level, 1), env))
     return (_cdy_t366 + _cdy_t367 + _cdy_t365)
 
-def emit__emit_any_params(params: tuple[core__Expr, ...], env: emit__Env) -> tuple[str, ...]:
-    return cdy_rt.primitives.list_map((lambda p: (emit__emit_expr(p, env) + ': _cdy_Any')), params)
+def py_emit__emit_any_params(params: tuple[core__Expr, ...], env: py_emit__Env) -> tuple[str, ...]:
+    return cdy_rt.primitives.list_map((lambda p: (py_emit__emit_expr(p, env) + ': _cdy_Any')), params)
 
-def emit__type_params(tvars: tuple[str, ...]) -> str:
+def py_emit__type_params(tvars: tuple[str, ...]) -> str:
     params = cdy_rt.primitives.list_filter((lambda v: (not cdy_rt.primitives.list_contains(core__constraint_of(v), ('integer', 'float')))), tvars)
     if (len(params) == 0):
         return ''
     else:
-        return ('[' + emit__comma_join(cdy_rt.primitives.list_map(emit__type_param, params)) + ']')
+        return ('[' + py_emit__comma_join(cdy_rt.primitives.list_map(py_emit__type_param, params)) + ']')
 
-def emit__type_param(v: str) -> str:
+def py_emit__type_param(v: str) -> str:
     c = core__constraint_of(v)
     takes = ('(int, float)' if (c == 'number') else ('(int, float, str)' if (c == 'comparable') else ('(str, tuple[_cdy_Any, ...])' if (c == 'appendable') else '')))
     if (takes == ''):
-        return emit__py_mangle(core__tvar_base(v))
+        return py_emit__py_mangle(core__tvar_base(v))
     else:
-        return (emit__py_mangle(core__tvar_base(v)) + ': ' + takes)
+        return (py_emit__py_mangle(core__tvar_base(v)) + ': ' + takes)
 
-def emit__eq_methods(level: int) -> str:
-    return (emit__line(level, 'def __eq__(self, other: object) -> bool:') + emit__line(cdy_rt.primitives.int_add(level, 1), 'return type(self) is type(other) and tuple.__eq__(self, other)') + emit__line(level, 'def __ne__(self, other: object) -> bool:') + emit__line(cdy_rt.primitives.int_add(level, 1), 'return not self == other') + emit__line(level, 'def __hash__(self) -> int:') + emit__line(cdy_rt.primitives.int_add(level, 1), 'return hash((type(self), tuple(self)))'))
+def py_emit__eq_methods(level: int) -> str:
+    return (py_emit__line(level, 'def __eq__(self, other: object) -> bool:') + py_emit__line(cdy_rt.primitives.int_add(level, 1), 'return type(self) is type(other) and tuple.__eq__(self, other)') + py_emit__line(level, 'def __ne__(self, other: object) -> bool:') + py_emit__line(cdy_rt.primitives.int_add(level, 1), 'return not self == other') + py_emit__line(level, 'def __hash__(self) -> int:') + py_emit__line(cdy_rt.primitives.int_add(level, 1), 'return hash((type(self), tuple(self)))'))
 
-def emit__emit_record_fields(fields: tuple[tuple[str, core__CType], ...], level: int, env: emit__Env) -> str:
+def py_emit__emit_record_fields(fields: tuple[tuple[str, core__CType], ...], level: int, env: py_emit__Env) -> str:
     def _cdy_t369(ft: tuple[str, core__CType]) -> str:
         _cdy_t368 = ft
         f = _cdy_t368[0]
         t = _cdy_t368[1]
-        return emit__line(level, (emit__py_mangle(f) + ': ' + emit__emit_type(t, env)))
+        return py_emit__line(level, (py_emit__py_mangle(f) + ': ' + py_emit__emit_type(t, env)))
     return cdy_rt.primitives.join(cdy_rt.primitives.list_map(_cdy_t369, fields), '')
 
-def emit__check_py_fields(owner: str, fields: tuple[tuple[str, core__CType], ...], start: _cdy_Mapping[str, str]) -> bool:
+def py_emit__check_py_fields(owner: str, fields: tuple[tuple[str, core__CType], ...], start: _cdy_Mapping[str, str]) -> bool:
     def _cdy_t371(seen: _cdy_Mapping[str, str], ft: tuple[str, core__CType]) -> _cdy_Mapping[str, str]:
         _cdy_t370 = ft
         f = _cdy_t370[0]
         _t = _cdy_t370[1]
-        py = emit__py_mangle(f)
+        py = py_emit__py_mangle(f)
         if cdy_rt.primitives.map_has(seen, py):
             return cdy_rt.primitives.fail((owner + ': fields ' + cdy_rt.primitives.map_get(seen, py, 'String') + ' and ' + f + ' are one name in Python (' + py + ')'))
         elif (cdy_rt.primitives.substring(py, 0, 1) == '_'):
@@ -6073,32 +6073,32 @@ def emit__check_py_fields(owner: str, fields: tuple[tuple[str, core__CType], ...
     _seen = cdy_rt.primitives.list_fold(_cdy_t371, start, fields)
     return True
 
-def emit__used_tvars(tvars: tuple[str, ...], used: tuple[str, ...]) -> tuple[str, ...]:
+def py_emit__used_tvars(tvars: tuple[str, ...], used: tuple[str, ...]) -> tuple[str, ...]:
     return cdy_rt.primitives.list_filter((lambda v: cdy_rt.primitives.list_contains(v, used)), tvars)
 
-def emit__field_types(fields: tuple[tuple[str, core__CType], ...]) -> tuple[core__CType, ...]:
+def py_emit__field_types(fields: tuple[tuple[str, core__CType], ...]) -> tuple[core__CType, ...]:
     def _cdy_t373(f: tuple[str, core__CType]) -> core__CType:
         _cdy_t372 = f
         t = _cdy_t372[1]
         return t
     return cdy_rt.primitives.list_map(_cdy_t373, fields)
 
-def emit__variant_tvars(v: core__Variant, tvars: tuple[str, ...]) -> tuple[str, ...]:
-    return emit__used_tvars(tvars, emit__type_vars(emit__field_types(v.fields), ()))
+def py_emit__variant_tvars(v: core__Variant, tvars: tuple[str, ...]) -> tuple[str, ...]:
+    return py_emit__used_tvars(tvars, py_emit__type_vars(py_emit__field_types(v.fields), ()))
 
-def emit__emit_variants(module: str, sum_: str, variants: tuple[core__Variant, ...], tvars: tuple[str, ...], level: int, env: emit__Env) -> str:
+def py_emit__emit_variants(module: str, sum_: str, variants: tuple[core__Variant, ...], tvars: tuple[str, ...], level: int, env: py_emit__Env) -> str:
     def _cdy_t374(v: core__Variant) -> str:
-        checked = emit__check_py_fields(('deft ' + emit__candy_name(core__global_key(module, sum_), env) + ', variant ' + v.name), v.fields, {})
-        head = ('class ' + emit__global_py(module, v.name, env) + emit__type_params(emit__variant_tvars(v, tvars)) + '(_cdy_NamedTuple):')
-        body = (emit__emit_record_fields(v.fields, cdy_rt.primitives.int_add(level, 1), env) + emit__eq_methods(cdy_rt.primitives.int_add(level, 1)))
-        register = emit__register_line(module, v.name, tvars, v.fields, level, env)
-        return ('\n' + emit__line(level, head) + body + register)
+        checked = py_emit__check_py_fields(('deft ' + py_emit__candy_name(core__global_key(module, sum_), env) + ', variant ' + v.name), v.fields, {})
+        head = ('class ' + py_emit__global_py(module, v.name, env) + py_emit__type_params(py_emit__variant_tvars(v, tvars)) + '(_cdy_NamedTuple):')
+        body = (py_emit__emit_record_fields(v.fields, cdy_rt.primitives.int_add(level, 1), env) + py_emit__eq_methods(cdy_rt.primitives.int_add(level, 1)))
+        register = py_emit__register_line(module, v.name, tvars, v.fields, level, env)
+        return ('\n' + py_emit__line(level, head) + body + register)
     return cdy_rt.primitives.join(cdy_rt.primitives.list_map(_cdy_t374, variants), '')
 
-def emit__variant_refs(module: str, variants: tuple[core__Variant, ...], tvars: tuple[str, ...], env: emit__Env) -> tuple[str, ...]:
-    return cdy_rt.primitives.list_map((lambda v: (emit__global_py(module, v.name, env) + emit__type_params(emit__variant_tvars(v, tvars)))), variants)
+def py_emit__variant_refs(module: str, variants: tuple[core__Variant, ...], tvars: tuple[str, ...], env: py_emit__Env) -> tuple[str, ...]:
+    return cdy_rt.primitives.list_map((lambda v: (py_emit__global_py(module, v.name, env) + py_emit__type_params(py_emit__variant_tvars(v, tvars)))), variants)
 
-def emit__case_key(c: lower__Case) -> str:
+def py_emit__case_key(c: lower__Case) -> str:
     _cdy_t375: object = c.pat
     if isinstance(_cdy_t375, core__PCon):
         m = _cdy_t375.module
@@ -6111,62 +6111,62 @@ def emit__case_key(c: lower__Case) -> str:
     else:
         return ''
 
-def emit__emit_match(subj: str, cases: tuple[lower__Case, ...], default: tuple[tuple[lower__Stmt, ...], ...], assert_last: bool, keyword: str, level: int, env: emit__Env, subject: core__Expr, k: int) -> str:
+def py_emit__emit_match(subj: str, cases: tuple[lower__Case, ...], default: tuple[tuple[lower__Stmt, ...], ...], assert_last: bool, keyword: str, level: int, env: py_emit__Env, subject: core__Expr, k: int) -> str:
     if (len(cases) == 0):
         if (len(default) == 0):
             return ''
         else:
-            return (emit__line(level, 'else:') + emit__emit_block(cdy_rt.primitives.at(default, 0), cdy_rt.primitives.int_add(level, 1), env))
+            return (py_emit__line(level, 'else:') + py_emit__emit_block(cdy_rt.primitives.at(default, 0), cdy_rt.primitives.int_add(level, 1), env))
     else:
         c = cdy_rt.primitives.at(cases, 0)
-        _cdy_t376 = emit__emit_pat(c.pat, subj, True, subj, False, k, env)
+        _cdy_t376 = py_emit__emit_pat(c.pat, subj, True, subj, False, k, env)
         tests = _cdy_t376[0]
         binds = _cdy_t376[1]
         k1 = _cdy_t376[2]
-        cenv = emit__case_env(subject, subj, emit__case_key(c), env)
+        cenv = py_emit__case_env(subject, subj, py_emit__case_key(c), env)
         conj = cdy_rt.primitives.join(tests, ' and ')
         if (len(tests) == 0):
             if (keyword == 'if'):
-                return emit__emit_case(binds, c.body, level, cenv)
+                return py_emit__emit_case(binds, c.body, level, cenv)
             else:
-                return (emit__line(level, 'else:') + emit__emit_case(binds, c.body, cdy_rt.primitives.int_add(level, 1), cenv))
+                return (py_emit__line(level, 'else:') + py_emit__emit_case(binds, c.body, cdy_rt.primitives.int_add(level, 1), cenv))
         elif (assert_last and (len(cases) == 1)):
             inner = (level if (keyword == 'if') else cdy_rt.primitives.int_add(level, 1))
-            return (('' if (keyword == 'if') else emit__line(level, 'else:')) + emit__line(inner, ('assert ' + conj)) + emit__emit_case(binds, c.body, inner, cenv))
+            return (('' if (keyword == 'if') else py_emit__line(level, 'else:')) + py_emit__line(inner, ('assert ' + conj)) + py_emit__emit_case(binds, c.body, inner, cenv))
         else:
-            return (emit__line(level, (keyword + ' ' + conj + ':')) + emit__emit_case(binds, c.body, cdy_rt.primitives.int_add(level, 1), cenv) + emit__emit_match(subj, prelude__rest(cases), default, assert_last, 'elif', level, env, subject, k1))
+            return (py_emit__line(level, (keyword + ' ' + conj + ':')) + py_emit__emit_case(binds, c.body, cdy_rt.primitives.int_add(level, 1), cenv) + py_emit__emit_match(subj, prelude__rest(cases), default, assert_last, 'elif', level, env, subject, k1))
 
-def emit__emit_case(binds: tuple[str, ...], body: tuple[lower__Stmt, ...], level: int, env: emit__Env) -> str:
-    text = (cdy_rt.primitives.join(cdy_rt.primitives.list_map((lambda b: emit__line(level, b)), binds), '') + emit__emit_stmts(body, level, env))
+def py_emit__emit_case(binds: tuple[str, ...], body: tuple[lower__Stmt, ...], level: int, env: py_emit__Env) -> str:
+    text = (cdy_rt.primitives.join(cdy_rt.primitives.list_map((lambda b: py_emit__line(level, b)), binds), '') + py_emit__emit_stmts(body, level, env))
     if (text == ''):
-        return emit__line(level, 'pass')
+        return py_emit__line(level, 'pass')
     else:
         return text
 
-def emit__emit_pat(p: core__Pat, at: str, simple: bool, temp: str, ann: bool, k: int, env: emit__Env) -> tuple[tuple[str, ...], tuple[str, ...], int]:
+def py_emit__emit_pat(p: core__Pat, at: str, simple: bool, temp: str, ann: bool, k: int, env: py_emit__Env) -> tuple[tuple[str, ...], tuple[str, ...], int]:
     _cdy_t377: object = p
     if isinstance(_cdy_t377, core__PBind):
         loc = _cdy_t377.local
-        note = ((': ' + emit__emit_type(loc.t, env)) if ann else '')
-        return ((), ((emit__emit_expr(loc, env) + note + ' = ' + at),), k)
+        note = ((': ' + py_emit__emit_type(loc.t, env)) if ann else '')
+        return ((), ((py_emit__emit_expr(loc, env) + note + ' = ' + at),), k)
     elif isinstance(_cdy_t377, core__PLit):
         lit = _cdy_t377.lit
-        return (((at + ' == ' + emit__emit_expr(lit, env)),), (), k)
+        return (((at + ' == ' + py_emit__emit_expr(lit, env)),), (), k)
     elif isinstance(_cdy_t377, core__PTup):
         items = _cdy_t377.items
-        return emit__emit_sub_pats(items, cdy_rt.primitives.list_map((lambda i: (at + '[' + str(i) + ']')), cdy_rt.primitives.list_range(0, len(items))), temp, False, k, env)
+        return py_emit__emit_sub_pats(items, cdy_rt.primitives.list_map((lambda i: (at + '[' + str(i) + ']')), cdy_rt.primitives.list_range(0, len(items))), temp, False, k, env)
     elif isinstance(_cdy_t377, core__PCon):
         m = _cdy_t377.module
         v = _cdy_t377.name
         record = _cdy_t377.record
         fields = _cdy_t377.fields
         args = _cdy_t377.args
-        cls = emit__global_py(m, v, env)
+        cls = py_emit__global_py(m, v, env)
         named = (simple or record)
         w = (at if named else (temp + '_' + str(k)))
         k1 = (k if named else cdy_rt.primitives.int_add(k, 1))
         test = (() if record else ((('isinstance(' + at + ', ' + cls + ')'),) if simple else (('isinstance((' + w + ' := ' + at + '), ' + cls + ')'),)))
-        _cdy_t378 = emit__emit_sub_pats(args, cdy_rt.primitives.list_map((lambda f: (w + '.' + emit__py_mangle(f))), fields), temp, cdy_rt.primitives.map_has(env.generic, core__global_key(m, v)), k1, env)
+        _cdy_t378 = py_emit__emit_sub_pats(args, cdy_rt.primitives.list_map((lambda f: (w + '.' + py_emit__py_mangle(f))), fields), temp, cdy_rt.primitives.map_has(env.generic, core__global_key(m, v)), k1, env)
         ts = _cdy_t378[0]
         bs = _cdy_t378[1]
         k2 = _cdy_t378[2]
@@ -6174,7 +6174,7 @@ def emit__emit_pat(p: core__Pat, at: str, simple: bool, temp: str, ann: bool, k:
     else:
         return ((), (), k)
 
-def emit__emit_sub_pats(ps: tuple[core__Pat, ...], ats: tuple[str, ...], temp: str, ann: bool, k: int, env: emit__Env) -> tuple[tuple[str, ...], tuple[str, ...], int]:
+def py_emit__emit_sub_pats(ps: tuple[core__Pat, ...], ats: tuple[str, ...], temp: str, ann: bool, k: int, env: py_emit__Env) -> tuple[tuple[str, ...], tuple[str, ...], int]:
     def _cdy_t382(acc: tuple[tuple[str, ...], tuple[str, ...], int], pa: tuple[core__Pat, str]) -> tuple[tuple[str, ...], tuple[str, ...], int]:
         _cdy_t379 = acc
         ts = _cdy_t379[0]
@@ -6183,15 +6183,15 @@ def emit__emit_sub_pats(ps: tuple[core__Pat, ...], ats: tuple[str, ...], temp: s
         _cdy_t380 = pa
         p = _cdy_t380[0]
         at = _cdy_t380[1]
-        _cdy_t381 = emit__emit_pat(p, at, False, temp, ann, n, env)
+        _cdy_t381 = py_emit__emit_pat(p, at, False, temp, ann, n, env)
         ts1 = _cdy_t381[0]
         bs1 = _cdy_t381[1]
         n1 = _cdy_t381[2]
         return ((ts + ts1), (bs + bs1), n1)
-    return cdy_rt.primitives.list_fold(_cdy_t382, (emit__NO_TEXT, emit__NO_TEXT, k), cdy_rt.primitives.list_zip(ps, ats))
-emit__NO_TEXT: tuple[str, ...] = ()
+    return cdy_rt.primitives.list_fold(_cdy_t382, (py_emit__NO_TEXT, py_emit__NO_TEXT, k), cdy_rt.primitives.list_zip(ps, ats))
+py_emit__NO_TEXT: tuple[str, ...] = ()
 
-def emit__case_env(subject: core__Expr, subj: str, variant: str, env: emit__Env) -> emit__Env:
+def py_emit__case_env(subject: core__Expr, subj: str, variant: str, env: py_emit__Env) -> py_emit__Env:
     _cdy_t383: object = subject
     if isinstance(_cdy_t383, core__Local):
         id_ = _cdy_t383.id_
@@ -6203,48 +6203,48 @@ def emit__case_env(subject: core__Expr, subj: str, variant: str, env: emit__Env)
     else:
         return env
 
-def emit__emit_stmts(stmts: tuple[lower__Stmt, ...], level: int, env: emit__Env) -> str:
-    return cdy_rt.primitives.join(cdy_rt.primitives.list_map((lambda st: emit__emit_stmt(st, level, env)), stmts), '')
+def py_emit__emit_stmts(stmts: tuple[lower__Stmt, ...], level: int, env: py_emit__Env) -> str:
+    return cdy_rt.primitives.join(cdy_rt.primitives.list_map((lambda st: py_emit__emit_stmt(st, level, env)), stmts), '')
 
-def emit__emit_block(stmts: tuple[lower__Stmt, ...], level: int, env: emit__Env) -> str:
+def py_emit__emit_block(stmts: tuple[lower__Stmt, ...], level: int, env: py_emit__Env) -> str:
     if (len(stmts) == 0):
-        return emit__line(level, 'pass')
+        return py_emit__line(level, 'pass')
     else:
-        return emit__emit_stmts(stmts, level, env)
+        return py_emit__emit_stmts(stmts, level, env)
 
-def emit__emit_params(params: tuple[core__Expr, ...], types: tuple[core__CType, ...], env: emit__Env, acc: tuple[str, ...]) -> tuple[str, ...]:
+def py_emit__emit_params(params: tuple[core__Expr, ...], types: tuple[core__CType, ...], env: py_emit__Env, acc: tuple[str, ...]) -> tuple[str, ...]:
     while True:
         if (len(params) == 0):
             return acc
         else:
-            params, types, acc = (prelude__rest(params), prelude__rest(types), (acc + (emit__emit_param(cdy_rt.primitives.at(params, 0), cdy_rt.primitives.at(types, 0), env),)))
+            params, types, acc = (prelude__rest(params), prelude__rest(types), (acc + (py_emit__emit_param(cdy_rt.primitives.at(params, 0), cdy_rt.primitives.at(types, 0), env),)))
             continue
 
-def emit__emit_param(param: core__Expr, t: core__CType, env: emit__Env) -> str:
+def py_emit__emit_param(param: core__Expr, t: core__CType, env: py_emit__Env) -> str:
     if core__is_rest(t):
-        return ('*' + emit__emit_expr(param, env) + ': ' + emit__emit_type(cdy_rt.primitives.at(core__rest_item(t), 0), env))
+        return ('*' + py_emit__emit_expr(param, env) + ': ' + py_emit__emit_type(cdy_rt.primitives.at(core__rest_item(t), 0), env))
     else:
-        return (emit__emit_expr(param, env) + ': ' + emit__emit_type(t, env))
+        return (py_emit__emit_expr(param, env) + ': ' + py_emit__emit_type(t, env))
 
-def emit__emit_func(module: str, name: str, params: tuple[core__Expr, ...], body: tuple[lower__Stmt, ...], t: core__CType, level: int, env: emit__Env) -> str:
+def py_emit__emit_func(module: str, name: str, params: tuple[core__Expr, ...], body: tuple[lower__Stmt, ...], t: core__CType, level: int, env: py_emit__Env) -> str:
     _cdy_t384: object = t
     if isinstance(_cdy_t384, core__TFn):
         types = _cdy_t384.params
         ret = _cdy_t384.ret
-        inner = emit__bind_locals((params + emit__bound_locals(body, ())), env._replace(locals_={}))
-        tvars = emit__type_vars((types + (ret,)), ())
-        tparams = emit__type_params(tvars)
-        args = emit__comma_join(emit__emit_params(params, types, inner, ()))
-        return ('\n' + emit__line(level, ('def ' + emit__global_py(module, name, env) + tparams + '(' + args + ') -> ' + emit__emit_type(ret, env) + ':')) + emit__emit_block(body, cdy_rt.primitives.int_add(level, 1), inner))
+        inner = py_emit__bind_locals((params + py_emit__bound_locals(body, ())), env._replace(locals_={}))
+        tvars = py_emit__type_vars((types + (ret,)), ())
+        tparams = py_emit__type_params(tvars)
+        args = py_emit__comma_join(py_emit__emit_params(params, types, inner, ()))
+        return ('\n' + py_emit__line(level, ('def ' + py_emit__global_py(module, name, env) + tparams + '(' + args + ') -> ' + py_emit__emit_type(ret, env) + ':')) + py_emit__emit_block(body, cdy_rt.primitives.int_add(level, 1), inner))
     else:
         return cdy_rt.primitives.fail(('defn ' + name + ': its sig must be a function type'))
 
-def emit__emit_imports(modules: tuple[str, ...]) -> str:
+def py_emit__emit_imports(modules: tuple[str, ...]) -> str:
     return cdy_rt.primitives.join(cdy_rt.primitives.list_map((lambda m: ('import ' + m + '\n')), modules), '')
 
-def emit__emit_main(env: emit__Env) -> str:
-    name = emit__global_py(env.top, 'main', env)
-    return ('\n\nif __name__ == "__main__":\n' + emit__indent(1) + 'cdy_rt.primitives.run_main(' + name + ')\n')
+def py_emit__emit_main(env: py_emit__Env) -> str:
+    name = py_emit__global_py(env.top, 'main', env)
+    return ('\n\nif __name__ == "__main__":\n' + py_emit__indent(1) + 'cdy_rt.primitives.run_main(' + name + ')\n')
 
 class expand__Loaded(_cdy_NamedTuple):
     key: str
@@ -11864,9 +11864,9 @@ def load_macro_code(_cdy_path_107: str) -> None:
 
 def python_of(tops: tuple[core__Top, ...], top: str) -> str:
     stmts = lower__lower_program(tops, 0)
-    globals_ = emit__global_names(tops, emit__Env({}, {}, {}, emit__generic_variants(tops), cdy_rt.spelling.SPELLINGS, {}, emit__deft_field_types(tops), top))
-    env = emit__bind_locals(emit__bound_locals(stmts, ()), globals_)
-    return (emit__HEADER + emit__emit_imports(emit__PY_IMPORTS) + '\ncdy_rt.primitives.stop_on_panic()\n' + emit__emit_stmts(stmts, 0, env) + (emit__emit_main(env) if core__has_main(tops, top) else ''))
+    globals_ = py_emit__global_names(tops, py_emit__Env({}, {}, {}, py_emit__generic_variants(tops), cdy_rt.spelling.SPELLINGS, {}, py_emit__deft_field_types(tops), top))
+    env = py_emit__bind_locals(py_emit__bound_locals(stmts, ()), globals_)
+    return (py_emit__HEADER + py_emit__emit_imports(py_emit__PY_IMPORTS) + '\ncdy_rt.primitives.stop_on_panic()\n' + py_emit__emit_stmts(stmts, 0, env) + (py_emit__emit_main(env) if core__has_main(tops, top) else ''))
 
 def translate_text(text: str) -> str:
     builtins = expand__library_builtins(None)

@@ -5,7 +5,7 @@ state: open
 priority: low
 found: self-host-cleanup, 2026-10-18
 fixed:
-where: `src/cdy/emit.cdy`
+where: `src/cdy/py_emit.cdy`
 refs: [[macros.cond]], [[expr.conditionals]]
 
 Used as a value, with simple arms, a `cond` becomes nested conditional expressions

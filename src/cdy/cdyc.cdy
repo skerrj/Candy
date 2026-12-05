@@ -12,7 +12,7 @@
 (import core)
 (import expand)
 (import lower)
-(import emit)
+(import py_emit)
 (import check)
 (import elaborate)
 (import interp)

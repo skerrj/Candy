@@ -5,7 +5,7 @@ state: open
 priority: low
 found: field-checks, 2026-10-27
 fixed:
-where: `src/cdy/emit.cdy`
+where: `src/cdy/py_emit.cdy`
 refs: [[types.records]], [[B5]], [[B29]]
 
 A record's or variant's field whose Python name starts with `_` (`_x`, `-x`, or `?x`,

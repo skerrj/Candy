@@ -5,7 +5,7 @@ state: open
 priority: normal
 found: collections-2 step 6, 2026-11-11
 fixed:
-where: `src/cdy/emit.cdy`
+where: `src/cdy/py_emit.cdy`
 refs: [[types.constructors]], [[B184]], [[B125]]
 
 A `match` whose value is used is a chain of assignments to one temporary in Python, which

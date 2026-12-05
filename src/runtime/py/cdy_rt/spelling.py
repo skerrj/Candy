@@ -24,7 +24,7 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Literal, NamedTuple
 
-# Modules the generated code refers to, by name (emit.cdy's PY_IMPORTS lists the imports).
+# Modules the generated code refers to, by name (py_emit.cdy's PY_IMPORTS lists the imports).
 # ``PRIMITIVES_MODULE`` holds the primitives (``primitives.py``); ``SPELLING_MODULE`` is
 # this module, which the translator needs for ``py-spellings``.
 PRIMITIVES_MODULE = "cdy_rt.primitives"

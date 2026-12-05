@@ -26,7 +26,7 @@ targets, so that they aren't designed out by accident.
    - `lower` → lowered IR, the "pseudo-AST" (statements vs. expressions)
    - one backend per target, which emits that target's code
 
-   The iMVP's Python backend (`emit_py`; now `src/cdy/emit.cdy`) is the first such backend. A new target adds its
+   The iMVP's Python backend (`emit_py`; now `src/cdy/py_emit.cdy`) is the first such backend. A new target adds its
    own backend and reuses everything before it. See "Stages and targets" below and
    "Layers" in the iMVP doc.
 3. **Each target maps the Candy types for itself.** For the iMVP's Python mapping (`Int`,
@@ -253,7 +253,7 @@ backend:
 
 *Done in part (`namespaces`, 2026-11-14; `namespaces.md`, step 6):* a `Global`, a type
 name and each definition carry the module and the name, and only the Python backend
-spells them, flat and prefixed (`emit.cdy`, `py-global-name`). Each definition carries
+spells them, flat and prefixed (`py_emit.cdy`, `py-global-name`). Each definition carries
 its module, so a backend can group them; Python still writes one file.
 
 Separate compilation and caching then come per target. Macros are separate from all of

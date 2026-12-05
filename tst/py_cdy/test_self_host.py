@@ -62,7 +62,7 @@ IDS = [p.stem for p in PROGRAMS]
 
 def in_module(translator: ModuleType, value: object, module: str) -> bool:
     """Whether ``value`` is a record or variant defined by the translator's ``module``."""
-    return type(value).__name__.startswith(translator.emit__py_global_name(module, "", TOP))
+    return type(value).__name__.startswith(translator.py_emit__py_global_name(module, "", TOP))
 
 
 def run(source: str, tmp_path: Path, name: str) -> subprocess.CompletedProcess[str]:
@@ -518,7 +518,7 @@ def test_bin_driver_expands_macros(tmp_path: Path) -> None:
     )
 
 
-# --- the Python spellings, in Candy (emit.cdy; doc/hl_rqmt/library.md) ---
+# --- the Python spellings, in Candy (py_emit.cdy; doc/hl_rqmt/library.md) ---
 
 
 @pytest.mark.parametrize(
@@ -536,18 +536,18 @@ def test_bin_driver_expands_macros(tmp_path: Path) -> None:
     ),
 )
 def test_py_mangle(t1: ModuleType, name: str, py: str) -> None:
-    assert candy(t1, "emit.py-mangle")(name) == py
+    assert candy(t1, "py_emit.py-mangle")(name) == py
 
 
 def test_py_reserved_is_this_python(t1: ModuleType) -> None:
     live = {*keyword.kwlist, *dir(builtins)}
-    assert set(candy(t1, "emit.PY_RESERVED")) == live | {"math", "cdy_rt"}, (
-        "emit.cdy's PY_RESERVED is Python 3.14's; update it for this Python"
+    assert set(candy(t1, "py_emit.PY_RESERVED")) == live | {"math", "cdy_rt"}, (
+        "py_emit.cdy's PY_RESERVED is Python 3.14's; update it for this Python"
     )
 
 
 def test_py_imports_cover_the_spellings(t1: ModuleType) -> None:
-    modules = set(candy(t1, "emit.PY_IMPORTS"))
+    modules = set(candy(t1, "py_emit.PY_IMPORTS"))
     for entry in SPELLINGS.values():
         if entry.kind == "type":  # a type's text is a template (tuple[{}, ...])
             continue
@@ -561,7 +561,7 @@ def test_py_imports_cover_the_spellings(t1: ModuleType) -> None:
     ("", "a", "a'b", 'a"b', "a'\"b", "back\\slash", "\n\r\t", "\x00\x1f\x7f\x9f\xa0", "\u00e9"),
 )
 def test_py_str_is_repr(t1: ModuleType, text: str) -> None:
-    assert candy(t1, "emit.py-str")(text) == repr(text)
+    assert candy(t1, "py_emit.py-str")(text) == repr(text)
 
 
 @pytest.mark.parametrize("name", ("py-mangle", "py-repr", "get-indent", "PY_IMPORTS"))

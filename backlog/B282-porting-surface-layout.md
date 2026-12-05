@@ -16,3 +16,4 @@ to `translator.spellings`.
 
 - 2026-12-04, Claude: filed on the HLD's acceptance (the owner, 2026-12-04).
 - 2026-12-05, Claude: 4a, the runtime's move, done.
+- 2026-12-05, Claude: 4b, `emit.cdy` renamed `py_emit.cdy`, done.

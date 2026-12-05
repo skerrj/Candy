@@ -5,7 +5,7 @@ state: open
 priority: normal
 found: py-py-translator, 2026-10-15
 fixed:
-where: `src/cdy/emit.cdy`
+where: `src/cdy/py_emit.cdy`
 refs: [[types.records]], [[match.sum-types]], [[types.tuples]]
 
 Two `deft` types (records, or variants of different sums) with the same field values

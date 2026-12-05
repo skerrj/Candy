@@ -192,7 +192,8 @@ The rest changes the translator as ordinary steps do.
    (`runtime_dir`), for a step's own run and its `old-runtime` staging alike, as
    `test_bootstrap.py` does. Open items' `where:` lines, the living docs and the
    library's comments say the new path; the closed items and older HLDs keep the old
-   one, as history.
+   one, as history. *(4b):* `emit.cdy` is `py_emit.cdy` (its Python names `py_emit__x`;
+   the tests reach `py_emit.py-global-name`), an ordinary step.
 5. **[[B283]] The checker as an option** ([[B125]], [[B75]]).
 6. **[[B284]] The porting document,** with its test.
 7. **[[B285]] Docs and the exit test:** CLAUDE.md; the epic's HLD *done*, each condition

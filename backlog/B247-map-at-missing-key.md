@@ -5,7 +5,7 @@ state: open
 priority: low
 found: numbers step 5, 2026-11-26
 fixed:
-where: `src/runtime/py/cdy_rt/primitives.py` (`map_get`), `src/cdy/emit.cdy`, `src/cdy/interp_builtins.cdy`
+where: `src/runtime/py/cdy_rt/primitives.py` (`map_get`), `src/cdy/py_emit.cdy`, `src/cdy/interp_builtins.cdy`
 refs: [[library.maps]], [[library.errors]], [[B18]], [[B34]]
 
 What `map.at` does today when its key isn't in the map (since `numbers` step 5):
