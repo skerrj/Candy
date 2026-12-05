@@ -65,7 +65,7 @@ By kind, then priority.
 | [B279](B279-porting-surface-defects.md) | porting-surface step 1: the defects | task | review | normal |
 | [B280](B280-porting-surface-errors-and-arity.md) | porting-surface step 2: every type error, an operator's arity | task | review | normal |
 | [B281](B281-porting-surface-decisions.md) | porting-surface step 3: the decisions | task | review | normal |
-| [B282](B282-porting-surface-layout.md) | porting-surface step 4: the layout | task | open | normal |
+| [B282](B282-porting-surface-layout.md) | porting-surface step 4: the layout | task | in-progress | normal |
 | [B283](B283-porting-surface-checker-option.md) | porting-surface step 5: the checker as an option | task | open | normal |
 | [B284](B284-porting-surface-porting-doc.md) | porting-surface step 6: the porting document | task | open | normal |
 | [B285](B285-porting-surface-docs.md) | porting-surface step 7: docs and the exit test | task | open | normal |

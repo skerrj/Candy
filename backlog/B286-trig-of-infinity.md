@@ -5,7 +5,7 @@ state: open
 priority: low
 found: porting-surface step 3, 2026-12-05
 fixed:
-where: `src/cdy_rt/primitives.py`, `src/cdy_rt/spelling.py`, `src/cdy/interp_builtins.cdy`
+where: `src/runtime/py/cdy_rt/primitives.py`, `src/runtime/py/cdy_rt/spelling.py`, `src/cdy/interp_builtins.cdy`
 refs: [[library.math]], [[expr.floats]], [[library.errors]]
 
 IEEE 754 gives not a number for the sine, cosine and tangent of an infinity, but

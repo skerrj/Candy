@@ -186,6 +186,13 @@ The rest changes the translator as ordinary steps do.
    implementations), and the owner kept the comparison an implementation's, *lasting*.
    Found: [[B286]], `math.sin` of infinity a Python error.
 4. **[[B282]] The layout** (Question 3), in as many bootstrap steps as it needs.
+   *As built (4a):* the runtime is `src/runtime/py/cdy_rt/` and its tests
+   `tst/runtime/py/`; `pyproject.toml`'s package directory and ruff's first-party path
+   follow, and a reinstall. `bootstrap.py` finds a commit's runtime by looking
+   (`runtime_dir`), for a step's own run and its `old-runtime` staging alike, as
+   `test_bootstrap.py` does. Open items' `where:` lines, the living docs and the
+   library's comments say the new path; the closed items and older HLDs keep the old
+   one, as history.
 5. **[[B283]] The checker as an option** ([[B125]], [[B75]]).
 6. **[[B284]] The porting document,** with its test.
 7. **[[B285]] Docs and the exit test:** CLAUDE.md; the epic's HLD *done*, each condition

@@ -5,7 +5,7 @@ state: open
 priority: normal
 found: executable-spec, 2026-10-23
 fixed:
-where: `src/cdy/system.cdy`, `src/cdy_rt/primitives.py`
+where: `src/cdy/system.cdy`, `src/runtime/py/cdy_rt/primitives.py`
 refs: [[library.builtins]], [[B36]], [[B48]]
 
 The owner (2026-10-23): "I/O is total crap at the moment"; expect a big one. `print`,

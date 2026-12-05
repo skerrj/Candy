@@ -1,6 +1,6 @@
 ;;; Translator: the built-ins only the translator needs, declared
 ;;; (doc/hl_rqmt/library_layers.md). Each bodiless sig gives one its Candy type; the
-;;; runtime it runs on defines it, and src/cdy_rt/spelling.py says how Python spells it,
+;;; runtime it runs on defines it, and src/runtime/py/cdy_rt/spelling.py says how Python spells it,
 ;;; as for system.cdy's. system.cdy is the built-ins every program gets, this file those
 ;;; only the translator does. Both are declaration modules: `(import translator)` always
 ;;; finds the library's copy, never a program's file of that name (this one included).

@@ -7,7 +7,7 @@ The built-ins (`src/cdy/system.cdy`), the prelude (`src/cdy/prelude.cdy`) and `f
 `40-expressions.md`.
 
 Lists, tuples, strings and maps are the host's, so their operations are built-ins, which
-the runtime provides (`src/cdy_rt/primitives.py`); the prelude holds what is built on
+the runtime provides (`src/runtime/py/cdy_rt/primitives.py`); the prelude holds what is built on
 them. A value prints as Candy shows it ([[library.show]]).
 
 <a id="library.builtins"></a>

@@ -5,7 +5,7 @@ state: kept
 priority: low
 found: numbers step 4, 2026-11-26
 fixed: porting-surface, 2026-12-05
-where: `src/cdy_rt/primitives.py`, `src/cdy/interp_builtins.cdy`
+where: `src/runtime/py/cdy_rt/primitives.py`, `src/cdy/interp_builtins.cdy`
 refs: [[expr.equality]], [[expr.floats]]
 
 Not a number isn't equal to itself ([[expr.floats]]), and both implementations say so of

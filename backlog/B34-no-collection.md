@@ -5,7 +5,7 @@ state: open
 priority: normal
 found: py-py-translator, 2026-10-17
 fixed:
-where: `src/cdy/system.cdy`, `src/cdy_rt/primitives.py`
+where: `src/cdy/system.cdy`, `src/runtime/py/cdy_rt/primitives.py`
 refs: [[library.lists]], [[library.strings]]
 
 Candy's collection operations are meant to work on an abstract `Collection`; today they

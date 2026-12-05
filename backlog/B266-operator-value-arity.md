@@ -5,7 +5,7 @@ state: review
 priority: low
 found: patterns, 2026-11-30
 fixed: porting-surface, 2026-12-05
-where: `src/cdy/check.cdy` (`check-rest-value`), `src/cdy_rt/spelling.py`, `src/cdy_rt/primitives.py`
+where: `src/cdy/check.cdy` (`check-rest-value`), `src/runtime/py/cdy_rt/spelling.py`, `src/runtime/py/cdy_rt/primitives.py`
 refs: [[expr.rest]], [[B171]]
 
 Since `patterns` step 6, a function with a rest parameter, used as a value, takes as

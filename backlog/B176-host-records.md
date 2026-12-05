@@ -5,7 +5,7 @@ state: open
 priority: low
 found: collections step 3's review, 2026-11-09
 fixed:
-where: `src/cdy/system.cdy`, `src/cdy/core.cdy`, `src/cdy_rt/spelling.py`
+where: `src/cdy/system.cdy`, `src/cdy/core.cdy`, `src/runtime/py/cdy_rt/spelling.py`
 refs: [[types.records]], [[types.exist]], [[B175]]
 
 A built-in type (`system.cdy`'s bodiless `deft`) has no fields, so a host value that is a

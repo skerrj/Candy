@@ -1,5 +1,5 @@
 ;;; System: the built-ins, declared (doc/hl_rqmt/system_prelude.md). Each bodiless sig
-;;; gives a built-in its Candy type; the target's runtime provides it, and src/cdy_rt/spelling.py
+;;; gives a built-in its Candy type; the target's runtime provides it, and src/runtime/py/cdy_rt/spelling.py
 ;;; says how Python spells it. The translator checks the two against each other, and a
 ;;; built-in's arity is its type's. Only here and in translator.cdy, the declaration modules,
 ;;; may a sig have no definition. Each bodiless

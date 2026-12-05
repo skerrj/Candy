@@ -57,14 +57,15 @@ def test_newest_step_reads_the_library(tmp_path: Path) -> None:
         return
     runtime = tmp_path / "runtime"
     runtime.mkdir()
+    old = bootstrap.runtime_dir(newest)
     archive = subprocess.run(
-        ("git", "archive", newest, "src/cdy_rt"),
+        ("git", "archive", newest, f"{old}/cdy_rt"),
         cwd=bootstrap.ROOT,
         check=True,
         capture_output=True,
     )
     subprocess.run(("tar", "-x", "-C", str(runtime)), input=archive.stdout, check=True)
-    if build(translator, tmp_path, runtime / "src").returncode == 0:
+    if build(translator, tmp_path, runtime / old).returncode == 0:
         warnings.warn(
             f"{tagged[-1].label} can't read today's runtime: the next boot step needs staging "
             "old-runtime (script/bootstrap.py, STAGING)",
@@ -76,7 +77,7 @@ def test_newest_step_reads_the_library(tmp_path: Path) -> None:
         if f"bin/py/{name}" in own:
             (tmp_path / name).write_text(bootstrap.git("show", f"{newest}:bin/py/{name}"))
     done = build(translator, tmp_path)
-    if done.returncode != 0 and build(translator, tmp_path, runtime / "src").returncode == 0:
+    if done.returncode != 0 and build(translator, tmp_path, runtime / old).returncode == 0:
         warnings.warn(
             f"{tagged[-1].label} reads neither today's library nor today's runtime: the next "
             "boot step needs staging old-both (script/bootstrap.py, STAGING)",

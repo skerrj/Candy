@@ -1,7 +1,7 @@
 # B282: porting-surface step 4: the layout
 
 kind: task
-state: open
+state: in-progress
 priority: normal
 found: porting-surface, 2026-12-04
 fixed:
@@ -15,3 +15,4 @@ to `translator.spellings`.
 ## Notes
 
 - 2026-12-04, Claude: filed on the HLD's acceptance (the owner, 2026-12-04).
+- 2026-12-05, Claude: 4a, the runtime's move, done.

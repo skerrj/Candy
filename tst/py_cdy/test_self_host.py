@@ -793,8 +793,8 @@ def mentions_any(t1: ModuleType, ctype: Any) -> bool:
 def test_no_builtin_is_typed_any(t1: ModuleType) -> None:
     """``Any`` is the escape hatch for a program's code (checking.any, B18): no built-in
     of any declaration module, the translator's too, is typed with it."""
-    builtins = dict(t1.expand__library_builtins(None))
-    typed = {k: b.type_ for k, b in builtins.items() if isinstance(b, t1.core__Typed)}
+    declared = dict(t1.expand__library_builtins(None))
+    typed = {k: b.type_ for k, b in declared.items() if isinstance(b, t1.core__Typed)}
     assert len(typed) > 80
     in_list = t1.core__TCon("system", "List", (t1.core__ANY,))
     assert mentions_any(t1, t1.core__TFn((in_list,), t1.core__TCon("system", "Int", ())))
