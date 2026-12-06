@@ -1,10 +1,10 @@
 # B286: `math.sin` of infinity is a Python error
 
 kind: defect
-state: open
+state: review
 priority: low
 found: porting-surface step 3, 2026-12-05
-fixed:
+fixed: translator-depth, 2026-12-06
 where: `src/runtime/py/cdy_rt/primitives.py`, `src/runtime/py/cdy_rt/spelling.py`, `src/cdy/interp_builtins.cdy`
 refs: [[library.math]], [[expr.floats]], [[library.errors]]
 
@@ -15,11 +15,11 @@ interpreter hands them to the host), where Candy's rule is a `Double` ([[expr.fl
 Fix: the runtime's own functions, giving `math.NAN` for an infinity, and the
 interpreter's the same.
 
-```candy run
+```text
 (import math ())
 (put (math.sin math.INF) (math.cos (- 0.0 math.INF)) (math.tan math.INF))
 ```
-```expect
+```text
 math.NAN math.NAN math.NAN
 ```
 
@@ -29,3 +29,6 @@ math.NAN math.NAN math.NAN
   not-a-number made by different operations ([[B246]]).
 - 2026-12-06, Claude: planned in `translator_depth.md` (accepted, the owner):
   step 1, [[B289]].
+- 2026-12-06, Claude: fixed in `translator-depth` step 1 ([[B289]]): `primitives.sin`,
+  `cos` and `tan`, not a number for an infinity, the interpreter's through them too; the
+  repro is an example in [[library.math]] now.

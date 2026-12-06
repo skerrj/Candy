@@ -18,7 +18,7 @@ By kind, then priority.
 | [B9](B9-nil-redefinable.md) | `nil` can be defined | defect | open | low |
 | [B13](B13-long-cond-value.md) | A `cond` of about 200 clauses, used as a value, doesn't compile | defect | open | low |
 | [B131](B131-errors-without-position.md) | Python-name errors have no position, and a format hole's column can be off | defect | open | low |
-| [B286](B286-trig-of-infinity.md) | `math.sin` of infinity is a Python error | defect | open | low |
+| [B286](B286-trig-of-infinity.md) | `math.sin` of infinity is a Python error | defect | review | low |
 | [B288](B288-long-cond-stack.md) | Translating a `cond` of about 130 clauses overflows the stack | defect | open | low |
 
 ### leak
@@ -56,7 +56,7 @@ By kind, then priority.
 
 | Item | | Kind | State | Priority |
 |---|---|---|---|---|
-| [B289](B289-translator-depth-trig.md) | translator-depth step 1: trigonometry at infinity | task | open | normal |
+| [B289](B289-translator-depth-trig.md) | translator-depth step 1: trigonometry at infinity | task | review | normal |
 | [B290](B290-translator-depth-deeply.md) | translator-depth step 2: a deep stack for the translator | task | open | normal |
 | [B291](B291-translator-depth-docs.md) | translator-depth step 3: docs | task | open | normal |
 | [B1](B1-markdown-injection.md) | Highlight `candy` fences in Markdown, in the VS Code extension | task | open | low |

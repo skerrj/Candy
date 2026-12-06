@@ -34,6 +34,5 @@ raises the limit to translate one, till this is fixed.
   `fn` given to `map-acc`. Python only sets the limit (1000 calls). So the fix is in the
   Candy: a loop down a chain of `else`s, and fewer calls a level.
 - 2026-12-06, Claude: planned in `translator_depth.md` (accepted, the owner):
-  step 2, [[B290]];
-  expansion fails second, at about 165 clauses, not never: the text's "not where" is
-  corrected there.
+  step 2, [[B290]]; expansion fails second, at about 165 clauses, not never: the
+  text's "not where" is corrected there.

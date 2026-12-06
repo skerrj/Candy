@@ -125,11 +125,22 @@ translation the new, an ordinary step.
 
 ## Steps
 
-1. **[[B289]] [[B286]]:** the runtime's `sin`, `cos` and `tan`; the example in [[library.math]].
-2. **[[B290]] [[B288]]:** `translator.deeply`, the driver's entry points through it; tests of a
-   5000-clause `cond`, a 5000-binding `let` and nesting 2000 deep; `test_long_cond`
-   without its own limit; [[B288]]'s text corrected (expansion is second, not innocent).
-3. **[[B291]] Docs:** CLAUDE.md, `doc/porting.md` (a host's built-ins: ten), the HLD *done*.
+1. **[[B289]] [[B286]]:** the runtime's `sin`, `cos` and `tan`; the example in
+   [[library.math]].
+   *Done. As built:* `primitives.sin`, `cos` and `tan`, Python's for a finite number or
+   not a number, else not a number; `spelling.py` spells `math.sin` and the rest as
+   them, and the interpreter's table, Candy calling `math.sin`, goes through them too.
+   [[library.math]] says so, with an example of each at an infinity (and `sin` of not a
+   number); B286's repro is a `text` block. A runtime test; `doc/porting.md`'s runtime
+   functions 120. Bootstrap: `bin` rebuilt, as its interpreter calls the new spelling;
+   no staging. The step also rewraps four of the Steps' lines and a note in [[B288]],
+   left long by the branch's first commit.
+2. **[[B290]] [[B288]]:** `translator.deeply`, the driver's entry points through it;
+   tests of a 5000-clause `cond`, a 5000-binding `let` and nesting 2000 deep;
+   `test_long_cond` without its own limit; [[B288]]'s text corrected (expansion is
+   second, not innocent).
+3. **[[B291]] Docs:** CLAUDE.md, `doc/porting.md` (a host's built-ins: ten), the HLD
+   *done*.
 
 ## Questions
 

@@ -1,7 +1,7 @@
 # B289: translator-depth step 1: trigonometry at infinity
 
 kind: task
-state: open
+state: review
 priority: normal
 found: translator-depth, 2026-12-06
 fixed:
@@ -15,3 +15,4 @@ the example in [[library.math]].
 ## Notes
 
 - 2026-12-06, Claude: filed on the HLD's acceptance (the owner, 2026-12-06).
+- 2026-12-06, Claude: done: the runtime's `sin`, `cos` and `tan`; [[B286]] to review.

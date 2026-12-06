@@ -104,9 +104,9 @@ MATH: Spellings = {
     "math.PI": value("math.pi"),
     "math.INF": value("math.inf"),
     "math.NAN": value("math.nan"),
-    "math.sin": call("math.sin"),
-    "math.cos": call("math.cos"),
-    "math.tan": call("math.tan"),
+    "math.sin": primitive("sin"),
+    "math.cos": primitive("cos"),
+    "math.tan": primitive("tan"),
     "+": operator("+", "binop", "add"),
     "++": operator("+", "binop", "append"),  # strings or lists (tuples)
     "-": operator("-", "binop", "sub"),

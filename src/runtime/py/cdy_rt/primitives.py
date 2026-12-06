@@ -219,6 +219,21 @@ def float_sub(a: float, b: float) -> float:
     return to_f32(a - b)
 
 
+def sin(x: float) -> float:
+    """``math.sin``: not a number for an infinity, as IEEE 754 says (Python's raises)."""
+    return math.sin(x) if math.isfinite(x) or math.isnan(x) else math.nan
+
+
+def cos(x: float) -> float:
+    """``math.cos``: not a number for an infinity."""
+    return math.cos(x) if math.isfinite(x) or math.isnan(x) else math.nan
+
+
+def tan(x: float) -> float:
+    """``math.tan``: not a number for an infinity."""
+    return math.tan(x) if math.isfinite(x) or math.isnan(x) else math.nan
+
+
 def float_mul(a: float, b: float) -> float:
     """A ``Float``'s ``*``."""
     return to_f32(a * b)

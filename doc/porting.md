@@ -158,5 +158,5 @@ Each part's size, as the files declare it today (`test_porting_counts` checks ea
 | Core patterns | 5 |
 | Core top-level forms | 8 |
 | Python spellings (`spelling.py`) | 105 |
-| Python runtime functions (`primitives.py`) | 117 |
+| Python runtime functions (`primitives.py`) | 120 |
 | interpreter table (`interp_builtins.cdy`) | 77 |
