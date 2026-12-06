@@ -294,49 +294,72 @@
        (emit-stmts stmts 0 env)
        (if (has-main tops top) (emit-main env) ""))))
 
+;; Every entry point runs the translator's passes on the host's deep stack
+;; (translator.deeply; doc/hl_rqmt/translator_depth.md): each recurses down a program's
+;; tree, and a program may nest far deeper than it may call ([[B288]]).
+
 ;; Candy text in, Python source out, read by the Candy reader (read.cdy). Its imports are
 ;; found in the current directory.
 (sig translate-text (Fn (String) String))
 (defn translate-text (text)
-  (let ((builtins (library-builtins nil))
-        ((Tup ready _ex) (read-text text (expander builtins))))
-    (translate-ready ready builtins)))
+  (deeply
+    (fn (_)
+      (let ((builtins (library-builtins nil))
+            ((Tup ready _ex) (read-text text (expander builtins))))
+        (translate-ready ready builtins)))))
 
 ;; The Candy file at `path` as Python source; its imports are found next to it.
 (sig translate-file (Fn (String) String))
 (defn translate-file (path)
-  (let ((builtins (library-builtins nil))
-        ((Tup ready _ex) (read-program path (expander builtins))))
-    (translate-ready ready builtins)))
+  (deeply
+    (fn (_)
+      (let ((builtins (library-builtins nil))
+            ((Tup ready _ex) (read-program path (expander builtins))))
+        (translate-ready ready builtins)))))
 
 ;; Runs the Candy file at `path` on the interpreter (interp.cdy), with `args` for its
 ;; `main`, after the front end has read, expanded, analysed and checked it as for a
-;; translation; gives the exit status (doc/hl_rqmt/interpreter.md).
+;; translation; gives the exit status (doc/hl_rqmt/interpreter.md). The front end runs
+;; on the deep stack, the program on the host's own: its depth is the interpreter's
+;; (expr.tail-calls).
 (sig interpret-file (Fn (String (List String)) Int))
 (defn interpret-file (path args)
-  (let ((builtins (library-builtins nil))
-        ((Tup ready _ex) (read-program path (expander builtins))))
-    (interpret-ready ready args builtins)))
+  (run-ready
+    (deeply
+      (fn (_)
+        (let ((builtins (library-builtins nil))
+              ((Tup ready _ex) (read-program path (expander builtins))))
+          (interpretable ready builtins))))
+    args))
 
 ;; Candy text run on the interpreter, as translate-text translates it; its imports are
 ;; found in the current directory.
 (sig interpret-text (Fn (String (List String)) Int))
 (defn interpret-text (text args)
-  (let ((builtins (library-builtins nil))
-        ((Tup ready _ex) (read-text text (expander builtins))))
-    (interpret-ready ready args builtins)))
+  (run-ready
+    (deeply
+      (fn (_)
+        (let ((builtins (library-builtins nil))
+              ((Tup ready _ex) (read-text text (expander builtins))))
+          (interpretable ready builtins))))
+    args))
 
-;; The program `ready`, the top module last, run on the interpreter with `args`; first
-;; the interpreter's built-ins checked against the declared ones (interp_builtins.cdy).
-(sig interpret-ready (Fn ((List Ready) (List String) (Map String Builtin)) Int))
-(defn interpret-ready (ready args builtins)
+;; The program `ready`, the top module last, made ready to interpret: checked,
+;; elaborated, and its top module's stem; first the interpreter's built-ins checked
+;; against the declared ones (interp_builtins.cdy).
+(sig interpretable (Fn ((List Ready) (Map String Builtin)) (Tup (List Top) String)))
+(defn interpretable (ready builtins)
   (do
     (check-interp-builtins builtins)
     (let ((tops (elaborate (type-check (program-tops ready builtins) builtins)))
           (errors (uninterpreted tops MACRO_BUILTINS)))
       (if (> (len errors) 0)
         (fail (at errors 0))
-        (interpret tops (top-stem ready) args MACRO_BUILTINS)))))
+        (Tup tops (top-stem ready))))))
+
+;; A program made ready (interpretable) run on the interpreter with `args`: its status.
+(sig run-ready (Fn ((Tup (List Top) String) (List String)) Int))
+(defn run-ready ((Tup tops stem) args) (interpret tops stem args MACRO_BUILTINS))
 
 ;; --- the driver ---
 

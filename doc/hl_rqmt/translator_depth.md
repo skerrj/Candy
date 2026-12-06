@@ -139,6 +139,26 @@ translation the new, an ordinary step.
    tests of a 5000-clause `cond`, a 5000-binding `let` and nesting 2000 deep;
    `test_long_cond` without its own limit; [[B288]]'s text corrected (expansion is
    second, not innocent).
+   *Done. As built:* `translator.deeply`, Python's `primitives.deeply`: `f` in a thread
+   named `cdy-deeply` with a 512 MB stack and a recursion limit of 100 000, both put back
+   after, its value returned or what it raised raised again (already on one, `f` runs in
+   place). `translate-text` and `translate-file` run through it; `interpret-file` and
+   `interpret-text` run only their front end through it (`interpretable`), the program
+   after it on the host's own stack (`run-ready`), so the interpreter's depth is as it
+   was; the spec's runner goes through those four. Macros run on the interpreter while
+   expanding, so on the deep stack.
+   *Differs from the plan:* the tests' sizes. A `cond` of 5000 clauses translates, but in
+   15 s and 7.9 GB: memory grows with the square of the nesting, 0.4 GB at 1000 clauses
+   and 1.3 GB at 2000. That is not the stack. The checker threads its state through
+   immutable maps, `map.set` copying the whole dict, and each level of a deep `if` holds
+   its own copy ([[B69]], whose notes said so of maps; the same with nested `if`s written
+   by hand, so not the macro). `test_deep_programs` checks a `cond` of 1000 clauses, a
+   `let` of 2000 bindings and calls nested 2000 deep, each under a second, and that the
+   recursion limit is put back; a `let` of 5000 takes 4 s and 0.5 GB, nesting 2000 deep
+   0.5 s. `test_long_cond` no longer raises the limit itself. `doc/porting.md`: a host's
+   built-ins ten, the spellings 106, the runtime functions 121. Bootstrap: the new
+   library copied beside `bin` before T1 was built, as for `target-check`; `bin`
+   rebuilt.
 3. **[[B291]] Docs:** CLAUDE.md, `doc/porting.md` (a host's built-ins: ten), the HLD
    *done*.
 

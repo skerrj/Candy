@@ -1,7 +1,7 @@
 # B290: translator-depth step 2: a deep stack for the translator
 
 kind: task
-state: open
+state: review
 priority: normal
 found: translator-depth, 2026-12-06
 fixed:
@@ -15,3 +15,6 @@ driver's entry points run through it; tests of a 5000-clause `cond`, a 5000-bind
 ## Notes
 
 - 2026-12-06, Claude: filed on the HLD's acceptance (the owner, 2026-12-06).
+- 2026-12-06, Claude: done: `translator.deeply`, the entry points through it; the tests
+  smaller than planned, a `cond` of 1000 clauses, as [[B69]] makes 5000 cost 8 GB;
+  [[B288]] to review.

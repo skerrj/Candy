@@ -11869,41 +11869,55 @@ def python_of(tops: tuple[core__Top, ...], top: str) -> str:
     return (py_emit__HEADER + py_emit__emit_imports(py_emit__PY_IMPORTS) + '\ncdy_rt.primitives.stop_on_panic()\n' + py_emit__emit_stmts(stmts, 0, env) + (py_emit__emit_main(env) if core__has_main(tops, top) else ''))
 
 def translate_text(text: str) -> str:
-    builtins = expand__library_builtins(None)
-    _cdy_t857 = expand__read_text(text, expander(builtins))
-    ready = _cdy_t857[0]
-    _ex = _cdy_t857[1]
-    return translate_ready(ready, builtins)
+    def _cdy_t858(_: None) -> str:
+        builtins = expand__library_builtins(None)
+        _cdy_t857 = expand__read_text(text, expander(builtins))
+        ready = _cdy_t857[0]
+        _ex = _cdy_t857[1]
+        return translate_ready(ready, builtins)
+    return cdy_rt.primitives.deeply(_cdy_t858)
 
-def translate_file(_cdy_path_119: str) -> str:
-    builtins = expand__library_builtins(None)
-    _cdy_t858 = expand__read_program(_cdy_path_119, expander(builtins))
-    ready = _cdy_t858[0]
-    _ex = _cdy_t858[1]
-    return translate_ready(ready, builtins)
+def translate_file(_cdy_path_120: str) -> str:
+    def _cdy_t860(_: None) -> str:
+        builtins = expand__library_builtins(None)
+        _cdy_t859 = expand__read_program(_cdy_path_120, expander(builtins))
+        ready = _cdy_t859[0]
+        _ex = _cdy_t859[1]
+        return translate_ready(ready, builtins)
+    return cdy_rt.primitives.deeply(_cdy_t860)
 
-def interpret_file(_cdy_path_123: str, args: tuple[str, ...]) -> int:
-    builtins = expand__library_builtins(None)
-    _cdy_t859 = expand__read_program(_cdy_path_123, expander(builtins))
-    ready = _cdy_t859[0]
-    _ex = _cdy_t859[1]
-    return interpret_ready(ready, args, builtins)
+def interpret_file(_cdy_path_125: str, args: tuple[str, ...]) -> int:
+    def _cdy_t862(_: None) -> tuple[tuple[core__Top, ...], str]:
+        builtins = expand__library_builtins(None)
+        _cdy_t861 = expand__read_program(_cdy_path_125, expander(builtins))
+        ready = _cdy_t861[0]
+        _ex = _cdy_t861[1]
+        return interpretable(ready, builtins)
+    return run_ready(cdy_rt.primitives.deeply(_cdy_t862), args)
 
 def interpret_text(text: str, args: tuple[str, ...]) -> int:
-    builtins = expand__library_builtins(None)
-    _cdy_t860 = expand__read_text(text, expander(builtins))
-    ready = _cdy_t860[0]
-    _ex = _cdy_t860[1]
-    return interpret_ready(ready, args, builtins)
+    def _cdy_t864(_: None) -> tuple[tuple[core__Top, ...], str]:
+        builtins = expand__library_builtins(None)
+        _cdy_t863 = expand__read_text(text, expander(builtins))
+        ready = _cdy_t863[0]
+        _ex = _cdy_t863[1]
+        return interpretable(ready, builtins)
+    return run_ready(cdy_rt.primitives.deeply(_cdy_t864), args)
 
-def interpret_ready(ready: tuple[expand__Ready, ...], args: tuple[str, ...], builtins: _cdy_Mapping[str, core__Builtin]) -> int:
+def interpretable(ready: tuple[expand__Ready, ...], builtins: _cdy_Mapping[str, core__Builtin]) -> tuple[tuple[core__Top, ...], str]:
     interp_builtins__check_interp_builtins(builtins)
     tops = elaborate__elaborate(check__type_check(program_tops(ready, builtins), builtins))
     errors = interp__uninterpreted(tops, interp_builtins__MACRO_BUILTINS)
     if (len(errors) > 0):
         return cdy_rt.primitives.fail(cdy_rt.primitives.at(errors, 0))
     else:
-        return interp__interpret(tops, top_stem(ready), args, interp_builtins__MACRO_BUILTINS)
+        return (tops, top_stem(ready))
+
+def run_ready(_arg141: tuple[tuple[core__Top, ...], str], args: tuple[str, ...]) -> int:
+    _cdy_t865 = _arg141
+    tops = _cdy_t865[0]
+    stem = _cdy_t865[1]
+    return interp__interpret(tops, stem, args, interp_builtins__MACRO_BUILTINS)
 USAGE: str = 'usage: cdy_translator.py [--check] FILE.cdy [OUT.py] | --interpret FILE.cdy [ARG ...] | --spec FILE.md ...'
 
 def check_outputs(paths: tuple[str, ...]) -> str:

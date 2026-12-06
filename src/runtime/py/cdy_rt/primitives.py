@@ -24,6 +24,7 @@ import re
 import struct
 import subprocess
 import sys
+import threading
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from types import TracebackType
@@ -885,6 +886,44 @@ def run_caught[A](f: Callable[[None], A]) -> tuple[tuple[A, ...], str]:
         return (f(None),), ""
     except (CandyFail, RecursionError) as err:
         return (), cast(str, panic_message(err))
+
+
+# The translator's stack (translator.deeply): enough for a ``cond`` of 5000 clauses, about
+# seven frames a clause in analysis. The stack is address space, its pages touched only as
+# deep as a translation goes.
+DEEP_FRAMES = 100_000
+DEEP_STACK = 512 * 1024 * 1024
+
+
+def deeply[A](f: Callable[[None], A]) -> A:
+    """``f(None)`` on a deep stack: a thread of its own with ``DEEP_STACK`` bytes, and
+    Python's recursion limit ``DEEP_FRAMES`` meanwhile; its value, or what it raised,
+    raised again here (``translator.deeply``: the translator's own depth isn't a
+    program's). Already on one, ``f(None)`` here."""
+    if threading.current_thread().name == "cdy-deeply":
+        return f(None)
+    done: list[A] = []
+    raised: list[BaseException] = []
+
+    def run() -> None:
+        try:
+            done.append(f(None))
+        except BaseException as err:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+            raised.append(err)
+
+    limit, size = sys.getrecursionlimit(), threading.stack_size()
+    sys.setrecursionlimit(max(limit, DEEP_FRAMES))
+    threading.stack_size(DEEP_STACK)
+    try:
+        worker = threading.Thread(target=run, name="cdy-deeply")
+        worker.start()
+        worker.join()
+    finally:
+        threading.stack_size(size)
+        sys.setrecursionlimit(limit)
+    if raised:
+        raise raised[0]
+    return done[0]
 
 
 def capture_output[A](f: Callable[[None], A]) -> tuple[A, str]:

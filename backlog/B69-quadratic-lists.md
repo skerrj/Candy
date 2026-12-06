@@ -27,3 +27,8 @@ Long-term fix: in `doc/hl_rqmt/mutation_optimization.md`. From `doc/tech_debt.md
   copies are gone. What stays: a `fold` that builds a list (`type-vars`, `bound-locals`),
   and a map built a key at a time (`map-set`). The build's time barely moved (the lists
   are short), so this is about long inputs, not today's build.
+- 2026-12-06, Claude: measured in `translator-depth` step 2, once a deep program
+  translates ([[B288]]): nested `if`s, a `cond`'s, cost memory with the square of their
+  depth, 0.4 GB at 1000, 1.3 GB at 2000 and 7.9 GB at 5000 (15 s), the checker's state
+  threaded through maps each level holds a copy of (`map_set` the top of a profile). A
+  `let` of 5000 bindings is 0.5 GB. Persistent maps would fix it.

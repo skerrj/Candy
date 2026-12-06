@@ -229,6 +229,7 @@ MACRO: Spellings = {
     # For tools that run the translator or a program in-process (the spec's runner).
     "translator.run-caught": primitive("run_caught"),
     "translator.capture-output": primitive("capture_output"),
+    "translator.deeply": primitive("deeply"),
     # The target's checker on what the translator wrote (the driver's --check).
     "translator.target-check": primitive("target_check"),
 }
