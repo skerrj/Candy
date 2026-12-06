@@ -58,7 +58,7 @@ By kind, then priority.
 |---|---|---|---|---|
 | [B289](B289-translator-depth-trig.md) | translator-depth step 1: trigonometry at infinity | task | review | normal |
 | [B290](B290-translator-depth-deeply.md) | translator-depth step 2: a deep stack for the translator | task | review | normal |
-| [B291](B291-translator-depth-docs.md) | translator-depth step 3: docs | task | open | normal |
+| [B291](B291-translator-depth-docs.md) | translator-depth step 3: docs | task | review | normal |
 | [B1](B1-markdown-injection.md) | Highlight `candy` fences in Markdown, in the VS Code extension | task | open | low |
 
 ### idea

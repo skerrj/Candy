@@ -1,11 +1,11 @@
 # The translator's depth, and trigonometry at infinity (HLD)
 
-**Status: accepted (2026-12-06), with the answers to its questions, as proposed (tasks
-[[B289]] to [[B291]]); branch `translator-depth`. After tag `porting-surface`
-(and `python-complete`, the epic done).** Two defects found in `porting-surface`, fixed
-before the turnkey HLD ([[B269]]) and the Rust epic: the translator overflows the
-host's stack on a deeply nested program ([[B288]]), and `math.sin`, `math.cos` and
-`math.tan` of an infinity are a Python error ([[B286]]).
+**Status: done (2026-12-06), accepted (2026-12-06) with the answers to its questions, as
+proposed (tasks [[B289]] to [[B291]]); branch `translator-depth`. After tag
+`porting-surface` (and `python-complete`, the epic done).** Two defects found in
+`porting-surface`, fixed before the turnkey HLD ([[B269]]) and the Rust epic: the
+translator overflows the host's stack on a deeply nested program ([[B288]]), and
+`math.sin`, `math.cos` and `math.tan` of an infinity are a Python error ([[B286]]).
 
 ## Where things stand
 
@@ -161,6 +161,29 @@ translation the new, an ordinary step.
    rebuilt.
 3. **[[B291]] Docs:** CLAUDE.md, `doc/porting.md` (a host's built-ins: ten), the HLD
    *done*.
+   *Done. As built:* CLAUDE.md (`translator.cdy`'s ten built-ins, `deeply` among them,
+   stale at eight since `porting-surface`; the interpreter's front end on the deep
+   stack; the branch, and the `python-complete` tag); `doc/porting.md`'s counts were
+   step 2's; the HLD *done*, with "Looking back".
+
+## Looking back
+
+What the branch taught, and what a later one will meet again:
+
+- **A limit hides the next one.** The stack stopped the translator at 150 clauses;
+  with it gone, the cost behind it showed: the checker's maps, copied at each `set`
+  and held at each level, memory with the square of the depth ([[B69]]). Measure the
+  far end of a fix, not only that the repro passes.
+- **Fix the host's limit in the host's place.** One built-in gives every pass, the
+  macros' run included, the depth a translation needs; each pass stays the plain
+  recursion it was, and a Rust host does the same with a thread of its own size.
+- **Two depths, two decisions.** The translator's depth is a tool's; a program's is the
+  spec's ([[expr.tail-calls]]). Splitting `interpret-file` into its front end and its
+  run kept the interpreter's number where the spec says it is.
+- **A count in prose drifts even beside a tested table:** CLAUDE.md said eight
+  translator built-ins since `porting-surface` made them nine.
+- **Left open:** [[B69]] (persistent maps, or mutation behind the language), now with
+  numbers; [[B13]] (Python's own nesting limit on what it is given).
 
 ## Questions
 

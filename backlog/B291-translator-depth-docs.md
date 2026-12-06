@@ -1,7 +1,7 @@
 # B291: translator-depth step 3: docs
 
 kind: task
-state: open
+state: review
 priority: normal
 found: translator-depth, 2026-12-06
 fixed:
@@ -14,3 +14,4 @@ built-ins, ten), the HLD *done* with "Looking back".
 ## Notes
 
 - 2026-12-06, Claude: filed on the HLD's acceptance (the owner, 2026-12-06).
+- 2026-12-06, Claude: done: CLAUDE.md, the HLD *done* with "Looking back".
