@@ -1,7 +1,7 @@
 # B284: porting-surface step 6: the porting document
 
 kind: task
-state: open
+state: review
 priority: normal
 found: porting-surface, 2026-12-04
 fixed:
@@ -18,3 +18,5 @@ each the host's driver, the Python target's, or the repository's own.
 - 2026-12-04, Claude: filed on the HLD's acceptance (the owner, 2026-12-04).
 - 2026-12-05, the owner: the tools' section added (the six scripts: which are the
   host's, the target's, the repository's).
+- 2026-12-05, Claude: done: `doc/porting.md`, its counts checked by
+  `test_porting_counts`.

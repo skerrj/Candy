@@ -216,6 +216,14 @@ The rest changes the translator as ordinary steps do.
    host writes its own), the Python target's (`bootstrap.py`, whose chain is
    `bin/py`'s; one per target is [[B287]]), and the repository's own, outside the
    surface (`backlog.py`, `doc_links.py`, `chat_archive.py`).
+   *As built:* `doc/porting.md`: a target's backend (Core after `elaborate`, node by node,
+   with the special forms each comes from), its runtime (the declaration modules, their
+   Candy free), its optional checker, and what only it has (none for Python); a host's
+   built-ins (`translator.cdy`'s nine, each what for) and its driver; the tools; the
+   Python target's own limits (the P group); and fifteen counts, each checked against
+   the files by `test_porting_counts` (`test_doc_links.py`), the Core sums' variants
+   through T1. Against the table above, from the draft: 105 spellings (104) and 117
+   runtime functions (115), `target-check` among them.
 7. **[[B285]] Docs and the exit test:** CLAUDE.md; the epic's HLD *done*, each condition
    checked, with "Looking back" for the epic.
 

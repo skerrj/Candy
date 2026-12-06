@@ -7,16 +7,21 @@ aliases. A backlog item's id is its number, from its file's name (``backlog/B2-.
 ``script/backlog.py``). In ``spec/``, every rule has an id: each example belongs to the
 rule whose anchor is above it, and a stable rule has an example, or says where it is
 *Tested in*. An id that was on ``master`` (at this branch's merge base) and is gone, with
-no alias left, is a warning: a rename keeps the old id as an alias.
+no alias left, is a warning: a rename keeps the old id as an alias. The porting document's
+counts (``doc/porting.md``) are each the files' (``test_porting_counts``).
 """
 
+import inspect
 import re
 import subprocess
+import typing
 import warnings
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
+import cdy_rt.primitives
 from backlog import NAME
 from cdy_rt.spelling import SPELLINGS
 from doc_links import (
@@ -238,3 +243,58 @@ def test_checks_catch_loose_examples_and_bare_rules() -> None:
     )
     assert loose_examples("f.md", text) == ["f.md:1"]
     assert bare_rules("f.md", text) == ["f.md:4: a.bare"]
+
+
+# --- the porting document's counts (doc/porting.md, "The counts") ---
+
+CDY = ROOT / "src" / "cdy"
+
+
+def declared(module: str) -> tuple[int, int, int]:
+    """A declaration module's built-ins (its bodiless ``sig``s), types (bodiless ``deft``s)
+    and interfaces, counted from its file."""
+    text = (CDY / f"{module}.cdy").read_text(encoding="utf-8")
+    defined = set(re.findall(r"^\(defn? (\S+)", text, re.MULTILINE))
+    sigs = [s for s in re.findall(r"^\(sig (\S+)", text, re.MULTILINE) if s not in defined]
+    types = re.findall(r"^\(deft (?:\([^()]*\)|[^\s()]+)\)$", text, re.MULTILINE)
+    return len(sigs), len(types), len(re.findall(r"^\(interface ", text, re.MULTILINE))
+
+
+def variants(alias: typing.TypeAliasType) -> int:
+    """How many variants a sum has: its Python ``type`` alias's union."""
+    return len(typing.get_args(alias.__value__))
+
+
+def porting_counts(t1: ModuleType) -> dict[str, int]:
+    """Each row of ``doc/porting.md``'s counts, as the files have it."""
+    system, math, string, map_ = (declared(m) for m in ("system", "math", "string", "map"))
+    translator = declared("translator")
+    special = (CDY / "special.cdy").read_text(encoding="utf-8")
+    functions = [
+        f
+        for f in vars(cdy_rt.primitives).values()
+        if inspect.isfunction(f) and f.__module__ == cdy_rt.primitives.__name__
+    ]
+    return {
+        "special forms (`special.cdy`)": len(re.findall(r"^\(special ", special, re.MULTILINE)),
+        "`system` built-ins": system[0],
+        "`system` types": system[1],
+        "`system` interfaces": system[2],
+        "`math` built-ins": math[0],
+        "`string` built-ins": string[0],
+        "`map` built-ins": map_[0],
+        "`translator` built-ins": translator[0],
+        "`translator` types": translator[1],
+        "Core expressions": variants(t1.core__Expr),
+        "Core patterns": variants(t1.core__Pat),
+        "Core top-level forms": variants(t1.core__Top),
+        "Python spellings (`spelling.py`)": len(SPELLINGS),
+        "Python runtime functions (`primitives.py`)": len(functions),
+        "interpreter table (`interp_builtins.cdy`)": len(t1.interp_builtins__BUILTINS),
+    }
+
+
+def test_porting_counts(t1: ModuleType) -> None:
+    text = DOCS["doc/porting.md"].split("## The counts", 1)[1]
+    rows = dict(re.findall(r"^\| (.+?) \| (\d+) \|$", text, re.MULTILINE))
+    assert {k: int(v) for k, v in rows.items()} == porting_counts(t1)
