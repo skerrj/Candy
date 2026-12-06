@@ -35,6 +35,12 @@
 ;; not written.
 (sig capture-output (Fn ((Fn (Unit) a)) (Tup a String)))
 
+;; --- the target's checker (porting-surface, [[B125]]) ---
+;; The target's own static checker on the files `paths` the translator wrote, all at
+;; once: "" if they pass, else its report. Python's is `mypy --strict`; a target with
+;; none gives "" (the driver's --check, cdyc.cdy's check-outputs).
+(sig target-check (Fn ((List String)) String))
+
 ;; --- the translator's own directory, where its library is ---
 ;; A function as a handle for the host to look at, not to call (types.host): the
 ;; translator finds its library's directory by where one of its functions is defined.

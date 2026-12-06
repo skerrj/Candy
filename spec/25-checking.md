@@ -5,8 +5,9 @@ status: stable, since: type-checker
 The translator checks a program's types before it writes any Python
 (`doc/hl_rqmt/type_checker.md`): every top-level name has its `sig` (`20-types.md`),
 every built-in its type (`src/cdy/system.cdy`), and the types of locals are inferred. A
-type error is the translator's error, at the form where it is found. mypy still checks
-the Python the translator writes, as a second check ([[types.checking]]).
+type error is the translator's error, at the form where it is found. The target's own
+checker, mypy on Python, checks what the translator writes when asked (`--check`,
+[[types.checking]]).
 
 <a id="checking.errors"></a>
 **Every type error is reported** (since `porting-surface`, [[B134]]), each on its own

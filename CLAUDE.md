@@ -73,7 +73,7 @@ parsec v4 itself is needed only by the bootstrap chain's first step (the Python 
 pip install -e . --config-settings editable_mode=strict   # (re)install cdy_rt, editable
 python src/py_cdy/main.py FILE.cdy --run   # translate to output/FILE.py with bin, then run it
 python src/py_cdy/main.py FILE.cdy --translator t1   # ... with T1, freshly built by bin
-python bin/py/cdy_translator.py FILE.cdy [OUT.py]     # the checked-in translator on its own (default output/FILE.py)
+python bin/py/cdy_translator.py [--check] FILE.cdy [OUT.py]   # the checked-in translator on its own (default output/FILE.py); --check runs mypy --strict on it
 python bin/py/cdy_translator.py --interpret FILE.cdy [ARG ...]   # run FILE on the interpreter
 python src/py_cdy/main.py FILE.cdy --interpret   # ... the same, through main.py
 python src/py_cdy/self_host.py             # rebuild bin/py/cdy_translator.py

@@ -22,7 +22,8 @@ Each file is tested whole, by T1, its failures the message, each at its ``file:l
 - ``test_python``: each ``run`` and ``panic`` example translated and run as a Python
   program, with the same output, or panic, as the interpreter's: the spec on two
   implementations;
-- ``test_mypy_strict``: the ``run`` examples pass ``mypy --strict`` together, in one run;
+- ``test_target_check``: the ``run`` examples pass the target's check together, in one
+  run (``check-outputs``, the driver's ``--check``: ``mypy --strict``);
 - ``test_t1_and_t2_agree``: T2 translates them as T1 does.
 
 The examples come from the Candy reader (``spec_runner.examples``). Which files have
@@ -45,12 +46,11 @@ from types import ModuleType
 from typing import Any
 
 import pytest
-from mypy import api as mypy_api
 
 from backlog import item_files
 from cdy_rt.primitives import CandyFail
 from doc_links import blocks, status
-from self_host import candy, load, translate_with
+from self_host import candy, check_outputs, load, translate_with
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC_DIR = ROOT / "spec"
@@ -141,13 +141,12 @@ def test_python(path: Path, t1: ModuleType, tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("path", RUN_FILES)
-def test_mypy_strict(path: Path, t1: ModuleType, tmp_path: Path) -> None:
+def test_target_check(path: Path, t1: ModuleType, tmp_path: Path) -> None:
     runs = examples(t1, path, ("run",))
     outs = [tmp_path / f"example_{example.line}.py" for example in runs]
     for out, example in zip(outs, runs, strict=True):
         out.write_text(translate_with(t1, example.source), encoding="utf-8")
-    stdout, _, code = mypy_api.run(["--strict", "--no-incremental", *map(str, outs)])
-    assert code == 0, stdout
+    assert check_outputs(t1, outs) == ""
 
 
 @pytest.mark.parametrize("path", RUN_FILES)

@@ -1,10 +1,10 @@
 # B125: Run the target's own static checker, as an option
 
 kind: idea
-state: open
+state: review
 priority: low
 found: master, 2026-10-30
-fixed:
+fixed: porting-surface, 2026-12-05
 where: `src/cdy/cdyc.cdy`, `src/py_cdy/main.py`
 refs: [[B15]], [[B75]]
 
@@ -20,3 +20,7 @@ the `porting-surface` branch).
 - 2026-10-31, Claude: takes [[B15]]'s mypy part ("mypy still checks the Python"), closed by typed-core: whether mypy stays is decided with this, in `porting-surface`.
 - 2026-12-04, Claude: planned in `porting-surface` step 5 (`doc/hl_rqmt/porting_surface.md`,
   accepted).
+- 2026-12-05, Claude: fixed by `porting-surface` step 5: the driver's `--check` runs the
+  target's checker (`translator.target-check`; `mypy --strict` on Python, as a tool), and
+  `main.py`, `self_host.py` and the tests go through it (`check-outputs`). mypy stays, as
+  the check that the translator writes well-typed Python ([[types.checking]]).

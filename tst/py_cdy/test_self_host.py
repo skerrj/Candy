@@ -4,15 +4,16 @@ T1, the Candy translator built by the checked-in one (``bin``), is built once pe
 session. Each test program (``tst/cdy/t1/NAME.cdy``, ``tst/cdy/NAME.cdy``,
 ``tst/cdy/cdyc/NAME.cdy`` and, the library modules' tests, ``tst/cdy/stdlib/NAME_test.cdy``)
 is translated by T1; the result must run, exit with 0 and print ``NAME.out``,
-and pass ``mypy --strict``. Each also runs on T1's interpreter, in this process
+and pass the target's check (``check-outputs``, the driver's ``--check``: ``mypy --strict``),
+the programs all in one run (B75). Each also runs on T1's interpreter, in this process
 (``interp.cdy``; ``doc/hl_rqmt/interpreter.md``), with the same exit status and output.
-T1 itself must pass ``mypy --strict`` too: that type-checks the Candy translator's own
+T1 itself must pass the target's check too: that type-checks the Candy translator's own
 code.
 
 T1 reads with its own reader (``src/cdy/read.cdy``). The edge cases it accepts and rejects
 are those the Python translator's parser did, when it was here (``doc/hl_rqmt/bootstrap.md``).
 
-The fixpoint: T1 translates the Candy translator into T2. T2 must pass ``mypy --strict``,
+The fixpoint: T1 translates the Candy translator into T2. T2 must pass the target's check,
 translate the translator into the very same text (T3 = T2), and translate every test
 program exactly as T1 does. The checked-in translator ``bin/py/cdy_translator.py`` must be
 that same T2: after changing the Candy translator, rebuild it with
@@ -32,7 +33,6 @@ from types import ModuleType
 from typing import Any, cast
 
 import pytest
-from mypy import api as mypy_api
 
 from cdy_rt.primitives import CandyFail
 from cdy_rt.spelling import SPELLINGS
@@ -43,6 +43,7 @@ from self_host import (
     TOP,
     TRANSLATOR,
     candy,
+    check_outputs,
     copy_library,
     load,
     translate_file_with,
@@ -74,9 +75,8 @@ def run(source: str, tmp_path: Path, name: str) -> subprocess.CompletedProcess[s
     )
 
 
-def test_t1_passes_mypy_strict(t1_path: Path) -> None:
-    stdout, _, status = mypy_api.run(["--strict", "--no-incremental", str(t1_path)])
-    assert status == 0, stdout
+def test_t1_passes_the_target_check(t1: ModuleType, t1_path: Path) -> None:
+    assert check_outputs(t1, [t1_path]) == ""
 
 
 @pytest.mark.parametrize("program", PROGRAMS, ids=IDS)
@@ -99,12 +99,13 @@ def test_interpret_output(
     assert capsys.readouterr().out == program.with_suffix(".out").read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("program", PROGRAMS, ids=IDS)
-def test_mypy_strict(program: Path, t1: ModuleType, tmp_path: Path) -> None:
-    out = tmp_path / f"{program.stem}.py"
-    out.write_text(translate_file_with(t1, program), encoding="utf-8")
-    stdout, _, status = mypy_api.run(["--strict", "--no-incremental", str(out)])
-    assert status == 0, stdout
+def test_programs_pass_the_target_check(t1: ModuleType, tmp_path: Path) -> None:
+    """Every test program, translated, passes the target's check, all in one run (B75): a
+    failure names the file, ``pNN_NAME.py``, the program ``IDS[NN]``."""
+    outs = [tmp_path / f"p{i:02d}_{p.stem.replace('-', '_')}.py" for i, p in enumerate(PROGRAMS)]
+    for out, program in zip(outs, PROGRAMS, strict=True):
+        out.write_text(translate_file_with(t1, program), encoding="utf-8")
+    assert check_outputs(t1, outs) == ""
 
 
 @pytest.mark.parametrize(
@@ -320,7 +321,15 @@ LONG = 150  # Python allows 100 levels of indentation
 )
 def test_long_cond(src: str, t1: ModuleType, tmp_path: Path) -> None:
     clauses = " ".join(f"((= x {i}) (do (put {i}) (* 2 {i})))" for i in range(LONG))
-    done = run(translate_with(t1, src.format(clauses=clauses)), tmp_path, "cond")
+    # Analysing a cond this long goes deeper than Python's default limit (B288); mypy's
+    # API, run in this process, used to raise it for the session, hiding that.
+    limit = sys.getrecursionlimit()
+    sys.setrecursionlimit(max(limit, 16_384))
+    try:
+        python = translate_with(t1, src.format(clauses=clauses))
+    finally:
+        sys.setrecursionlimit(limit)
+    done = run(python, tmp_path, "cond")
     assert (done.returncode, done.stdout) == (0, "140\n280\n"), done.stderr
 
 
@@ -430,9 +439,8 @@ def test_macro_file_loads_once(
     assert run(python, tmp_path, "p").stdout == "8\n"
 
 
-def test_fixpoint_t2_passes_mypy_strict(t2: tuple[Path, str]) -> None:
-    stdout, _, status = mypy_api.run(["--strict", "--no-incremental", str(t2[0])])
-    assert status == 0, stdout
+def test_fixpoint_t2_passes_the_target_check(t1: ModuleType, t2: tuple[Path, str]) -> None:
+    assert check_outputs(t1, [t2[0]]) == ""
 
 
 def test_fixpoint_t2_reproduces_itself(t2: tuple[Path, str]) -> None:

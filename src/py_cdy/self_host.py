@@ -8,7 +8,8 @@ with ``bin`` into T1 under ``output/t1/``. ``translate_t1`` hands a Candy file t
 imports (``include.cdy``) and translates it.
 
 ``build_bin`` rebuilds ``bin``: T1 translates the translator into T2, which must translate
-it into the very same text again (the fixpoint, T3 = T2) and pass ``mypy --strict``; only
+it into the very same text again (the fixpoint, T3 = T2) and pass the target's check
+(its own ``check-outputs``, ``mypy --strict`` on Python; the driver's ``--check``); only
 then does T2 replace ``bin``. A change to ``src/cdy/`` that ``bin`` can't translate, or that
 breaks the result, so never reaches ``bin``, and the previous copy is in git. Run this file
 to rebuild: ``python src/py_cdy/self_host.py``.
@@ -23,8 +24,6 @@ import shutil
 from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
-
-from mypy import api as mypy_api
 
 ROOT = Path(__file__).resolve().parents[2]
 CDY_DIR = ROOT / "src" / "cdy"
@@ -122,15 +121,23 @@ def translate_bin(path: Path) -> str:
     return translate_file_with(load(BIN_PATH), path)
 
 
+def check_outputs(translator: ModuleType, paths: list[Path]) -> str:
+    """The target's checker on ``paths``, through ``translator``'s ``check-outputs`` (the
+    driver's ``--check``; ``mypy --strict`` on Python): ``""`` if they pass, else its
+    report."""
+    return cast(str, candy(translator, "check-outputs")(tuple(map(str, paths))))
+
+
 def build_bin(path: Path = BIN_PATH) -> Path:
     """Rebuild the checked-in translator as T2, T1's translation of the translator, once
-    T2 has reproduced itself and passed ``mypy --strict``."""
+    T2 has reproduced itself and passed the target's check."""
     t2 = build_with(build_t1(), T2_DIR)
-    if translate_file_with(load(t2), TRANSLATOR) != t2.read_text(encoding="utf-8"):
+    t2_module = load(t2)
+    if translate_file_with(t2_module, TRANSLATOR) != t2.read_text(encoding="utf-8"):
         raise FixpointError(f"{t2} doesn't translate the translator into itself")
-    stdout, _, status = mypy_api.run(["--strict", "--no-incremental", str(t2)])
-    if status != 0:
-        raise FixpointError(f"{t2} fails mypy --strict:\n{stdout}")
+    report = check_outputs(t2_module, [t2])
+    if report:
+        raise FixpointError(f"{t2} fails the target's check:\n{report}")
     shutil.copyfile(t2, path)
     copy_library(path.parent)
     return path

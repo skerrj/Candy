@@ -201,6 +201,15 @@ The rest changes the translator as ordinary steps do.
 5. **[[B283]] The checker as an option** ([[B125]], [[B75]]).
    *Added (2026-12-05, the owner):* `self_host.py` checks T2 through `--check` too, not
    mypy by hand, so the host's build names no target's checker.
+   *As built:* a translator built-in, `translator.target-check` (the target's checker on
+   the files it wrote, `""` or its report), is the hook; on Python the runtime runs
+   `python -m mypy --strict` as a tool, so it still imports only the standard library.
+   The driver's `--check` and `cdyc.cdy`'s `check-outputs` call it; `main.py`,
+   `self_host.py` and the tests call `check-outputs`, the test programs all in one run
+   ([[B75]]). Found: mypy's API, run in pytest's process, had raised Python's recursion
+   limit for the session, which hid that analysing a `cond` of about 130 clauses
+   overflows ([[B288]]); `test_long_cond` raises it itself now. The tests take 97 s, from
+   102.
 6. **[[B284]] The porting document,** with its test.
    *Added (2026-12-05, the owner):* a section on the tools, each of the six Python
    files run directly sorted into the host's driver (`main.py`, `self_host.py`: a new

@@ -5,9 +5,10 @@ targets get their own, see `doc/hl_rqmt/multi_target.md`).
 
 - `py/cdy_translator.py`: the self-hosted translator, generated; don't edit it. It is the
   Candy translator (`src/cdy/cdyc.cdy` and the files it imports) translated by itself.
-  Run it: `python bin/py/cdy_translator.py FILE.cdy [OUT.py]` translates `FILE.cdy` (and
-  its imports) into `OUT.py`, by default `output/FILE.py`; errors print `candy: ...` and
-  exit with 1 (usage: 2). `python src/py_cdy/main.py FILE.cdy [--run]` does the same
+  Run it: `python bin/py/cdy_translator.py [--check] FILE.cdy [OUT.py]` translates
+  `FILE.cdy` (and its imports) into `OUT.py`, by default `output/FILE.py`, and with
+  `--check` runs the target's checker on it, `mypy --strict`; errors print `candy: ...`
+  and exit with 1 (usage: 2). `python src/py_cdy/main.py FILE.cdy [--run]` does the same
   through `main.py`, which can also run the result. With `--interpret FILE.cdy [ARG
   ...]` (or `main.py FILE.cdy --interpret`) it runs `FILE.cdy` on its interpreter
   instead. It needs only the
@@ -34,7 +35,8 @@ targets get their own, see `doc/hl_rqmt/multi_target.md`).
 1. this translator translates `src/cdy/cdyc.cdy` into T1 (`output/t1/`), which has the
    change but was built by the old translator;
 2. T1 translates it into T2 (`output/t2/`), built by the new translator;
-3. T2 must translate it into itself again (T3 = T2) and pass `mypy --strict`; only then
+3. T2 must translate it into itself again (T3 = T2) and pass the target's check (its
+   `check-outputs`, the driver's `--check`: `mypy --strict`); only then
    does T2 replace `py/cdy_translator.py`.
 
 `tst/py_cdy/test_self_host.py` fails while the copy here is stale. A feature that

@@ -11904,7 +11904,29 @@ def interpret_ready(ready: tuple[expand__Ready, ...], args: tuple[str, ...], bui
         return cdy_rt.primitives.fail(cdy_rt.primitives.at(errors, 0))
     else:
         return interp__interpret(tops, top_stem(ready), args, interp_builtins__MACRO_BUILTINS)
-USAGE: str = 'usage: cdy_translator.py FILE.cdy [OUT.py] | --interpret FILE.cdy [ARG ...] | --spec FILE.md ...'
+USAGE: str = 'usage: cdy_translator.py [--check] FILE.cdy [OUT.py] | --interpret FILE.cdy [ARG ...] | --spec FILE.md ...'
+
+def check_outputs(paths: tuple[str, ...]) -> str:
+    if (len(paths) == 0):
+        return ''
+    else:
+        return cdy_rt.primitives.target_check(paths)
+
+def translate_to(src: str, out: str, check: bool) -> int:
+    python = translate_file(src)
+    cdy_rt.primitives.make_dirs(cdy_rt.primitives.path_dir(out))
+    cdy_rt.primitives.spit(out, python)
+    cdy_rt.primitives.put_err(('candy: ' + src + ' -> ' + out))
+    if check:
+        report = check_outputs((out,))
+        if (report == ''):
+            return 0
+        else:
+            cdy_rt.primitives.put_err(report)
+            cdy_rt.primitives.put_err(('candy: ' + out + " fails the target's check"))
+            return 1
+    else:
+        return 0
 SPEC_RUNNER: spec_runner__Runner = spec_runner__Runner(translate_text, (lambda text: interpret_text(text, ())))
 
 def main(args: tuple[str, ...]) -> int:
@@ -11920,17 +11942,16 @@ def main(args: tuple[str, ...]) -> int:
             return 2
         else:
             return spec_runner__run_files(SPEC_RUNNER, cdy_rt.primitives.list_drop(1, args))
-    elif ((len(args) == 0) or (len(args) > 2)):
-        cdy_rt.primitives.put_err(USAGE)
-        return 2
     else:
-        src = cdy_rt.primitives.at(args, 0)
-        out = (cdy_rt.primitives.at(args, 1) if (len(args) == 2) else cdy_rt.primitives.path_join('output', (cdy_rt.primitives.path_stem(src) + '.py')))
-        python = translate_file(src)
-        cdy_rt.primitives.make_dirs(cdy_rt.primitives.path_dir(out))
-        cdy_rt.primitives.spit(out, python)
-        cdy_rt.primitives.put_err(('candy: ' + src + ' -> ' + out))
-        return 0
+        check = ((len(args) > 0) and (cdy_rt.primitives.at(args, 0) == '--check'))
+        files = (cdy_rt.primitives.list_drop(1, args) if check else args)
+        if ((len(files) == 0) or (len(files) > 2) or cdy_rt.primitives.starts_with(cdy_rt.primitives.at(files, 0), '--')):
+            cdy_rt.primitives.put_err(USAGE)
+            return 2
+        else:
+            src = cdy_rt.primitives.at(files, 0)
+            out = (cdy_rt.primitives.at(files, 1) if (len(files) == 2) else cdy_rt.primitives.path_join('output', (cdy_rt.primitives.path_stem(src) + '.py')))
+            return translate_to(src, out, check)
 
 
 if __name__ == "__main__":

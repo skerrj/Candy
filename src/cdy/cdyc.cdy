@@ -20,6 +20,7 @@
 (import interp_macros)
 (import translator)
 (import map ())
+(import string ())
 (import spec_runner ())
 
 ;; --- the whole translator: forms in, Python source out ---
@@ -340,7 +341,29 @@
 ;; --- the driver ---
 
 (sig USAGE String)
-(def USAGE "usage: cdy_translator.py FILE.cdy [OUT.py] | --interpret FILE.cdy [ARG ...] | --spec FILE.md ...")
+(def USAGE "usage: cdy_translator.py [--check] FILE.cdy [OUT.py] | --interpret FILE.cdy [ARG ...] | --spec FILE.md ...")
+
+;; The target's checker on the files `paths` the translator wrote, all in one run
+;; (translator.target-check: mypy --strict on Python; [[B125]]): "" if they pass, else
+;; its report. The driver's --check, and the tests' and self_host.py's check.
+(sig check-outputs (Fn ((List String)) String))
+(defn check-outputs (paths) (if (= (len paths) 0) "" (target-check paths)))
+
+;; Translate the file `src` to `out` (its default "output/NAME.py"), then, if `check`,
+;; check what was written: the driver's exit status.
+(sig translate-to (Fn (String String Bool) Int))
+(defn translate-to (src out check)
+  (let ((python (translate-file src)))
+    (do
+      (make-dirs (path-dir out))
+      (spit out python)
+      (put-err (format "candy: {src} -> {out}"))
+      (if check
+        (let ((report (check-outputs (List out))))
+          (if (= report "")
+            0
+            (do (put-err report) (put-err (format "candy: {out} fails the target's check")) 1)))
+        0))))
 
 ;; The spec's runner (spec_runner.cdy), given the translator and the interpreter, each
 ;; on a Candy text with no arguments.
@@ -355,13 +378,11 @@
       (if (< (len args) 2) (do (put-err USAGE) 2) (interpret-file (at args 1) (drop 2 args))))
     ((and (> (len args) 0) (= (at args 0) "--spec"))
       (if (< (len args) 2) (do (put-err USAGE) 2) (spec_runner.run-files SPEC_RUNNER (drop 1 args))))
-    ((or (= (len args) 0) (> (len args) 2)) (do (put-err USAGE) 2))
     (else
-      (let ((src (at args 0))
-            (out (if (= (len args) 2) (at args 1) (path-join "output" (++ (path-stem src) ".py"))))
-            (python (translate-file src)))
-        (do
-          (make-dirs (path-dir out))
-          (spit out python)
-          (put-err (format "candy: {src} -> {out}"))
-          0)))))
+      (let ((check (and (> (len args) 0) (= (at args 0) "--check")))
+            (files (if check (drop 1 args) args)))
+        (if (or (= (len files) 0) (> (len files) 2) (string.starts-with (at files 0) "--"))
+          (do (put-err USAGE) 2)
+          (let ((src (at files 0))
+                (out (if (= (len files) 2) (at files 1) (path-join "output" (++ (path-stem src) ".py")))))
+            (translate-to src out check)))))))
