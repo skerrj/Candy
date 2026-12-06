@@ -322,8 +322,11 @@ yes no
 *lasting*: two lists with equal items, two tuples, two records of one type with equal
 fields, two maps with equal pairs; two variants only if they are the same variant, with
 equal fields. `Float`s and `Double`s compare as IEEE 754 does (`0.0` is `-0.0`, and not a
-number isn't equal to anything, itself too: [[expr.floats]]; in a list, tuple, map or
-record, not a number can equal itself on Python, *for now*: [[B246]]).
+number isn't equal to anything, itself too: [[expr.floats]]). In a list, tuple, map or
+record, whether a not-a-number item equals another is an implementation's, *lasting*
+([[B246]]): on Python, `math.NAN` and the not a number `/` gives are one value, which a
+structure takes as equal to itself, and one another operation makes (`(- math.INF
+math.INF)`) is not.
 Functions can't be compared, nor values holding one (a list of functions, or a record or
 variant with one among its fields): an error when translated, a generic function's
 comparison too, its arguments `equatable` ([[checking.constraints]]). Ordering (`<` and the
@@ -412,7 +415,10 @@ Each operator takes the number of arguments its type says: two or more, a rest p
 <a id="expr.operator-values"></a>
 **An operator as a value** (since `collections`) is its function of two arguments, the
 ones before its rest parameter ([[expr.rest]]), and `not` of one: `+` is an `(Fn (number
-number) number)` ([[checking.operators]]), so `(fold + 0 xs)` adds. `and` and `or` as
+number) number)` ([[checking.operators]]), so `(fold + 0 xs)` adds. Where the type
+expected asks for more, it takes them, as any function with a rest parameter does
+(since `porting-surface`, [[B266]]): `(on3 +)` below passes an `(Fn (Int Int Int) Int)`,
+and `<` of three is a chained comparison. `and` and `or` as
 values evaluate both arguments, as any function does; only a call written out
 short-circuits. `=` and `!=` as values are `(Fn (a a) Bool) (where (Equatable a))`, so a
 function can't be compared through one either ([[checking.constraints]]).
@@ -423,15 +429,20 @@ function can't be compared through one either ([[checking.constraints]]).
 (sig check (Fn ((Fn (Int Int) Bool) Int Int) Bool))
 (defn check (f a b) (f a b))
 (put (check < 1 2) (check >= 1 2) (check = 2 2) (check != 2 2) (let ((plus +)) (plus 1 2)))
+(sig on3 (Fn ((Fn (Int Int Int) a) Int Int Int) a))
+(defn on3 (f a b c) (f a b c))
+(put (on3 + 1 2 3) (on3 - 10 2 3) (on3 < 1 2 3) (on3 < 1 3 2) ((the (Fn (String String String) String) ++) "a" "b" "c"))
 ```
 ```expect
 6 6.0 ab
 10 false (List false true)
 true false true false 3
+6 5 true false abc
 ```
 
 ```candy errors
 (put (map + (List 1))) => got (Fn (number number) number)
+(put ((the (Fn (Int) Int) +) 1)) => expected (Fn (Int) Int), got (Fn (number number) number)
 (sig f (Fn (Int) Int)) (defn f (n) n) (put (let ((eq =)) (eq f f))) => =: a function can't be compared, got (Fn (Int) Int)
 ```
 
@@ -564,8 +575,8 @@ function type, or a `the`'s, and a `fn` takes one under `the` ([[expr.the]]; sin
 many arguments as the type expected there takes, if that is at least those before the
 rest, the others going into the rest (since `patterns`): `(twice sum)` below passes an
 `(Fn (Int) Int)`, `(on-pair sum)` an `(Fn (Int Int) Int)`. With no such type it is the
-function of its arguments before the rest. An operator as a value is always that, *for
-now* ([[B266]]): `(fold + 0 xs)`.
+function of its arguments before the rest; an operator as a value too (since
+`porting-surface`, [[B266]]; [[expr.operator-values]]).
 
 ```candy run
 (sig sum (Fn (Int (Rest Int)) Int))
@@ -640,7 +651,7 @@ before the rest, as a `defn`'s is.
 A `defn` that calls itself in tail position runs as a loop, so it can recur any number of
 times, unless it has a rest parameter. Other recursion (not in tail position, mutual, in
 a `defn` that makes a `fn`, or with a rest parameter) may use the host's stack, and how
-deep it can go is an implementation's (since `interpreter`; *for now*: [[B37]]): about
+deep it can go is an implementation's (since `interpreter`; *lasting*: [[B37]]): about
 1000 calls on the Python target, about 130 on the interpreter, which spends a few of the
 host's frames on a call but runs every tail call as a loop.
 

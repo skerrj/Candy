@@ -1979,6 +1979,8 @@ def core__resolve(name: str, scope: core__Scope) -> core__Expr:
     elif (core__declaring_module(name, scope.builtins) != ''):
         m = core__declaring_module(name, scope.builtins)
         return cdy_rt.primitives.fail(core__located(scope, (name + ' is declared by ' + m + ", which this file doesn't import: (import " + m + ')')))
+    elif (core__elsewhere_module(name, scope) == core__RUN_TIME):
+        return cdy_rt.primitives.fail(core__located(scope, (name + " is this file's run-time code, which a defmacro can't run while it expands: write a call to it in the template, (quasi (" + name + ' ...)), to run it with the program; or put it in a macro file (import-macros) to run it while expanding')))
     elif (core__elsewhere_module(name, scope) != ''):
         stem = core__elsewhere_module(name, scope)
         return cdy_rt.primitives.fail(core__located(scope, (name + ' is not defined here; ' + stem + " defines it, but this file doesn't import " + stem)))
@@ -1986,6 +1988,7 @@ def core__resolve(name: str, scope: core__Scope) -> core__Expr:
         return cdy_rt.primitives.fail(core__located(scope, core__qualified_error(name, scope)))
     else:
         return cdy_rt.primitives.fail(core__located(scope, ('unknown name ' + name)))
+core__RUN_TIME: str = '(run-time)'
 
 def core__at_use(e: core__Expr, pos: form__Pos) -> core__Expr:
     _cdy_t51: object = e
@@ -2665,7 +2668,7 @@ def core__module_name(form: form__Form, e: core__Entry, scope: core__Scope) -> f
     m = core__entry_module(e)
     name = form__sym_name(form)
     pos = form__form_pos(form)
-    if core__is_prelude_value(e):
+    if core__is_prelude_name(e):
         return form__Sym(('prelude.' + name), pos)
     elif ((scope.helpers != '') and (m == scope.helpers)):
         return cdy_rt.primitives.fail((form__pos_text(pos) + name + ': a helper of ' + m + ", which runs only while translating, can't be in a template; unquote its result"))
@@ -2674,11 +2677,20 @@ def core__module_name(form: form__Form, e: core__Entry, scope: core__Scope) -> f
     else:
         return form
 
-def core__is_prelude_value(e: core__Entry) -> bool:
+def core__is_prelude_name(e: core__Entry) -> bool:
     _cdy_t115: object = e
     if isinstance(_cdy_t115, core__Value):
         m = _cdy_t115.module
         return (m == core__PRELUDE)
+    elif isinstance(_cdy_t115, core__Record):
+        _cdy_m_403 = _cdy_t115.module
+        return (_cdy_m_403 == core__PRELUDE)
+    elif isinstance(_cdy_t115, core__Sum):
+        _cdy_m_404 = _cdy_t115.module
+        return (_cdy_m_404 == core__PRELUDE)
+    elif isinstance(_cdy_t115, core__VariantOf):
+        _cdy_m_405 = _cdy_t115.module
+        return (_cdy_m_405 == core__PRELUDE)
     else:
         return False
 core__PRELUDE: str = 'prelude'
@@ -2711,9 +2723,9 @@ def core__quasi_parts(items: tuple[form__Form, ...], scope: core__Scope, n: int,
                 continue
             else:
                 _cdy_t118 = core__quasi_form(item, scope, n)
-                _cdy_e_421 = _cdy_t118[0]
-                _cdy_n1_422 = _cdy_t118[1]
-                items, n, run = (prelude__rest(items), _cdy_n1_422, (run + (_cdy_e_421,)))
+                _cdy_e_424 = _cdy_t118[0]
+                _cdy_n1_425 = _cdy_t118[1]
+                items, n, run = (prelude__rest(items), _cdy_n1_425, (run + (_cdy_e_424,)))
                 continue
 
 def core__close_run(run: tuple[core__Expr, ...], parts: tuple[core__Expr, ...], pos: form__Pos) -> tuple[core__Expr, ...]:
@@ -2957,20 +2969,20 @@ def core__is_everyones(name: str, builtins: _cdy_Mapping[str, core__Builtin]) ->
     return _cdy_t132
 
 def core__declaring_module(name: str, builtins: _cdy_Mapping[str, core__Builtin]) -> str:
-    def _cdy_t134(_cdy_key_497: str) -> str:
-        _cdy_t133: object = cdy_rt.primitives.map_get(builtins, _cdy_key_497, 'String')
+    def _cdy_t134(_cdy_key_500: str) -> str:
+        _cdy_t133: object = cdy_rt.primitives.map_get(builtins, _cdy_key_500, 'String')
         if isinstance(_cdy_t133, core__Typed):
             m = _cdy_t133.module
             return m
         elif isinstance(_cdy_t133, core__BType):
-            if core__has_dot(_cdy_key_497):
-                return cdy_rt.primitives.at(cdy_rt.primitives.split(_cdy_key_497, '.'), 0)
+            if core__has_dot(_cdy_key_500):
+                return cdy_rt.primitives.at(cdy_rt.primitives.split(_cdy_key_500, '.'), 0)
             else:
                 return core__SYSTEM
         else:
             return core__SYSTEM
     owner = _cdy_t134
-    found = prelude__find((lambda _cdy_key_500: ((owner(_cdy_key_500) != core__SYSTEM) and (_cdy_key_500 == core__global_key(owner(_cdy_key_500), name)))), cdy_rt.primitives.map_keys(builtins))
+    found = prelude__find((lambda _cdy_key_503: ((owner(_cdy_key_503) != core__SYSTEM) and (_cdy_key_503 == core__global_key(owner(_cdy_key_503), name)))), cdy_rt.primitives.map_keys(builtins))
     _cdy_t135 = found
     if isinstance(_cdy_t135, prelude__Some):
         key: str = _cdy_t135.v
@@ -3475,39 +3487,39 @@ def core__rename_top(top: core__Top, names: _cdy_Mapping[str, core__Entry]) -> c
         fields = _cdy_t173.fields
         return core__TDeft(core__top_module(name, names), name, tvars, core__rename_fields(fields, names))
     elif isinstance(_cdy_t173, core__TDeftSum):
-        _cdy_name_773 = _cdy_t173.name
-        _cdy_tvars_774 = _cdy_t173.tvars
-        variants = _cdy_t173.variants
-        return core__TDeftSum(core__top_module(_cdy_name_773, names), _cdy_name_773, _cdy_tvars_774, core__rename_variants(variants, names))
-    elif isinstance(_cdy_t173, core__TDef):
         _cdy_name_776 = _cdy_t173.name
+        _cdy_tvars_777 = _cdy_t173.tvars
+        variants = _cdy_t173.variants
+        return core__TDeftSum(core__top_module(_cdy_name_776, names), _cdy_name_776, _cdy_tvars_777, core__rename_variants(variants, names))
+    elif isinstance(_cdy_t173, core__TDef):
+        _cdy_name_779 = _cdy_t173.name
         init = _cdy_t173.init
         t = _cdy_t173.t
         pos = _cdy_t173.pos
-        return core__TDef(core__top_module(_cdy_name_776, names), _cdy_name_776, init, core__rename_type(t, names), pos)
+        return core__TDef(core__top_module(_cdy_name_779, names), _cdy_name_779, init, core__rename_type(t, names), pos)
     elif isinstance(_cdy_t173, core__TDefn):
-        _cdy_name_780 = _cdy_t173.name
+        _cdy_name_783 = _cdy_t173.name
         params = _cdy_t173.params
         body = _cdy_t173.body
-        _cdy_t_783 = _cdy_t173.t
-        _cdy_pos_784 = _cdy_t173.pos
-        return core__TDefn(core__top_module(_cdy_name_780, names), _cdy_name_780, params, body, core__rename_type(_cdy_t_783, names), _cdy_pos_784)
+        _cdy_t_786 = _cdy_t173.t
+        _cdy_pos_787 = _cdy_t173.pos
+        return core__TDefn(core__top_module(_cdy_name_783, names), _cdy_name_783, params, body, core__rename_type(_cdy_t_786, names), _cdy_pos_787)
     elif isinstance(_cdy_t173, core__TExpr):
         return top
     elif isinstance(_cdy_t173, core__TInterface):
-        _cdy_name_785 = _cdy_t173.name
+        _cdy_name_788 = _cdy_t173.name
         tvar = _cdy_t173.tvar
         requires = _cdy_t173.requires
         ops = _cdy_t173.ops
-        _cdy_pos_789 = _cdy_t173.pos
-        return core__TInterface(core__top_module(_cdy_name_785, names), _cdy_name_785, tvar, requires, ops, _cdy_pos_789)
+        _cdy_pos_792 = _cdy_t173.pos
+        return core__TInterface(core__top_module(_cdy_name_788, names), _cdy_name_788, tvar, requires, ops, _cdy_pos_792)
     elif isinstance(_cdy_t173, core__TInstance):
         return top
     else:
         assert isinstance(_cdy_t173, core__TWhere)
-        _cdy_name_790 = _cdy_t173.name
+        _cdy_name_793 = _cdy_t173.name
         preds = _cdy_t173.preds
-        return core__TWhere(core__top_module(_cdy_name_790, names), _cdy_name_790, preds)
+        return core__TWhere(core__top_module(_cdy_name_793, names), _cdy_name_793, preds)
 
 def core__rename_variants(variants: tuple[core__Variant, ...], names: _cdy_Mapping[str, core__Entry]) -> tuple[core__Variant, ...]:
     return cdy_rt.primitives.list_map((lambda v: core__Variant(v.name, core__rename_fields(v.fields, names))), variants)
@@ -3821,14 +3833,14 @@ def core__top_instance(items: tuple[form__Form, ...], scope: core__Scope, prog: 
             _cdy_t197 = ops
         else:
             _cdy_t197 = ()
-        _cdy_ops_945 = _cdy_t197
+        _cdy_ops_948 = _cdy_t197
         written = core__analyse_type(cdy_rt.primitives.at(head, 1))
         checked = core__check_type(written, scope)
         t = core__rename_type(written, scope.names)
         tname = core__instance_type_name(t, iname, scope)
         what = ('instance ' + iname + ' for ' + tname)
         orphan = (True if ((core__entry_module(entry) == scope.module) or (core__tcon_module(t) == scope.module)) else cdy_rt.primitives.fail(core__located(scope, (what + ': an instance is defined with its interface or its type'))))
-        _cdy_t199 = core__instance_defs(cdy_rt.primitives.list_drop(2, items), _cdy_ops_945, what, scope, prog.n)
+        _cdy_t199 = core__instance_defs(cdy_rt.primitives.list_drop(2, items), _cdy_ops_948, what, scope, prog.n)
         defs = _cdy_t199[0]
         n1 = _cdy_t199[1]
         return core__add_top(prog, core__TInstance(scope.module, key, t, defs, scope.here), n1)
@@ -3878,8 +3890,8 @@ def core__instance_defs(forms: tuple[form__Form, ...], ops: tuple[str, ...], wha
     elif (len(missing) > 0):
         return cdy_rt.primitives.fail(core__located(scope, (what + ': no definition of ' + cdy_rt.primitives.at(missing, 0))))
     else:
-        def _cdy_t206(_cdy_k_978: int, f: form__Form) -> tuple[int, core__Top]:
-            _cdy_t205 = core__instance_def(f, what, scope, _cdy_k_978)
+        def _cdy_t206(_cdy_k_981: int, f: form__Form) -> tuple[int, core__Top]:
+            _cdy_t205 = core__instance_def(f, what, scope, _cdy_k_981)
             d = _cdy_t205[0]
             k1 = _cdy_t205[1]
             return (k1, d)
@@ -3908,8 +3920,8 @@ def core__instance_def(form: form__Form, what: str, scope: core__Scope, n: int) 
     elif ((head == 'def') and (len(items) == 3)):
         _cdy_t210 = core__analyse_expr(cdy_rt.primitives.at(items, 2), here, n)
         init = _cdy_t210[0]
-        _cdy_n1_998 = _cdy_t210[1]
-        return (core__TDef(scope.module, form__sym_name(cdy_rt.primitives.at(items, 1)), init, core__ANY, here.here), _cdy_n1_998)
+        _cdy_n1_1001 = _cdy_t210[1]
+        return (core__TDef(scope.module, form__sym_name(cdy_rt.primitives.at(items, 1)), init, core__ANY, here.here), _cdy_n1_1001)
     else:
         return cdy_rt.primitives.fail(core__located(here, (what + ': expected (defn op (args+) body) or (def op init)')))
 
@@ -3964,8 +3976,8 @@ def core__check_type(t: core__CType, scope: core__Scope) -> bool:
         elif core__is_builtin_type(name, builtins):
             _cdy_t216: object = cdy_rt.primitives.map_get(builtins, name, 'String')
             if isinstance(_cdy_t216, core__BType):
-                _cdy_n_1013 = _cdy_t216.arity
-                _cdy_t215 = _cdy_n_1013
+                _cdy_n_1016 = _cdy_t216.arity
+                _cdy_t215 = _cdy_n_1016
             else:
                 _cdy_t215 = 0
             _cdy_t217 = _cdy_t215
@@ -4018,7 +4030,7 @@ def core__top_deft(items: tuple[form__Form, ...], scope: core__Scope, prog: core
         return cdy_rt.primitives.fail(core__located(scope, 'deft: expected (deft Name ((field Type)+))'))
     else:
         fields = core__deft_fields(('deft ' + name), field_forms)
-        _cdy_checked_1031 = core__check_fields(fields, scope)
+        _cdy_checked_1034 = core__check_fields(fields, scope)
         return core__add_top(prog, core__TDeft('', name, tvars, fields), prog.n)
 
 def core__check_fields(fields: tuple[tuple[str, core__CType], ...], scope: core__Scope) -> bool:
@@ -4172,28 +4184,28 @@ def core__rest_item(t: core__CType) -> tuple[core__CType, ...]:
 def core__bind_params(forms: tuple[form__Form, ...], scope: core__Scope, n: int) -> tuple[tuple[core__Expr, ...], core__Scope, int, tuple[tuple[core__Expr, core__Pat], ...]]:
     def _cdy_t233(s: tuple[core__Scope, int, tuple[str, ...]], form: form__Form) -> tuple[tuple[core__Scope, int, tuple[str, ...]], tuple[core__Expr, tuple[tuple[core__Expr, core__Pat], ...]]]:
         _cdy_t230 = s
-        _cdy_sc_1096 = _cdy_t230[0]
-        _cdy_k_1097 = _cdy_t230[1]
+        _cdy_sc_1099 = _cdy_t230[0]
+        _cdy_k_1100 = _cdy_t230[1]
         seen = _cdy_t230[2]
         _cdy_t231: object = form
         if isinstance(_cdy_t231, form__Lst):
-            _cdy_loc_1099 = core__Local(('_arg' + str(_cdy_k_1097)), _cdy_k_1097, form__form_pos(form), core__ANY)
-            _cdy_t232 = core__analyse_pattern(form, _cdy_sc_1096, cdy_rt.primitives.int_add(_cdy_k_1097, 1), 'a parameter', seen)
+            _cdy_loc_1102 = core__Local(('_arg' + str(_cdy_k_1100)), _cdy_k_1100, form__form_pos(form), core__ANY)
+            _cdy_t232 = core__analyse_pattern(form, _cdy_sc_1099, cdy_rt.primitives.int_add(_cdy_k_1100, 1), 'a parameter', seen)
             p = _cdy_t232[0]
             sc1 = _cdy_t232[1]
             k1 = _cdy_t232[2]
             seen1 = _cdy_t232[3]
             checked = core__must_match_all(p, "a parameter's pattern", form)
-            return ((sc1, k1, seen1), (_cdy_loc_1099, ((_cdy_loc_1099, p),)))
+            return ((sc1, k1, seen1), (_cdy_loc_1102, ((_cdy_loc_1102, p),)))
         else:
             name = form__sym_name(form)
-            loc = core__Local(name, _cdy_k_1097, form__form_pos(form), core__ANY)
+            loc = core__Local(name, _cdy_k_1100, form__form_pos(form), core__ANY)
             if (name == ''):
-                return cdy_rt.primitives.fail(core__located(_cdy_sc_1096, 'a parameter must be a name or a pattern'))
+                return cdy_rt.primitives.fail(core__located(_cdy_sc_1099, 'a parameter must be a name or a pattern'))
             elif ((name != '_') and cdy_rt.primitives.list_contains(name, seen)):
                 return cdy_rt.primitives.fail((form__pos_text(form__form_pos(form)) + ('names in a pattern must be different: ' + name + ' is a parameter twice')))
             else:
-                return ((core__bind_local(_cdy_sc_1096, name, loc), cdy_rt.primitives.int_add(_cdy_k_1097, 1), (seen if (name == '_') else (seen + (name,)))), (loc, core__NO_PARAM_PATS))
+                return ((core__bind_local(_cdy_sc_1099, name, loc), cdy_rt.primitives.int_add(_cdy_k_1100, 1), (seen if (name == '_') else (seen + (name,)))), (loc, core__NO_PARAM_PATS))
     _cdy_t234 = cdy_rt.primitives.list_map_acc(_cdy_t233, (scope, n, core__NO_NAMES), forms)
     last = _cdy_t234[0]
     out = _cdy_t234[1]
@@ -4248,11 +4260,11 @@ def core__is_main(t0: core__Top, top: str) -> bool:
         else:
             return cdy_rt.primitives.fail((form__pos_text(pos) + 'main must be typed (Fn ((List String)) Int)'))
     elif isinstance(_cdy_t243, core__TDef):
-        _cdy_module_1133 = _cdy_t243.module
-        _cdy_name_1134 = _cdy_t243.name
-        _cdy_pos_1135 = _cdy_t243.pos
-        if ((_cdy_module_1133 == top) and (_cdy_name_1134 == 'main')):
-            return cdy_rt.primitives.fail((form__pos_text(_cdy_pos_1135) + 'main must be a defn'))
+        _cdy_module_1136 = _cdy_t243.module
+        _cdy_name_1137 = _cdy_t243.name
+        _cdy_pos_1138 = _cdy_t243.pos
+        if ((_cdy_module_1136 == top) and (_cdy_name_1137 == 'main')):
+            return cdy_rt.primitives.fail((form__pos_text(_cdy_pos_1138) + 'main must be a defn'))
         else:
             return False
     else:
@@ -5155,7 +5167,7 @@ def lower__lower_program(tops: tuple[core__Top, ...], n: int) -> tuple[lower__St
     parts = _cdy_t310[1]
     return cdy_rt.primitives.list_concat(parts)
 
-class emit__Env(_cdy_NamedTuple):
+class py_emit__Env(_cdy_NamedTuple):
     globals_: _cdy_Mapping[str, str]
     locals_: _cdy_Mapping[int, str]
     taken: _cdy_Mapping[str, bool]
@@ -5170,72 +5182,72 @@ class emit__Env(_cdy_NamedTuple):
         return not self == other
     def __hash__(self) -> int:
         return hash((type(self), tuple(self)))
-cdy_rt.primitives.register_type(emit__Env, 'Env', (), (('Map', 'String', 'String'), ('Map', 'Int', 'String'), ('Map', 'String', 'Bool'), ('Map', 'String', ('List', 'String')), ('Map', 'String', ('Tup', 'String', 'String', 'String')), ('Map', 'Int', ('Tup', 'String', ('List', 'String'))), ('Map', 'String', ('List', 'core.CType')), 'String'))
-emit__HEADER: str = 'from __future__ import annotations\n\nfrom collections.abc import Callable as _cdy_Callable, Mapping as _cdy_Mapping\nfrom typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_cast\n'
+cdy_rt.primitives.register_type(py_emit__Env, 'Env', (), (('Map', 'String', 'String'), ('Map', 'Int', 'String'), ('Map', 'String', 'Bool'), ('Map', 'String', ('List', 'String')), ('Map', 'String', ('Tup', 'String', 'String', 'String')), ('Map', 'Int', ('Tup', 'String', ('List', 'String'))), ('Map', 'String', ('List', 'core.CType')), 'String'))
+py_emit__HEADER: str = 'from __future__ import annotations\n\nfrom collections.abc import Callable as _cdy_Callable, Mapping as _cdy_Mapping\nfrom typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_cast\n'
 
-def emit__comma_join(strs: tuple[str, ...]) -> str:
+def py_emit__comma_join(strs: tuple[str, ...]) -> str:
     return cdy_rt.primitives.join(strs, ', ')
 
-def emit__line(level: int, text: str) -> str:
-    return (emit__indent(level) + text + '\n')
-emit__INDENT_STEP: str = '    '
+def py_emit__line(level: int, text: str) -> str:
+    return (py_emit__indent(level) + text + '\n')
+py_emit__INDENT_STEP: str = '    '
 
-def emit__indent(level: int) -> str:
+def py_emit__indent(level: int) -> str:
     if (level <= 0):
         return ''
     else:
-        return (emit__INDENT_STEP + emit__indent(cdy_rt.primitives.int_sub(level, 1)))
-emit__PY_IMPORTS: tuple[str, ...] = ('math', 'cdy_rt.spelling', 'cdy_rt.primitives')
+        return (py_emit__INDENT_STEP + py_emit__indent(cdy_rt.primitives.int_sub(level, 1)))
+py_emit__PY_IMPORTS: tuple[str, ...] = ('math', 'cdy_rt.spelling', 'cdy_rt.primitives')
 
-def emit__name_set(names: tuple[str, ...]) -> _cdy_Mapping[str, bool]:
+def py_emit__name_set(names: tuple[str, ...]) -> _cdy_Mapping[str, bool]:
     return cdy_rt.primitives.list_fold((lambda acc, n: cdy_rt.primitives.map_set(acc, n, True)), {}, names)
-emit__PY_RESERVED: _cdy_Mapping[str, bool] = emit__name_set((('ArithmeticError', 'AssertionError', 'AttributeError', 'BaseException', 'BaseExceptionGroup', 'BlockingIOError', 'BrokenPipeError', 'BufferError', 'BytesWarning', 'ChildProcessError', 'ConnectionAbortedError', 'ConnectionError', 'ConnectionRefusedError', 'ConnectionResetError', 'DeprecationWarning', 'EOFError', 'Ellipsis', 'EncodingWarning', 'EnvironmentError', 'Exception', 'ExceptionGroup', 'False', 'FileExistsError', 'FileNotFoundError', 'FloatingPointError', 'FutureWarning', 'GeneratorExit', 'IOError', 'ImportError', 'ImportWarning', 'IndentationError', 'IndexError', 'InterruptedError', 'IsADirectoryError', 'KeyError', 'KeyboardInterrupt', 'LookupError', 'MemoryError', 'ModuleNotFoundError', 'NameError', 'None', 'NotADirectoryError', 'NotImplemented', 'NotImplementedError', 'OSError', 'OverflowError', 'PendingDeprecationWarning', 'PermissionError', 'ProcessLookupError', 'PythonFinalizationError', 'RecursionError', 'ReferenceError', 'ResourceWarning', 'RuntimeError', 'RuntimeWarning', 'StopAsyncIteration', 'StopIteration', 'SyntaxError', 'SyntaxWarning', 'SystemError', 'SystemExit', 'TabError', 'TimeoutError', 'True', 'TypeError', 'UnboundLocalError', 'UnicodeDecodeError', 'UnicodeEncodeError', 'UnicodeError', 'UnicodeTranslateError', 'UnicodeWarning', 'UserWarning', 'ValueError', 'Warning', 'ZeroDivisionError', '_IncompleteInputError', '__build_class__', '__debug__', '__doc__', '__import__', '__loader__', '__name__', '__package__', '__spec__', 'abs', 'aiter', 'all', 'and', 'anext', 'any', 'as', 'ascii', 'assert', 'async', 'await', 'bin', 'bool', 'break', 'breakpoint', 'bytearray', 'bytes', 'callable', 'chr', 'class', 'classmethod', 'compile', 'complex', 'continue', 'copyright', 'credits', 'def', 'del', 'delattr', 'dict', 'dir', 'divmod', 'elif', 'else', 'enumerate', 'eval', 'except', 'exec', 'exit', 'filter', 'finally', 'float', 'for', 'format', 'from', 'frozenset', 'getattr', 'global', 'globals', 'hasattr', 'hash', 'help', 'hex', 'id', 'if', 'import', 'in', 'input', 'int', 'is', 'isinstance', 'issubclass', 'iter', 'lambda', 'len', 'license', 'list', 'locals', 'map', 'max', 'memoryview', 'min', 'next', 'nonlocal', 'not', 'object', 'oct', 'open', 'or', 'ord', 'pass', 'pow', 'print', 'property', 'quit', 'raise', 'range', 'repr', 'return', 'reversed', 'round', 'set', 'setattr', 'slice', 'sorted', 'staticmethod', 'str', 'sum', 'super', 'try', 'tuple', 'type', 'vars', 'while', 'with', 'yield', 'zip') + ('math', 'cdy_rt')))
-emit__MANGLED: _cdy_Mapping[str, str] = cdy_rt.primitives.map_set(cdy_rt.primitives.map_set(cdy_rt.primitives.map_set({}, '-', '_'), '?', '_p'), '!', '_x')
+py_emit__PY_RESERVED: _cdy_Mapping[str, bool] = py_emit__name_set((('ArithmeticError', 'AssertionError', 'AttributeError', 'BaseException', 'BaseExceptionGroup', 'BlockingIOError', 'BrokenPipeError', 'BufferError', 'BytesWarning', 'ChildProcessError', 'ConnectionAbortedError', 'ConnectionError', 'ConnectionRefusedError', 'ConnectionResetError', 'DeprecationWarning', 'EOFError', 'Ellipsis', 'EncodingWarning', 'EnvironmentError', 'Exception', 'ExceptionGroup', 'False', 'FileExistsError', 'FileNotFoundError', 'FloatingPointError', 'FutureWarning', 'GeneratorExit', 'IOError', 'ImportError', 'ImportWarning', 'IndentationError', 'IndexError', 'InterruptedError', 'IsADirectoryError', 'KeyError', 'KeyboardInterrupt', 'LookupError', 'MemoryError', 'ModuleNotFoundError', 'NameError', 'None', 'NotADirectoryError', 'NotImplemented', 'NotImplementedError', 'OSError', 'OverflowError', 'PendingDeprecationWarning', 'PermissionError', 'ProcessLookupError', 'PythonFinalizationError', 'RecursionError', 'ReferenceError', 'ResourceWarning', 'RuntimeError', 'RuntimeWarning', 'StopAsyncIteration', 'StopIteration', 'SyntaxError', 'SyntaxWarning', 'SystemError', 'SystemExit', 'TabError', 'TimeoutError', 'True', 'TypeError', 'UnboundLocalError', 'UnicodeDecodeError', 'UnicodeEncodeError', 'UnicodeError', 'UnicodeTranslateError', 'UnicodeWarning', 'UserWarning', 'ValueError', 'Warning', 'ZeroDivisionError', '_IncompleteInputError', '__build_class__', '__debug__', '__doc__', '__import__', '__loader__', '__name__', '__package__', '__spec__', 'abs', 'aiter', 'all', 'and', 'anext', 'any', 'as', 'ascii', 'assert', 'async', 'await', 'bin', 'bool', 'break', 'breakpoint', 'bytearray', 'bytes', 'callable', 'chr', 'class', 'classmethod', 'compile', 'complex', 'continue', 'copyright', 'credits', 'def', 'del', 'delattr', 'dict', 'dir', 'divmod', 'elif', 'else', 'enumerate', 'eval', 'except', 'exec', 'exit', 'filter', 'finally', 'float', 'for', 'format', 'from', 'frozenset', 'getattr', 'global', 'globals', 'hasattr', 'hash', 'help', 'hex', 'id', 'if', 'import', 'in', 'input', 'int', 'is', 'isinstance', 'issubclass', 'iter', 'lambda', 'len', 'license', 'list', 'locals', 'map', 'max', 'memoryview', 'min', 'next', 'nonlocal', 'not', 'object', 'oct', 'open', 'or', 'ord', 'pass', 'pow', 'print', 'property', 'quit', 'raise', 'range', 'repr', 'return', 'reversed', 'round', 'set', 'setattr', 'slice', 'sorted', 'staticmethod', 'str', 'sum', 'super', 'try', 'tuple', 'type', 'vars', 'while', 'with', 'yield', 'zip') + ('math', 'cdy_rt')))
+py_emit__MANGLED: _cdy_Mapping[str, str] = cdy_rt.primitives.map_set(cdy_rt.primitives.map_set(cdy_rt.primitives.map_set({}, '-', '_'), '?', '_p'), '!', '_x')
 
-def emit__py_mangle(name: str) -> str:
-    out = emit__mangle_chars(name, 0, '')
-    if (cdy_rt.primitives.map_has(emit__PY_RESERVED, out) or cdy_rt.primitives.starts_with(out, '_cdy_')):
+def py_emit__py_mangle(name: str) -> str:
+    out = py_emit__mangle_chars(name, 0, '')
+    if (cdy_rt.primitives.map_has(py_emit__PY_RESERVED, out) or cdy_rt.primitives.starts_with(out, '_cdy_')):
         return (out + '_')
     else:
         return out
 
-def emit__mangle_chars(name: str, i: int, acc: str) -> str:
+def py_emit__mangle_chars(name: str, i: int, acc: str) -> str:
     while True:
         if (i == len(name)):
             return acc
         else:
-            i, acc = (cdy_rt.primitives.int_add(i, 1), (acc + emit__mangle_char(cdy_rt.primitives.substring(name, i, cdy_rt.primitives.int_add(i, 1)))))
+            i, acc = (cdy_rt.primitives.int_add(i, 1), (acc + py_emit__mangle_char(cdy_rt.primitives.substring(name, i, cdy_rt.primitives.int_add(i, 1)))))
             continue
 
-def emit__mangle_char(ch: str) -> str:
+def py_emit__mangle_char(ch: str) -> str:
     if (('a' <= ch <= 'z') or ('A' <= ch <= 'Z') or ('0' <= ch <= '9') or (ch == '_')):
         return ch
-    elif cdy_rt.primitives.map_has(emit__MANGLED, ch):
-        return cdy_rt.primitives.map_get(emit__MANGLED, ch, 'String')
+    elif cdy_rt.primitives.map_has(py_emit__MANGLED, ch):
+        return cdy_rt.primitives.map_get(py_emit__MANGLED, ch, 'String')
     else:
-        return ('_u' + emit__hex(cdy_rt.primitives.code(ch), 4))
-emit__HEX_DIGITS: str = '0123456789abcdef'
+        return ('_u' + py_emit__hex(cdy_rt.primitives.code(ch), 4))
+py_emit__HEX_DIGITS: str = '0123456789abcdef'
 
-def emit__hex(n: int, width: int) -> str:
-    digit = cdy_rt.primitives.substring(emit__HEX_DIGITS, cdy_rt.primitives.int_sub(n, cdy_rt.primitives.int_mul(16, cdy_rt.primitives.int_quot(n, 16))), cdy_rt.primitives.int_add(cdy_rt.primitives.int_sub(n, cdy_rt.primitives.int_mul(16, cdy_rt.primitives.int_quot(n, 16))), 1))
+def py_emit__hex(n: int, width: int) -> str:
+    digit = cdy_rt.primitives.substring(py_emit__HEX_DIGITS, cdy_rt.primitives.int_sub(n, cdy_rt.primitives.int_mul(16, cdy_rt.primitives.int_quot(n, 16))), cdy_rt.primitives.int_add(cdy_rt.primitives.int_sub(n, cdy_rt.primitives.int_mul(16, cdy_rt.primitives.int_quot(n, 16))), 1))
     if ((n < 16) and (width <= 1)):
         return digit
     else:
-        return (emit__hex(cdy_rt.primitives.int_quot(n, 16), cdy_rt.primitives.int_sub(width, 1)) + digit)
+        return (py_emit__hex(cdy_rt.primitives.int_quot(n, 16), cdy_rt.primitives.int_sub(width, 1)) + digit)
 
-def emit__py_str(s: str) -> str:
+def py_emit__py_str(s: str) -> str:
     q = ('"' if (cdy_rt.primitives.str_contains("'", s) and (not cdy_rt.primitives.str_contains('"', s))) else "'")
-    return (q + emit__escape_chars(s, q, 0, '') + q)
+    return (q + py_emit__escape_chars(s, q, 0, '') + q)
 
-def emit__escape_chars(s: str, q: str, i: int, acc: str) -> str:
+def py_emit__escape_chars(s: str, q: str, i: int, acc: str) -> str:
     while True:
         if (i == len(s)):
             return acc
         else:
-            i, acc = (cdy_rt.primitives.int_add(i, 1), (acc + emit__escape_char(cdy_rt.primitives.substring(s, i, cdy_rt.primitives.int_add(i, 1)), q)))
+            i, acc = (cdy_rt.primitives.int_add(i, 1), (acc + py_emit__escape_char(cdy_rt.primitives.substring(s, i, cdy_rt.primitives.int_add(i, 1)), q)))
             continue
 
-def emit__escape_char(ch: str, q: str) -> str:
+def py_emit__escape_char(ch: str, q: str) -> str:
     code = cdy_rt.primitives.code(ch)
     if ((ch == q) or (ch == '\\')):
         return ('\\' + ch)
@@ -5246,42 +5258,42 @@ def emit__escape_char(ch: str, q: str) -> str:
     elif (ch == '\t'):
         return '\\t'
     elif ((code < 32) or (127 <= code <= 160)):
-        return ('\\x' + emit__hex(code, 2))
+        return ('\\x' + py_emit__hex(code, 2))
     else:
         return ch
 
-def emit__spelled_in(module: str, name: str, top: str) -> str:
+def py_emit__spelled_in(module: str, name: str, top: str) -> str:
     if ((module == '') or (module == top)):
         return name
     else:
         return (module + '__' + name)
 
-def emit__spelled(module: str, name: str, env: emit__Env) -> str:
-    return emit__spelled_in(module, name, env.top)
+def py_emit__spelled(module: str, name: str, env: py_emit__Env) -> str:
+    return py_emit__spelled_in(module, name, env.top)
 
-def emit__py_global_name(module: str, name: str, top: str) -> str:
-    return emit__py_mangle(emit__spelled_in(module, name, top))
+def py_emit__py_global_name(module: str, name: str, top: str) -> str:
+    return py_emit__py_mangle(py_emit__spelled_in(module, name, top))
 
-def emit__global_py(module: str, name: str, env: emit__Env) -> str:
+def py_emit__global_py(module: str, name: str, env: py_emit__Env) -> str:
     return cdy_rt.primitives.map_get(env.globals_, core__global_key(module, name), 'String')
 
-def emit__global_names(tops: tuple[core__Top, ...], start: emit__Env) -> emit__Env:
-    return cdy_rt.primitives.list_fold((lambda env, top: emit__add_globals(emit__top_module_of(top), emit__top_names_of(top), env)), start, tops)
+def py_emit__global_names(tops: tuple[core__Top, ...], start: py_emit__Env) -> py_emit__Env:
+    return cdy_rt.primitives.list_fold((lambda env, top: py_emit__add_globals(py_emit__top_module_of(top), py_emit__top_names_of(top), env)), start, tops)
 
-def emit__add_globals(module: str, names: tuple[str, ...], start: emit__Env) -> emit__Env:
-    def _cdy_t311(env: emit__Env, name: str) -> emit__Env:
+def py_emit__add_globals(module: str, names: tuple[str, ...], start: py_emit__Env) -> py_emit__Env:
+    def _cdy_t311(env: py_emit__Env, name: str) -> py_emit__Env:
         key = core__global_key(module, name)
-        py = emit__py_global_name(module, name, env.top)
+        py = py_emit__py_global_name(module, name, env.top)
         if (cdy_rt.primitives.map_has(env.taken, py) and (not cdy_rt.primitives.map_has(env.globals_, key))):
-            return cdy_rt.primitives.fail((emit__candy_name(emit__holder(py, cdy_rt.primitives.map_keys(env.globals_), env.globals_), env) + ' and ' + emit__candy_name(key, env) + ' are one name in Python (' + py + ')'))
+            return cdy_rt.primitives.fail((py_emit__candy_name(py_emit__holder(py, cdy_rt.primitives.map_keys(env.globals_), env.globals_), env) + ' and ' + py_emit__candy_name(key, env) + ' are one name in Python (' + py + ')'))
         else:
             return env._replace(globals_=cdy_rt.primitives.map_set(env.globals_, key, py), taken=cdy_rt.primitives.map_set(env.taken, py, True))
     return cdy_rt.primitives.list_fold(_cdy_t311, start, names)
 
-def emit__holder(py: str, names: tuple[str, ...], globals_: _cdy_Mapping[str, str]) -> str:
+def py_emit__holder(py: str, names: tuple[str, ...], globals_: _cdy_Mapping[str, str]) -> str:
     return prelude__with_default(py, prelude__find((lambda n: (cdy_rt.primitives.map_get(globals_, n, 'String') == py)), names))
 
-def emit__candy_name(key: str, env: emit__Env) -> str:
+def py_emit__candy_name(key: str, env: py_emit__Env) -> str:
     parts = cdy_rt.primitives.split(key, '.')
     name = cdy_rt.primitives.at(parts, cdy_rt.primitives.int_sub(len(parts), 1))
     if ((len(parts) == 1) or (cdy_rt.primitives.at(parts, 0) == env.top)):
@@ -5289,22 +5301,22 @@ def emit__candy_name(key: str, env: emit__Env) -> str:
     else:
         return (name + ' (from module ' + cdy_rt.primitives.at(parts, 0) + ')')
 
-def emit__top_names_of(top: core__Top) -> tuple[str, ...]:
+def py_emit__top_names_of(top: core__Top) -> tuple[str, ...]:
     _cdy_t312: object = top
     if isinstance(_cdy_t312, core__TDeftSum):
         name = _cdy_t312.name
         variants = _cdy_t312.variants
-        return ((name,) + emit__variant_list_names(variants))
+        return ((name,) + py_emit__variant_list_names(variants))
     else:
-        if (emit__top_name(top) == ''):
+        if (py_emit__top_name(top) == ''):
             return ()
         else:
-            return (emit__top_name(top),)
+            return (py_emit__top_name(top),)
 
-def emit__variant_list_names(variants: tuple[core__Variant, ...]) -> tuple[str, ...]:
+def py_emit__variant_list_names(variants: tuple[core__Variant, ...]) -> tuple[str, ...]:
     return cdy_rt.primitives.list_map((lambda v: v.name), variants)
 
-def emit__top_name(top: core__Top) -> str:
+def py_emit__top_name(top: core__Top) -> str:
     _cdy_t313: object = top
     if isinstance(_cdy_t313, core__TDeft):
         name = _cdy_t313.name
@@ -5318,7 +5330,7 @@ def emit__top_name(top: core__Top) -> str:
     else:
         return ''
 
-def emit__top_module_of(top: core__Top) -> str:
+def py_emit__top_module_of(top: core__Top) -> str:
     _cdy_t314: object = top
     if isinstance(_cdy_t314, core__TDeft):
         m = _cdy_t314.module
@@ -5335,10 +5347,10 @@ def emit__top_module_of(top: core__Top) -> str:
     else:
         return ''
 
-def emit__generic_variants(tops: tuple[core__Top, ...]) -> _cdy_Mapping[str, tuple[str, ...]]:
-    return cdy_rt.primitives.list_fold((lambda m, top: emit__generic_sum(top, m)), {}, tops)
+def py_emit__generic_variants(tops: tuple[core__Top, ...]) -> _cdy_Mapping[str, tuple[str, ...]]:
+    return cdy_rt.primitives.list_fold((lambda m, top: py_emit__generic_sum(top, m)), {}, tops)
 
-def emit__generic_sum(top: core__Top, acc: _cdy_Mapping[str, tuple[str, ...]]) -> _cdy_Mapping[str, tuple[str, ...]]:
+def py_emit__generic_sum(top: core__Top, acc: _cdy_Mapping[str, tuple[str, ...]]) -> _cdy_Mapping[str, tuple[str, ...]]:
     _cdy_t315: object = top
     if isinstance(_cdy_t315, core__TDeftSum):
         module = _cdy_t315.module
@@ -5347,29 +5359,29 @@ def emit__generic_sum(top: core__Top, acc: _cdy_Mapping[str, tuple[str, ...]]) -
         if (len(tvars) == 0):
             return acc
         else:
-            return cdy_rt.primitives.list_fold((lambda m, v: cdy_rt.primitives.map_set(m, core__global_key(module, v.name), emit__generic_fields(v.fields))), acc, variants)
+            return cdy_rt.primitives.list_fold((lambda m, v: cdy_rt.primitives.map_set(m, core__global_key(module, v.name), py_emit__generic_fields(v.fields))), acc, variants)
     else:
         return acc
 
-def emit__deft_field_types(tops: tuple[core__Top, ...]) -> _cdy_Mapping[str, tuple[core__CType, ...]]:
-    return cdy_rt.primitives.list_fold((lambda m, top: emit__top_field_types(top, m)), {}, tops)
+def py_emit__deft_field_types(tops: tuple[core__Top, ...]) -> _cdy_Mapping[str, tuple[core__CType, ...]]:
+    return cdy_rt.primitives.list_fold((lambda m, top: py_emit__top_field_types(top, m)), {}, tops)
 
-def emit__top_field_types(top: core__Top, acc: _cdy_Mapping[str, tuple[core__CType, ...]]) -> _cdy_Mapping[str, tuple[core__CType, ...]]:
+def py_emit__top_field_types(top: core__Top, acc: _cdy_Mapping[str, tuple[core__CType, ...]]) -> _cdy_Mapping[str, tuple[core__CType, ...]]:
     _cdy_t316: object = top
     if isinstance(_cdy_t316, core__TDeft):
         module = _cdy_t316.module
         name = _cdy_t316.name
         fields = _cdy_t316.fields
-        return cdy_rt.primitives.map_set(acc, core__global_key(module, name), emit__field_types(fields))
+        return cdy_rt.primitives.map_set(acc, core__global_key(module, name), py_emit__field_types(fields))
     elif isinstance(_cdy_t316, core__TDeftSum):
         _cdy_module_88 = _cdy_t316.module
         _cdy_name_89 = _cdy_t316.name
         variants = _cdy_t316.variants
-        return cdy_rt.primitives.list_fold((lambda m, v: cdy_rt.primitives.map_set(m, core__global_key(_cdy_module_88, v.name), emit__field_types(v.fields))), cdy_rt.primitives.map_set(acc, core__global_key(_cdy_module_88, _cdy_name_89), cdy_rt.primitives.list_map((lambda v: core__TCon(_cdy_module_88, v.name, ())), variants)), variants)
+        return cdy_rt.primitives.list_fold((lambda m, v: cdy_rt.primitives.map_set(m, core__global_key(_cdy_module_88, v.name), py_emit__field_types(v.fields))), cdy_rt.primitives.map_set(acc, core__global_key(_cdy_module_88, _cdy_name_89), cdy_rt.primitives.list_map((lambda v: core__TCon(_cdy_module_88, v.name, ())), variants)), variants)
     else:
         return acc
 
-def emit__generic_fields(fields: tuple[tuple[str, core__CType], ...]) -> tuple[str, ...]:
+def py_emit__generic_fields(fields: tuple[tuple[str, core__CType], ...]) -> tuple[str, ...]:
     def _cdy_t318(f: tuple[str, core__CType]) -> str:
         _cdy_t317 = f
         name = _cdy_t317[0]
@@ -5379,17 +5391,17 @@ def emit__generic_fields(fields: tuple[tuple[str, core__CType], ...]) -> tuple[s
         _cdy_t319 = f
         _name = _cdy_t319[0]
         t = _cdy_t319[1]
-        return (len(emit__type_vars((t,), ())) > 0)
+        return (len(py_emit__type_vars((t,), ())) > 0)
     return cdy_rt.primitives.list_map(_cdy_t318, cdy_rt.primitives.list_filter(_cdy_t320, fields))
 
-def emit__local_py(name: str, id_: int, env: emit__Env) -> str:
+def py_emit__local_py(name: str, id_: int, env: py_emit__Env) -> str:
     if cdy_rt.primitives.map_has(env.locals_, id_):
         return cdy_rt.primitives.map_get(env.locals_, id_, 'Int')
     else:
         return cdy_rt.primitives.fail(('internal error: emit: local ' + name + ' has no Python name'))
 
-def emit__bind_locals(locs: tuple[core__Expr, ...], start: emit__Env) -> emit__Env:
-    def _cdy_t322(env: emit__Env, loc: core__Expr) -> emit__Env:
+def py_emit__bind_locals(locs: tuple[core__Expr, ...], start: py_emit__Env) -> py_emit__Env:
+    def _cdy_t322(env: py_emit__Env, loc: core__Expr) -> py_emit__Env:
         _cdy_t321: object = loc
         if isinstance(_cdy_t321, core__Local):
             name = _cdy_t321.name
@@ -5397,14 +5409,14 @@ def emit__bind_locals(locs: tuple[core__Expr, ...], start: emit__Env) -> emit__E
             if cdy_rt.primitives.map_has(env.locals_, id_):
                 return env
             else:
-                base = emit__py_mangle(name)
+                base = py_emit__py_mangle(name)
                 py = (('_cdy_' + base + '_' + str(id_)) if cdy_rt.primitives.map_has(env.taken, base) else base)
                 return env._replace(locals_=cdy_rt.primitives.map_set(env.locals_, id_, py), taken=cdy_rt.primitives.map_set(env.taken, py, True))
         else:
             return env
     return cdy_rt.primitives.list_fold(_cdy_t322, start, locs)
 
-def emit__bound_locals(stmts: tuple[lower__Stmt, ...], start: tuple[core__Expr, ...]) -> tuple[core__Expr, ...]:
+def py_emit__bound_locals(stmts: tuple[lower__Stmt, ...], start: tuple[core__Expr, ...]) -> tuple[core__Expr, ...]:
     def _cdy_t325(acc: tuple[core__Expr, ...], stmt: lower__Stmt) -> tuple[core__Expr, ...]:
         _cdy_t323: object = stmt
         if isinstance(_cdy_t323, lower__SAssign):
@@ -5417,52 +5429,52 @@ def emit__bound_locals(stmts: tuple[lower__Stmt, ...], start: tuple[core__Expr, 
         elif isinstance(_cdy_t323, lower__SIf):
             then = _cdy_t323.then
             other = _cdy_t323.other
-            return emit__bound_locals(other, emit__bound_locals(then, acc))
+            return py_emit__bound_locals(other, py_emit__bound_locals(then, acc))
         elif isinstance(_cdy_t323, lower__SMatch):
             cases = _cdy_t323.cases
             default = _cdy_t323.default
-            return emit__bound_in_cases(cases, emit__bound_in_lists(default, acc))
+            return py_emit__bound_in_cases(cases, py_emit__bound_in_lists(default, acc))
         elif isinstance(_cdy_t323, lower__SLoop):
             body = _cdy_t323.body
-            return emit__bound_locals(body, acc)
+            return py_emit__bound_locals(body, acc)
         else:
             return acc
     return cdy_rt.primitives.list_fold(_cdy_t325, start, stmts)
 
-def emit__bound_in_cases(cases: tuple[lower__Case, ...], start: tuple[core__Expr, ...]) -> tuple[core__Expr, ...]:
-    return cdy_rt.primitives.list_fold((lambda acc, c: emit__bound_locals(c.body, (acc + core__pat_locals(c.pat)))), start, cases)
+def py_emit__bound_in_cases(cases: tuple[lower__Case, ...], start: tuple[core__Expr, ...]) -> tuple[core__Expr, ...]:
+    return cdy_rt.primitives.list_fold((lambda acc, c: py_emit__bound_locals(c.body, (acc + core__pat_locals(c.pat)))), start, cases)
 
-def emit__bound_in_lists(lists: tuple[tuple[lower__Stmt, ...], ...], start: tuple[core__Expr, ...]) -> tuple[core__Expr, ...]:
-    return cdy_rt.primitives.list_fold((lambda acc, stmts: emit__bound_locals(stmts, acc)), start, lists)
+def py_emit__bound_in_lists(lists: tuple[tuple[lower__Stmt, ...], ...], start: tuple[core__Expr, ...]) -> tuple[core__Expr, ...]:
+    return cdy_rt.primitives.list_fold((lambda acc, stmts: py_emit__bound_locals(stmts, acc)), start, lists)
 
-def emit__emit_expr(e: core__Expr, env: emit__Env) -> str:
+def py_emit__emit_expr(e: core__Expr, env: py_emit__Env) -> str:
     while True:
         _cdy_t326: object = e
         if isinstance(_cdy_t326, core__Lit):
             form = _cdy_t326.form
-            return emit__emit_lit(form)
+            return py_emit__emit_lit(form)
         elif isinstance(_cdy_t326, core__Local):
             name = _cdy_t326.name
             id_ = _cdy_t326.id_
-            return emit__local_py(name, id_, env)
+            return py_emit__local_py(name, id_, env)
         elif isinstance(_cdy_t326, core__Global):
             module = _cdy_t326.module
             _cdy_name_136 = _cdy_t326.name
-            return emit__global_py(module, _cdy_name_136, env)
+            return py_emit__global_py(module, _cdy_name_136, env)
         elif isinstance(_cdy_t326, core__Prim):
             _cdy_name_137 = _cdy_t326.name
             pos = _cdy_t326.pos
             t = _cdy_t326.t
-            return emit__emit_prim(_cdy_name_137, pos, t, env)
+            return py_emit__emit_prim(_cdy_name_137, pos, t, env)
         elif isinstance(_cdy_t326, core__Call):
             callee = _cdy_t326.callee
             args = _cdy_t326.args
-            return emit__emit_call(callee, args, env)
+            return py_emit__emit_call(callee, args, env)
         elif isinstance(_cdy_t326, core__If):
             test = _cdy_t326.test
             then = _cdy_t326.then
             other = _cdy_t326.other
-            return ('(' + emit__emit_expr(then, env) + ' if ' + emit__emit_expr(test, env) + ' else ' + emit__emit_expr(other, env) + ')')
+            return ('(' + py_emit__emit_expr(then, env) + ' if ' + py_emit__emit_expr(test, env) + ' else ' + py_emit__emit_expr(other, env) + ')')
         elif isinstance(_cdy_t326, core__Do):
             return cdy_rt.primitives.fail('internal error: emit: a do inside an expression (lower should have removed it)')
         elif isinstance(_cdy_t326, core__MatchE):
@@ -5473,17 +5485,17 @@ def emit__emit_expr(e: core__Expr, env: emit__Env) -> str:
             params = _cdy_t326.params
             body = _cdy_t326.body
             _cdy_t_147 = _cdy_t326.t
-            inner = emit__bind_locals(params, env)
-            names = emit__emit_exprs(params, inner)
+            inner = py_emit__bind_locals(params, env)
+            names = py_emit__emit_exprs(params, inner)
             ps = ((cdy_rt.primitives.list_take(cdy_rt.primitives.int_sub(len(names), 1), names) + (('*' + cdy_rt.primitives.at(names, cdy_rt.primitives.int_sub(len(names), 1))),)) if core__is_variadic(_cdy_t_147) else names)
-            return ('(lambda ' + emit__comma_join(ps) + ': ' + emit__emit_expr(body, inner) + ')')
+            return ('(lambda ' + py_emit__comma_join(ps) + ': ' + py_emit__emit_expr(body, inner) + ')')
         elif isinstance(_cdy_t326, core__Tuple):
             items = _cdy_t326.items
-            strs = emit__emit_exprs(items, env)
+            strs = py_emit__emit_exprs(items, env)
             if (len(strs) == 1):
                 return ('(' + cdy_rt.primitives.at(strs, 0) + ',)')
             else:
-                return ('(' + emit__comma_join(strs) + ')')
+                return ('(' + py_emit__comma_join(strs) + ')')
         elif isinstance(_cdy_t326, core__ListOf):
             _cdy_items_153 = _cdy_t326.items
             _cdy_pos_154 = _cdy_t326.pos
@@ -5494,17 +5506,17 @@ def emit__emit_expr(e: core__Expr, env: emit__Env) -> str:
             obj = _cdy_t326.obj
             field = _cdy_t326.field
             _cdy_t_158 = _cdy_t326.t
-            return emit__emit_get(obj, field, _cdy_t_158, env)
+            return py_emit__emit_get(obj, field, _cdy_t_158, env)
         elif isinstance(_cdy_t326, core__Assoc):
             _cdy_obj_159 = _cdy_t326.obj
             fields = _cdy_t326.fields
-            return (emit__emit_obj(_cdy_obj_159, env) + '._replace(' + emit__comma_join(emit__emit_fields(fields, env)) + ')')
+            return (py_emit__emit_obj(_cdy_obj_159, env) + '._replace(' + py_emit__comma_join(py_emit__emit_fields(fields, env)) + ')')
         else:
             assert isinstance(_cdy_t326, core__Temp)
             _cdy_id__161 = _cdy_t326.id_
             return ('_cdy_t' + str(_cdy_id__161))
 
-def emit__emit_obj(obj: core__Expr, env: emit__Env) -> str:
+def py_emit__emit_obj(obj: core__Expr, env: py_emit__Env) -> str:
     _cdy_t327: object = obj
     if isinstance(_cdy_t327, core__Local):
         id_ = _cdy_t327.id_
@@ -5514,12 +5526,12 @@ def emit__emit_obj(obj: core__Expr, env: emit__Env) -> str:
             _fields = _cdy_t328[1]
             return tmp
         else:
-            return emit__emit_expr(obj, env)
+            return py_emit__emit_expr(obj, env)
     else:
-        return emit__emit_expr(obj, env)
+        return py_emit__emit_expr(obj, env)
 
-def emit__emit_get(obj: core__Expr, field: str, t: core__CType, env: emit__Env) -> str:
-    text = (emit__emit_obj(obj, env) + '.' + emit__py_mangle(field))
+def py_emit__emit_get(obj: core__Expr, field: str, t: core__CType, env: py_emit__Env) -> str:
+    text = (py_emit__emit_obj(obj, env) + '.' + py_emit__py_mangle(field))
     _cdy_t329: object = obj
     if isinstance(_cdy_t329, core__Local):
         id_ = _cdy_t329.id_
@@ -5531,16 +5543,16 @@ def emit__emit_get(obj: core__Expr, field: str, t: core__CType, env: emit__Env) 
             _cdy_t330 = cdy_rt.primitives.list_contains(field, fields)
             _cdy_t332 = _cdy_t330
         if _cdy_t332:
-            return ("_cdy_cast('" + emit__emit_type(t, env) + "', " + text + ')')
+            return ("_cdy_cast('" + py_emit__emit_type(t, env) + "', " + text + ')')
         else:
             return text
     else:
         return text
 
-def emit__emit_text(e: core__Expr, pos: form__Pos, env: emit__Env) -> str:
-    return emit__text_of(emit__emit_expr(e, env), e.t, pos, env)
+def py_emit__emit_text(e: core__Expr, pos: form__Pos, env: py_emit__Env) -> str:
+    return py_emit__text_of(py_emit__emit_expr(e, env), e.t, pos, env)
 
-def emit__text_of(x: str, t: core__CType, pos: form__Pos, env: emit__Env) -> str:
+def py_emit__text_of(x: str, t: core__CType, pos: form__Pos, env: py_emit__Env) -> str:
     _cdy_t334: object = t
     if isinstance(_cdy_t334, core__TCon):
         m = _cdy_t334.module
@@ -5556,27 +5568,27 @@ def emit__text_of(x: str, t: core__CType, pos: form__Pos, env: emit__Env) -> str
     elif (_cdy_name_184 == 'Any'):
         return ('cdy_rt.primitives.text_any(' + x + ')')
     else:
-        return emit__show_call(x, t, pos, env)
+        return py_emit__show_call(x, t, pos, env)
 
-def emit__show_call(x: str, t: core__CType, pos: form__Pos, env: emit__Env) -> str:
-    return ('cdy_rt.primitives.show(' + x + ', ' + emit__show_type(t, pos, env) + ')')
+def py_emit__show_call(x: str, t: core__CType, pos: form__Pos, env: py_emit__Env) -> str:
+    return ('cdy_rt.primitives.show(' + x + ', ' + py_emit__show_type(t, pos, env) + ')')
 
-def emit__show_type(t: core__CType, pos: form__Pos, env: emit__Env) -> str:
+def py_emit__show_type(t: core__CType, pos: form__Pos, env: py_emit__Env) -> str:
     _cdy_t335: object = t
     if isinstance(_cdy_t335, core__TCon):
         m = _cdy_t335.module
         name = _cdy_t335.name
         args = _cdy_t335.args
         key = core__global_key(m, name)
-        shown = emit__py_str(emit__show_name(m, name))
-        if emit__is_host_key(m, key, env):
+        shown = py_emit__py_str(py_emit__show_name(m, name))
+        if py_emit__is_host_key(m, key, env):
             return cdy_rt.primitives.fail((form__pos_text(pos) + ("show: a host's value can't be shown, got " + name)))
-        elif emit__holds_fn(key, env, (key,)):
+        elif py_emit__holds_fn(key, env, (key,)):
             return cdy_rt.primitives.fail((form__pos_text(pos) + ("show: a function can't be shown, and " + name + ' holds one')))
         elif (len(args) == 0):
             return shown
         else:
-            return ('(' + emit__comma_join(((shown,) + cdy_rt.primitives.list_map((lambda a: emit__show_type(a, pos, env)), args))) + ')')
+            return ('(' + py_emit__comma_join(((shown,) + cdy_rt.primitives.list_map((lambda a: py_emit__show_type(a, pos, env)), args))) + ')')
     elif isinstance(_cdy_t335, core__TFn):
         return cdy_rt.primitives.fail((form__pos_text(pos) + "show: a function can't be shown"))
     else:
@@ -5585,16 +5597,16 @@ def emit__show_type(t: core__CType, pos: form__Pos, env: emit__Env) -> str:
         _cdy_shown_199 = (('t' + cdy_rt.primitives.substring(_cdy_name_198, 1, len(_cdy_name_198))) if cdy_rt.primitives.starts_with(_cdy_name_198, '?') else _cdy_name_198)
         return cdy_rt.primitives.fail((form__pos_text(pos) + ("show: can't show a value of type " + _cdy_shown_199 + ', a type variable')))
 
-def emit__show_name(m: str, name: str) -> str:
+def py_emit__show_name(m: str, name: str) -> str:
     if (m == core__SYSTEM):
         return name
     else:
         return (m + ('.' + name))
 
-def emit__holds_fn(name: str, env: emit__Env, seen: tuple[str, ...]) -> bool:
-    return (cdy_rt.primitives.map_has(env.fields, name) and cdy_rt.primitives.list_any((lambda t: emit__field_holds_fn(t, env, seen)), cdy_rt.primitives.map_get(env.fields, name, 'String')))
+def py_emit__holds_fn(name: str, env: py_emit__Env, seen: tuple[str, ...]) -> bool:
+    return (cdy_rt.primitives.map_has(env.fields, name) and cdy_rt.primitives.list_any((lambda t: py_emit__field_holds_fn(t, env, seen)), cdy_rt.primitives.map_get(env.fields, name, 'String')))
 
-def emit__field_holds_fn(t: core__CType, env: emit__Env, seen: tuple[str, ...]) -> bool:
+def py_emit__field_holds_fn(t: core__CType, env: py_emit__Env, seen: tuple[str, ...]) -> bool:
     _cdy_t336: object = t
     if isinstance(_cdy_t336, core__TFn):
         return True
@@ -5603,76 +5615,76 @@ def emit__field_holds_fn(t: core__CType, env: emit__Env, seen: tuple[str, ...]) 
         n = _cdy_t336.name
         args = _cdy_t336.args
         key = core__global_key(m, n)
-        return (cdy_rt.primitives.list_any((lambda a: emit__field_holds_fn(a, env, seen)), args) or ((not cdy_rt.primitives.list_contains(key, seen)) and emit__holds_fn(key, env, (seen + (key,)))))
+        return (cdy_rt.primitives.list_any((lambda a: py_emit__field_holds_fn(a, env, seen)), args) or ((not cdy_rt.primitives.list_contains(key, seen)) and py_emit__holds_fn(key, env, (seen + (key,)))))
     else:
         return False
 
-def emit__field_show_type(t: core__CType, env: emit__Env) -> str:
+def py_emit__field_show_type(t: core__CType, env: py_emit__Env) -> str:
     _cdy_t337: object = t
     if isinstance(_cdy_t337, core__TCon):
         m = _cdy_t337.module
         name = _cdy_t337.name
         args = _cdy_t337.args
-        shown = emit__py_str(emit__show_name(m, name))
+        shown = py_emit__py_str(py_emit__show_name(m, name))
         if (len(args) == 0):
             return shown
         else:
-            return ('(' + emit__comma_join(((shown,) + cdy_rt.primitives.list_map((lambda a: emit__field_show_type(a, env)), args))) + ')')
+            return ('(' + py_emit__comma_join(((shown,) + cdy_rt.primitives.list_map((lambda a: py_emit__field_show_type(a, env)), args))) + ')')
     elif isinstance(_cdy_t337, core__TFn):
-        return emit__py_str('Fn')
+        return py_emit__py_str('Fn')
     else:
         assert isinstance(_cdy_t337, core__TVar)
         _cdy_name_221 = _cdy_t337.name
-        return emit__py_str(("'" + _cdy_name_221))
+        return py_emit__py_str(("'" + _cdy_name_221))
 
-def emit__register_line(module: str, name: str, tvars: tuple[str, ...], fields: tuple[tuple[str, core__CType], ...], level: int, env: emit__Env) -> str:
-    _cdy_t340 = emit__global_py(module, name, env)
-    _cdy_t341 = emit__py_str(name)
-    _cdy_t342 = emit__py_tuple(cdy_rt.primitives.list_map(emit__py_str, tvars))
+def py_emit__register_line(module: str, name: str, tvars: tuple[str, ...], fields: tuple[tuple[str, core__CType], ...], level: int, env: py_emit__Env) -> str:
+    _cdy_t340 = py_emit__global_py(module, name, env)
+    _cdy_t341 = py_emit__py_str(name)
+    _cdy_t342 = py_emit__py_tuple(cdy_rt.primitives.list_map(py_emit__py_str, tvars))
     def _cdy_t339(f: tuple[str, core__CType]) -> str:
         _cdy_t338 = f
         _name = _cdy_t338[0]
         t = _cdy_t338[1]
-        return emit__field_show_type(t, env)
-    return emit__line(level, ('cdy_rt.primitives.register_type(' + _cdy_t340 + ', ' + _cdy_t341 + ', ' + _cdy_t342 + ', ' + emit__py_tuple(cdy_rt.primitives.list_map(_cdy_t339, fields)) + ')'))
+        return py_emit__field_show_type(t, env)
+    return py_emit__line(level, ('cdy_rt.primitives.register_type(' + _cdy_t340 + ', ' + _cdy_t341 + ', ' + _cdy_t342 + ', ' + py_emit__py_tuple(cdy_rt.primitives.list_map(_cdy_t339, fields)) + ')'))
 
-def emit__py_tuple(items: tuple[str, ...]) -> str:
+def py_emit__py_tuple(items: tuple[str, ...]) -> str:
     if (len(items) == 1):
         return ('(' + cdy_rt.primitives.at(items, 0) + ',)')
     else:
-        return ('(' + emit__comma_join(items) + ')')
+        return ('(' + py_emit__comma_join(items) + ')')
 
-def emit__emit_fields(fields: tuple[tuple[str, core__Expr], ...], env: emit__Env) -> tuple[str, ...]:
+def py_emit__emit_fields(fields: tuple[tuple[str, core__Expr], ...], env: py_emit__Env) -> tuple[str, ...]:
     def _cdy_t344(fv: tuple[str, core__Expr]) -> str:
         _cdy_t343 = fv
         f = _cdy_t343[0]
         v = _cdy_t343[1]
-        return (emit__py_mangle(f) + '=' + emit__emit_expr(v, env))
+        return (py_emit__py_mangle(f) + '=' + py_emit__emit_expr(v, env))
     return cdy_rt.primitives.list_map(_cdy_t344, fields)
 
-def emit__emit_exprs(exprs: tuple[core__Expr, ...], env: emit__Env) -> tuple[str, ...]:
-    return cdy_rt.primitives.list_map((lambda e: emit__emit_expr(e, env)), exprs)
+def py_emit__emit_exprs(exprs: tuple[core__Expr, ...], env: py_emit__Env) -> tuple[str, ...]:
+    return cdy_rt.primitives.list_map((lambda e: py_emit__emit_expr(e, env)), exprs)
 
-def emit__no_suffix(s: str) -> str:
+def py_emit__no_suffix(s: str) -> str:
     return cdy_rt.primitives.substring(s, 0, cdy_rt.primitives.int_sub(len(s), 1))
 
-def emit__emit_lit(form: form__Form) -> str:
+def py_emit__emit_lit(form: form__Form) -> str:
     _cdy_t345: object = form
     if isinstance(_cdy_t345, form__Txt):
         v = _cdy_t345.val
-        return emit__py_str(v)
+        return py_emit__py_str(v)
     elif isinstance(_cdy_t345, form__CharLit):
         _cdy_v_243 = _cdy_t345.val
-        return emit__py_str(_cdy_v_243)
+        return py_emit__py_str(_cdy_v_243)
     elif isinstance(_cdy_t345, form__IntLit):
         _cdy_v_244 = _cdy_t345.val
         return str(_cdy_v_244)
     elif isinstance(_cdy_t345, form__LongLit):
         _cdy_v_245 = _cdy_t345.val
-        return emit__no_suffix(cdy_rt.primitives.show(_cdy_v_245, 'Long'))
+        return py_emit__no_suffix(cdy_rt.primitives.show(_cdy_v_245, 'Long'))
     elif isinstance(_cdy_t345, form__ByteLit):
         _cdy_v_246 = _cdy_t345.val
-        return emit__no_suffix(cdy_rt.primitives.show(_cdy_v_246, 'Byte'))
+        return py_emit__no_suffix(cdy_rt.primitives.show(_cdy_v_246, 'Byte'))
     elif isinstance(_cdy_t345, form__FloatLit):
         _cdy_v_247 = _cdy_t345.val
         return cdy_rt.primitives.show(cdy_rt.primitives.num_to_double(_cdy_v_247), 'Double')
@@ -5688,31 +5700,33 @@ def emit__emit_lit(form: form__Form) -> str:
     else:
         return cdy_rt.primitives.fail('internal error: emit: not a literal')
 
-def emit__emit_prim(name: str, pos: form__Pos, t: core__CType, env: emit__Env) -> str:
+def py_emit__emit_prim(name: str, pos: form__Pos, t: core__CType, env: py_emit__Env) -> str:
     if (name == 'show'):
         _cdy_t346: object = t
         if isinstance(_cdy_t346, core__TFn):
             params = _cdy_t346.params
-            return ('(lambda _cdy_x: ' + emit__show_call('_cdy_x', cdy_rt.primitives.at(params, 0), pos, env) + ')')
+            return ('(lambda _cdy_x: ' + py_emit__show_call('_cdy_x', cdy_rt.primitives.at(params, 0), pos, env) + ')')
         else:
             return cdy_rt.primitives.fail((form__pos_text(pos) + "show: its type isn't known here"))
     elif (name == 'text'):
         _cdy_t347: object = t
         if isinstance(_cdy_t347, core__TFn):
             _cdy_params_255 = _cdy_t347.params
-            return ('(lambda _cdy_x: ' + emit__text_of('_cdy_x', cdy_rt.primitives.at(_cdy_params_255, 0), pos, env) + ')')
+            return ('(lambda _cdy_x: ' + py_emit__text_of('_cdy_x', cdy_rt.primitives.at(_cdy_params_255, 0), pos, env) + ')')
         else:
             return cdy_rt.primitives.fail((form__pos_text(pos) + "text: its type isn't known here"))
     elif cdy_rt.primitives.list_contains(core__spelling_kind(env.spellings, name), core__TYPED_KINDS):
         return core__spelling_py(env.spellings, name)
-    elif (emit__checked_op(name, emit__value_size(t)) != ''):
-        return emit__checked_op(name, emit__value_size(t))
+    elif (py_emit__value_arity(t) > 2):
+        return py_emit__operator_lambda(name, t, env)
+    elif (py_emit__checked_op(name, py_emit__value_size(t)) != ''):
+        return py_emit__checked_op(name, py_emit__value_size(t))
     elif (core__spelling_value(env.spellings, name) != ''):
         return core__spelling_value(env.spellings, name)
     else:
         return cdy_rt.primitives.fail((form__pos_text(pos) + ('the operator ' + name + " can't be used as a value, for now; wrap it in a fn")))
 
-def emit__int_size(t: core__CType) -> str:
+def py_emit__int_size(t: core__CType) -> str:
     _cdy_t348: object = t
     if isinstance(_cdy_t348, core__TCon):
         m = _cdy_t348.module
@@ -5734,7 +5748,7 @@ def emit__int_size(t: core__CType) -> str:
     else:
         return ''
 
-def emit__checked_op(name: str, size: str) -> str:
+def py_emit__checked_op(name: str, size: str) -> str:
     op = ('add' if (name == '+') else ('sub' if (name == '-') else ('mul' if (name == '*') else ('quot' if (name == 'quot') else ('mod' if (name == 'mod') else ('div' if (name == '/') else ''))))))
     if (op == 'div'):
         if (size == 'float'):
@@ -5750,79 +5764,97 @@ def emit__checked_op(name: str, size: str) -> str:
     else:
         return ('cdy_rt.primitives.' + size + '_' + op)
 
-def emit__value_size(t: core__CType) -> str:
+def py_emit__value_arity(t: core__CType) -> int:
     _cdy_t349: object = t
     if isinstance(_cdy_t349, core__TFn):
         params = _cdy_t349.params
+        return len(params)
+    else:
+        return 0
+
+def py_emit__operator_lambda(name: str, t: core__CType, env: py_emit__Env) -> str:
+    _cdy_t350: object = t
+    if isinstance(_cdy_t350, core__TFn):
+        params = _cdy_t350.params
+        names = cdy_rt.primitives.list_map((lambda i: ('_cdy_a' + str(i))), cdy_rt.primitives.list_range(0, len(params)))
+        args = cdy_rt.primitives.list_map((lambda p: core__Local('_', 0, form__NOWHERE, p)), params)
+        return ('(lambda ' + py_emit__comma_join(names) + ': ' + py_emit__emit_prim_call(name, args, names, env) + ')')
+    else:
+        return cdy_rt.primitives.fail("internal error: emit: an operator's value that isn't a function")
+
+def py_emit__value_size(t: core__CType) -> str:
+    _cdy_t351: object = t
+    if isinstance(_cdy_t351, core__TFn):
+        params = _cdy_t351.params
         if (len(params) > 0):
-            return emit__int_size(cdy_rt.primitives.at(params, 0))
+            return py_emit__int_size(cdy_rt.primitives.at(params, 0))
         else:
             return ''
     else:
         return ''
 
-def emit__emit_call(callee: core__Expr, args: tuple[core__Expr, ...], env: emit__Env) -> str:
-    strs = emit__emit_exprs(args, env)
-    _cdy_t350: object = callee
-    if isinstance(_cdy_t350, core__Prim):
-        name = _cdy_t350.name
-        pos = _cdy_t350.pos
+def py_emit__emit_call(callee: core__Expr, args: tuple[core__Expr, ...], env: py_emit__Env) -> str:
+    strs = py_emit__emit_exprs(args, env)
+    _cdy_t352: object = callee
+    if isinstance(_cdy_t352, core__Prim):
+        name = _cdy_t352.name
+        pos = _cdy_t352.pos
         if (name == 'text'):
-            return emit__emit_text(cdy_rt.primitives.at(args, 0), pos, env)
+            return py_emit__emit_text(cdy_rt.primitives.at(args, 0), pos, env)
         elif (name == 'show'):
-            return emit__show_call(cdy_rt.primitives.at(strs, 0), cdy_rt.primitives.at(args, 0).t, pos, env)
+            return py_emit__show_call(cdy_rt.primitives.at(strs, 0), cdy_rt.primitives.at(args, 0).t, pos, env)
         else:
-            return emit__emit_prim_call(name, args, strs, env)
+            return py_emit__emit_prim_call(name, args, strs, env)
     else:
-        return (emit__emit_expr(callee, env) + '(' + emit__comma_join(strs) + ')')
+        return (py_emit__emit_expr(callee, env) + '(' + py_emit__comma_join(strs) + ')')
 
-def emit__is_tup(t: core__CType) -> bool:
-    _cdy_t351: object = t
-    if isinstance(_cdy_t351, core__TCon):
-        m = _cdy_t351.module
-        name = _cdy_t351.name
+def py_emit__is_tup(t: core__CType) -> bool:
+    _cdy_t353: object = t
+    if isinstance(_cdy_t353, core__TCon):
+        m = _cdy_t353.module
+        name = _cdy_t353.name
         return ((m == 'system') and (name == 'Tup'))
     else:
         return False
 
-def emit__key_type(t: core__CType, env: emit__Env) -> str:
-    if emit__showable(t, env):
-        return (', ' + emit__show_type(t, form__NOWHERE, env))
+def py_emit__key_type(t: core__CType, env: py_emit__Env) -> str:
+    if py_emit__showable(t, env):
+        return (', ' + py_emit__show_type(t, form__NOWHERE, env))
     else:
         return ''
 
-def emit__showable(t: core__CType, env: emit__Env) -> bool:
-    _cdy_t352: object = t
-    if isinstance(_cdy_t352, core__TCon):
-        m = _cdy_t352.module
-        name = _cdy_t352.name
-        args = _cdy_t352.args
-        return ((not emit__holds_fn(core__global_key(m, name), env, (core__global_key(m, name),))) and cdy_rt.primitives.list_all((lambda a: emit__showable(a, env)), args))
+def py_emit__showable(t: core__CType, env: py_emit__Env) -> bool:
+    _cdy_t354: object = t
+    if isinstance(_cdy_t354, core__TCon):
+        m = _cdy_t354.module
+        name = _cdy_t354.name
+        args = _cdy_t354.args
+        return ((not py_emit__holds_fn(core__global_key(m, name), env, (core__global_key(m, name),))) and cdy_rt.primitives.list_all((lambda a: py_emit__showable(a, env)), args))
     else:
         return False
 
-def emit__emit_prim_call(name: str, args: tuple[core__Expr, ...], strs: tuple[str, ...], env: emit__Env) -> str:
+def py_emit__emit_prim_call(name: str, args: tuple[core__Expr, ...], strs: tuple[str, ...], env: py_emit__Env) -> str:
     kind = core__spelling_kind(env.spellings, name)
     py = core__spelling_py(env.spellings, name)
     op = (' ' + py + ' ')
-    if (emit__checked_op(name, emit__int_size(cdy_rt.primitives.at(args, 0).t)) != ''):
-        f = emit__checked_op(name, emit__int_size(cdy_rt.primitives.at(args, 0).t))
+    if (py_emit__checked_op(name, py_emit__int_size(cdy_rt.primitives.at(args, 0).t)) != ''):
+        f = py_emit__checked_op(name, py_emit__int_size(cdy_rt.primitives.at(args, 0).t))
         return cdy_rt.primitives.list_fold((lambda acc, s: (f + '(' + acc + ', ' + s + ')')), cdy_rt.primitives.at(strs, 0), cdy_rt.primitives.list_drop(1, strs))
     elif cdy_rt.primitives.list_contains(kind, ('binop', 'compare', 'boolop')):
         return ('(' + cdy_rt.primitives.join(strs, op) + ')')
     elif (kind == 'unary'):
         return ('(' + py + ' ' + cdy_rt.primitives.at(strs, 0) + ')')
     elif (name == 'map.at'):
-        return (py + '(' + emit__comma_join(strs) + emit__key_type(cdy_rt.primitives.at(args, 1).t, env) + ')')
-    elif ((kind == 'index') and emit__is_tup(cdy_rt.primitives.at(args, 0).t)):
+        return (py + '(' + py_emit__comma_join(strs) + py_emit__key_type(cdy_rt.primitives.at(args, 1).t, env) + ')')
+    elif ((kind == 'index') and py_emit__is_tup(cdy_rt.primitives.at(args, 0).t)):
         return (cdy_rt.primitives.at(strs, 0) + '[' + cdy_rt.primitives.at(strs, 1) + ']')
     else:
-        return (py + '(' + emit__comma_join(strs) + ')')
+        return (py + '(' + py_emit__comma_join(strs) + ')')
 
-def emit__emit_type(t: core__CType, env: emit__Env) -> str:
-    _cdy_t353: object = t
-    if isinstance(_cdy_t353, core__TVar):
-        name = _cdy_t353.name
+def py_emit__emit_type(t: core__CType, env: py_emit__Env) -> str:
+    _cdy_t355: object = t
+    if isinstance(_cdy_t355, core__TVar):
+        name = _cdy_t355.name
         if cdy_rt.primitives.starts_with(name, '?'):
             return '_cdy_Any'
         elif (core__constraint_of(name) == 'integer'):
@@ -5830,147 +5862,147 @@ def emit__emit_type(t: core__CType, env: emit__Env) -> str:
         elif (core__constraint_of(name) == 'float'):
             return 'float'
         else:
-            return emit__py_mangle(core__tvar_base(name))
-    elif isinstance(_cdy_t353, core__TFn):
-        params = _cdy_t353.params
-        ret = _cdy_t353.ret
+            return py_emit__py_mangle(core__tvar_base(name))
+    elif isinstance(_cdy_t355, core__TFn):
+        params = _cdy_t355.params
+        ret = _cdy_t355.ret
         if core__is_variadic(t):
-            return ('_cdy_Callable[..., ' + emit__emit_type(ret, env) + ']')
+            return ('_cdy_Callable[..., ' + py_emit__emit_type(ret, env) + ']')
         else:
-            return ('_cdy_Callable[[' + emit__comma_join(emit__emit_types(params, env)) + '], ' + emit__emit_type(ret, env) + ']')
+            return ('_cdy_Callable[[' + py_emit__comma_join(py_emit__emit_types(params, env)) + '], ' + py_emit__emit_type(ret, env) + ']')
     else:
-        assert isinstance(_cdy_t353, core__TCon)
-        m = _cdy_t353.module
-        _cdy_name_297 = _cdy_t353.name
-        args = _cdy_t353.args
+        assert isinstance(_cdy_t355, core__TCon)
+        m = _cdy_t355.module
+        _cdy_name_307 = _cdy_t355.name
+        args = _cdy_t355.args
         if (m == core__SYSTEM):
-            return emit__emit_tcon(_cdy_name_297, emit__emit_types(args, env), env.spellings)
-        elif emit__is_host_key(m, core__global_key(m, _cdy_name_297), env):
-            return emit__emit_tcon(core__global_key(m, _cdy_name_297), emit__emit_types(args, env), env.spellings)
+            return py_emit__emit_tcon(_cdy_name_307, py_emit__emit_types(args, env), env.spellings)
+        elif py_emit__is_host_key(m, core__global_key(m, _cdy_name_307), env):
+            return py_emit__emit_tcon(core__global_key(m, _cdy_name_307), py_emit__emit_types(args, env), env.spellings)
         else:
-            return emit__emit_tcon(emit__spelled(m, _cdy_name_297, env), emit__emit_types(args, env), {})
+            return py_emit__emit_tcon(py_emit__spelled(m, _cdy_name_307, env), py_emit__emit_types(args, env), {})
 
-def emit__is_host_key(m: str, key: str, env: emit__Env) -> bool:
+def py_emit__is_host_key(m: str, key: str, env: py_emit__Env) -> bool:
     return ((m != core__SYSTEM) and (m != '') and (core__spelling_kind(env.spellings, key) == 'type'))
 
-def emit__emit_types(types: tuple[core__CType, ...], env: emit__Env) -> tuple[str, ...]:
-    return cdy_rt.primitives.list_map((lambda t: emit__emit_type(t, env)), types)
+def py_emit__emit_types(types: tuple[core__CType, ...], env: py_emit__Env) -> tuple[str, ...]:
+    return cdy_rt.primitives.list_map((lambda t: py_emit__emit_type(t, env)), types)
 
-def emit__emit_tcon(name: str, args: tuple[str, ...], spellings: _cdy_Mapping[str, tuple[str, str, str]]) -> str:
+def py_emit__emit_tcon(name: str, args: tuple[str, ...], spellings: _cdy_Mapping[str, tuple[str, str, str]]) -> str:
     if (core__spelling_kind(spellings, name) == 'type'):
-        return cdy_rt.primitives.replace(core__spelling_py(spellings, name), '{}', emit__comma_join(args))
+        return cdy_rt.primitives.replace(core__spelling_py(spellings, name), '{}', py_emit__comma_join(args))
     elif (name == 'Tup'):
-        return ('tuple[' + emit__comma_join(args) + ']')
+        return ('tuple[' + py_emit__comma_join(args) + ']')
     elif (len(args) == 0):
-        return emit__py_mangle(name)
+        return py_emit__py_mangle(name)
     else:
-        return (emit__py_mangle(name) + '[' + emit__comma_join(args) + ']')
+        return (py_emit__py_mangle(name) + '[' + py_emit__comma_join(args) + ']')
 
-def emit__type_vars(types: tuple[core__CType, ...], start: tuple[str, ...]) -> tuple[str, ...]:
-    def _cdy_t355(acc: tuple[str, ...], t: core__CType) -> tuple[str, ...]:
-        _cdy_t354: object = t
-        if isinstance(_cdy_t354, core__TVar):
-            name = _cdy_t354.name
+def py_emit__type_vars(types: tuple[core__CType, ...], start: tuple[str, ...]) -> tuple[str, ...]:
+    def _cdy_t357(acc: tuple[str, ...], t: core__CType) -> tuple[str, ...]:
+        _cdy_t356: object = t
+        if isinstance(_cdy_t356, core__TVar):
+            name = _cdy_t356.name
             if cdy_rt.primitives.list_contains(name, acc):
                 return acc
             else:
                 return (acc + (name,))
-        elif isinstance(_cdy_t354, core__TCon):
-            args = _cdy_t354.args
-            return emit__type_vars(args, acc)
+        elif isinstance(_cdy_t356, core__TCon):
+            args = _cdy_t356.args
+            return py_emit__type_vars(args, acc)
         else:
-            assert isinstance(_cdy_t354, core__TFn)
-            params = _cdy_t354.params
-            ret = _cdy_t354.ret
-            return emit__type_vars((params + (ret,)), acc)
-    return cdy_rt.primitives.list_fold(_cdy_t355, start, types)
+            assert isinstance(_cdy_t356, core__TFn)
+            params = _cdy_t356.params
+            ret = _cdy_t356.ret
+            return py_emit__type_vars((params + (ret,)), acc)
+    return cdy_rt.primitives.list_fold(_cdy_t357, start, types)
 
-def emit__emit_stmt(s: lower__Stmt, level: int, env: emit__Env) -> str:
-    _cdy_t356: object = s
-    if isinstance(_cdy_t356, lower__SRecord):
-        m = _cdy_t356.module
-        name = _cdy_t356.name
-        tvars = _cdy_t356.tvars
-        fields = _cdy_t356.fields
-        checked = emit__check_py_fields(('deft ' + emit__candy_name(core__global_key(m, name), env)), fields, {})
-        return ('\n' + emit__line(level, ('class ' + emit__global_py(m, name, env) + emit__type_params(tvars) + '(_cdy_NamedTuple):')) + emit__emit_record_fields(fields, cdy_rt.primitives.int_add(level, 1), env) + emit__eq_methods(cdy_rt.primitives.int_add(level, 1)) + emit__register_line(m, name, tvars, fields, level, env))
-    elif isinstance(_cdy_t356, lower__SSum):
-        _cdy_m_324 = _cdy_t356.module
-        _cdy_name_325 = _cdy_t356.name
-        _cdy_tvars_326 = _cdy_t356.tvars
-        variants = _cdy_t356.variants
-        return (emit__emit_variants(_cdy_m_324, _cdy_name_325, variants, _cdy_tvars_326, level, env) + emit__line(level, ('type ' + emit__global_py(_cdy_m_324, _cdy_name_325, env) + emit__type_params(_cdy_tvars_326) + ' = ' + cdy_rt.primitives.join(emit__variant_refs(_cdy_m_324, variants, _cdy_tvars_326, env), ' | '))))
-    elif isinstance(_cdy_t356, lower__SMatch):
-        temp = _cdy_t356.temp
-        subject = _cdy_t356.subject
-        cases = _cdy_t356.cases
-        default = _cdy_t356.default
-        t = emit__emit_expr(temp, env)
-        val = emit__emit_expr(subject, env)
-        generic = cdy_rt.primitives.map_has(env.generic, emit__case_key(cdy_rt.primitives.at(cases, 0)))
-        typed = (generic or cdy_rt.primitives.list_any((lambda c: (emit__case_key(c) == '')), cases))
-        return (emit__line(level, ((t + ' = ' + val) if typed else (t + ': object = ' + val))) + emit__emit_match(t, cases, default, ((not typed) and (len(default) == 0)), 'if', level, env, subject, 0))
-    elif isinstance(_cdy_t356, lower__SLoop):
-        body = _cdy_t356.body
-        return (emit__line(level, 'while True:') + emit__emit_block(body, cdy_rt.primitives.int_add(level, 1), env))
-    elif isinstance(_cdy_t356, lower__SRebind):
-        targets = _cdy_t356.targets
-        vals = _cdy_t356.vals
-        return emit__line(level, ((emit__emit_expr(cdy_rt.primitives.at(targets, 0), env) + ' = ' + emit__emit_expr(cdy_rt.primitives.at(vals, 0), env)) if (len(targets) == 1) else (emit__comma_join(emit__emit_exprs(targets, env)) + ' = (' + emit__comma_join(emit__emit_exprs(vals, env)) + ')')))
-    elif isinstance(_cdy_t356, lower__SContinue):
-        return emit__line(level, 'continue')
-    elif isinstance(_cdy_t356, lower__SAssign):
-        target = _cdy_t356.target
-        _cdy_val_341 = _cdy_t356.val
-        return emit__line(level, (emit__emit_expr(target, env) + emit__lambda_annotation(target, _cdy_val_341, env) + ' = ' + emit__emit_expr(_cdy_val_341, env)))
-    elif isinstance(_cdy_t356, lower__SDefAssign):
-        _cdy_m_342 = _cdy_t356.module
-        _cdy_name_343 = _cdy_t356.name
-        _cdy_val_344 = _cdy_t356.val
-        _cdy_t_345 = _cdy_t356.t
-        return emit__line(level, (emit__global_py(_cdy_m_342, _cdy_name_343, env) + ': ' + emit__emit_type(_cdy_t_345, env) + ' = ' + emit__emit_expr(_cdy_val_344, env)))
-    elif isinstance(_cdy_t356, lower__SExpr):
-        e = _cdy_t356.expr
-        return emit__line(level, emit__emit_expr(e, env))
-    elif isinstance(_cdy_t356, lower__SReturn):
-        _cdy_e_347 = _cdy_t356.val
-        return emit__line(level, ('return ' + emit__emit_expr(_cdy_e_347, env)))
-    elif isinstance(_cdy_t356, lower__SIf):
-        test = _cdy_t356.test
-        then = _cdy_t356.then
-        other = _cdy_t356.other
-        return emit__emit_if('if', test, then, other, level, env)
-    elif isinstance(_cdy_t356, lower__SFunc):
-        _cdy_m_351 = _cdy_t356.module
-        _cdy_name_352 = _cdy_t356.name
-        params = _cdy_t356.params
-        _cdy_body_354 = _cdy_t356.body
-        _cdy_t_355 = _cdy_t356.t
-        return emit__emit_func(_cdy_m_351, _cdy_name_352, params, _cdy_body_354, _cdy_t_355, level, env)
+def py_emit__emit_stmt(s: lower__Stmt, level: int, env: py_emit__Env) -> str:
+    _cdy_t358: object = s
+    if isinstance(_cdy_t358, lower__SRecord):
+        m = _cdy_t358.module
+        name = _cdy_t358.name
+        tvars = _cdy_t358.tvars
+        fields = _cdy_t358.fields
+        checked = py_emit__check_py_fields(('deft ' + py_emit__candy_name(core__global_key(m, name), env)), fields, {})
+        return ('\n' + py_emit__line(level, ('class ' + py_emit__global_py(m, name, env) + py_emit__type_params(tvars) + '(_cdy_NamedTuple):')) + py_emit__emit_record_fields(fields, cdy_rt.primitives.int_add(level, 1), env) + py_emit__eq_methods(cdy_rt.primitives.int_add(level, 1)) + py_emit__register_line(m, name, tvars, fields, level, env))
+    elif isinstance(_cdy_t358, lower__SSum):
+        _cdy_m_334 = _cdy_t358.module
+        _cdy_name_335 = _cdy_t358.name
+        _cdy_tvars_336 = _cdy_t358.tvars
+        variants = _cdy_t358.variants
+        return (py_emit__emit_variants(_cdy_m_334, _cdy_name_335, variants, _cdy_tvars_336, level, env) + py_emit__line(level, ('type ' + py_emit__global_py(_cdy_m_334, _cdy_name_335, env) + py_emit__type_params(_cdy_tvars_336) + ' = ' + cdy_rt.primitives.join(py_emit__variant_refs(_cdy_m_334, variants, _cdy_tvars_336, env), ' | '))))
+    elif isinstance(_cdy_t358, lower__SMatch):
+        temp = _cdy_t358.temp
+        subject = _cdy_t358.subject
+        cases = _cdy_t358.cases
+        default = _cdy_t358.default
+        t = py_emit__emit_expr(temp, env)
+        val = py_emit__emit_expr(subject, env)
+        generic = cdy_rt.primitives.map_has(env.generic, py_emit__case_key(cdy_rt.primitives.at(cases, 0)))
+        typed = (generic or cdy_rt.primitives.list_any((lambda c: (py_emit__case_key(c) == '')), cases))
+        return (py_emit__line(level, ((t + ' = ' + val) if typed else (t + ': object = ' + val))) + py_emit__emit_match(t, cases, default, ((not typed) and (len(default) == 0)), 'if', level, env, subject, 0))
+    elif isinstance(_cdy_t358, lower__SLoop):
+        body = _cdy_t358.body
+        return (py_emit__line(level, 'while True:') + py_emit__emit_block(body, cdy_rt.primitives.int_add(level, 1), env))
+    elif isinstance(_cdy_t358, lower__SRebind):
+        targets = _cdy_t358.targets
+        vals = _cdy_t358.vals
+        return py_emit__line(level, ((py_emit__emit_expr(cdy_rt.primitives.at(targets, 0), env) + ' = ' + py_emit__emit_expr(cdy_rt.primitives.at(vals, 0), env)) if (len(targets) == 1) else (py_emit__comma_join(py_emit__emit_exprs(targets, env)) + ' = (' + py_emit__comma_join(py_emit__emit_exprs(vals, env)) + ')')))
+    elif isinstance(_cdy_t358, lower__SContinue):
+        return py_emit__line(level, 'continue')
+    elif isinstance(_cdy_t358, lower__SAssign):
+        target = _cdy_t358.target
+        _cdy_val_351 = _cdy_t358.val
+        return py_emit__line(level, (py_emit__emit_expr(target, env) + py_emit__lambda_annotation(target, _cdy_val_351, env) + ' = ' + py_emit__emit_expr(_cdy_val_351, env)))
+    elif isinstance(_cdy_t358, lower__SDefAssign):
+        _cdy_m_352 = _cdy_t358.module
+        _cdy_name_353 = _cdy_t358.name
+        _cdy_val_354 = _cdy_t358.val
+        _cdy_t_355 = _cdy_t358.t
+        return py_emit__line(level, (py_emit__global_py(_cdy_m_352, _cdy_name_353, env) + ': ' + py_emit__emit_type(_cdy_t_355, env) + ' = ' + py_emit__emit_expr(_cdy_val_354, env)))
+    elif isinstance(_cdy_t358, lower__SExpr):
+        e = _cdy_t358.expr
+        return py_emit__line(level, py_emit__emit_expr(e, env))
+    elif isinstance(_cdy_t358, lower__SReturn):
+        _cdy_e_357 = _cdy_t358.val
+        return py_emit__line(level, ('return ' + py_emit__emit_expr(_cdy_e_357, env)))
+    elif isinstance(_cdy_t358, lower__SIf):
+        test = _cdy_t358.test
+        then = _cdy_t358.then
+        other = _cdy_t358.other
+        return py_emit__emit_if('if', test, then, other, level, env)
+    elif isinstance(_cdy_t358, lower__SFunc):
+        _cdy_m_361 = _cdy_t358.module
+        _cdy_name_362 = _cdy_t358.name
+        params = _cdy_t358.params
+        _cdy_body_364 = _cdy_t358.body
+        _cdy_t_365 = _cdy_t358.t
+        return py_emit__emit_func(_cdy_m_361, _cdy_name_362, params, _cdy_body_364, _cdy_t_365, level, env)
     else:
-        assert isinstance(_cdy_t356, lower__SLocalFunc)
-        _cdy_target_356 = _cdy_t356.target
-        _cdy_params_357 = _cdy_t356.params
-        _cdy_body_358 = _cdy_t356.body
-        _cdy_t_359 = _cdy_t356.t
-        inner = emit__bind_locals((_cdy_params_357 + emit__bound_locals(_cdy_body_358, ())), env)
-        _cdy_t357: object = _cdy_t_359
-        if isinstance(_cdy_t357, core__TFn):
-            types = _cdy_t357.params
-            ret = _cdy_t357.ret
-            return (emit__line(level, ('def ' + emit__emit_expr(_cdy_target_356, env) + '(' + emit__comma_join(emit__emit_params(_cdy_params_357, types, inner, ())) + ') -> ' + emit__emit_type(ret, env) + ':')) + emit__emit_block(_cdy_body_358, cdy_rt.primitives.int_add(level, 1), inner))
+        assert isinstance(_cdy_t358, lower__SLocalFunc)
+        _cdy_target_366 = _cdy_t358.target
+        _cdy_params_367 = _cdy_t358.params
+        _cdy_body_368 = _cdy_t358.body
+        _cdy_t_369 = _cdy_t358.t
+        inner = py_emit__bind_locals((_cdy_params_367 + py_emit__bound_locals(_cdy_body_368, ())), env)
+        _cdy_t359: object = _cdy_t_369
+        if isinstance(_cdy_t359, core__TFn):
+            types = _cdy_t359.params
+            ret = _cdy_t359.ret
+            return (py_emit__line(level, ('def ' + py_emit__emit_expr(_cdy_target_366, env) + '(' + py_emit__comma_join(py_emit__emit_params(_cdy_params_367, types, inner, ())) + ') -> ' + py_emit__emit_type(ret, env) + ':')) + py_emit__emit_block(_cdy_body_368, cdy_rt.primitives.int_add(level, 1), inner))
         else:
-            return (emit__line(level, ('def ' + emit__emit_expr(_cdy_target_356, env) + '(' + emit__comma_join(emit__emit_any_params(_cdy_params_357, inner)) + ') -> _cdy_Any:')) + emit__emit_block(_cdy_body_358, cdy_rt.primitives.int_add(level, 1), inner))
+            return (py_emit__line(level, ('def ' + py_emit__emit_expr(_cdy_target_366, env) + '(' + py_emit__comma_join(py_emit__emit_any_params(_cdy_params_367, inner)) + ') -> _cdy_Any:')) + py_emit__emit_block(_cdy_body_368, cdy_rt.primitives.int_add(level, 1), inner))
 
-def emit__lambda_annotation(target: core__Expr, val: core__Expr, env: emit__Env) -> str:
-    _cdy_t358: object = target
-    if isinstance(_cdy_t358, core__Local):
-        _cdy_t359: object = val
-        if isinstance(_cdy_t359, core__Lambda):
-            t = _cdy_t359.t
-            _cdy_t360: object = t
-            if isinstance(_cdy_t360, core__TFn):
-                return (': ' + emit__emit_type(t, env))
+def py_emit__lambda_annotation(target: core__Expr, val: core__Expr, env: py_emit__Env) -> str:
+    _cdy_t360: object = target
+    if isinstance(_cdy_t360, core__Local):
+        _cdy_t361: object = val
+        if isinstance(_cdy_t361, core__Lambda):
+            t = _cdy_t361.t
+            _cdy_t362: object = t
+            if isinstance(_cdy_t362, core__TFn):
+                return (': ' + py_emit__emit_type(t, env))
             else:
                 return ''
         else:
@@ -5978,100 +6010,100 @@ def emit__lambda_annotation(target: core__Expr, val: core__Expr, env: emit__Env)
     else:
         return ''
 
-def emit__emit_if(keyword: str, test: core__Expr, then: tuple[lower__Stmt, ...], other: tuple[lower__Stmt, ...], level: int, env: emit__Env) -> str:
-    _cdy_t364 = emit__line(level, (keyword + ' ' + emit__emit_expr(test, env) + ':'))
-    _cdy_t365 = emit__emit_block(then, cdy_rt.primitives.int_add(level, 1), env)
+def py_emit__emit_if(keyword: str, test: core__Expr, then: tuple[lower__Stmt, ...], other: tuple[lower__Stmt, ...], level: int, env: py_emit__Env) -> str:
+    _cdy_t366 = py_emit__line(level, (keyword + ' ' + py_emit__emit_expr(test, env) + ':'))
+    _cdy_t367 = py_emit__emit_block(then, cdy_rt.primitives.int_add(level, 1), env)
     if (len(other) == 0):
-        _cdy_t363 = ''
+        _cdy_t365 = ''
     elif (len(other) == 1):
-        _cdy_t362: object = cdy_rt.primitives.at(other, 0)
-        if isinstance(_cdy_t362, lower__SIf):
-            test2 = _cdy_t362.test
-            then2 = _cdy_t362.then
-            other2 = _cdy_t362.other
-            _cdy_t361 = emit__emit_if('elif', test2, then2, other2, level, env)
+        _cdy_t364: object = cdy_rt.primitives.at(other, 0)
+        if isinstance(_cdy_t364, lower__SIf):
+            test2 = _cdy_t364.test
+            then2 = _cdy_t364.then
+            other2 = _cdy_t364.other
+            _cdy_t363 = py_emit__emit_if('elif', test2, then2, other2, level, env)
         else:
-            _cdy_t361 = (emit__line(level, 'else:') + emit__emit_block(other, cdy_rt.primitives.int_add(level, 1), env))
-        _cdy_t363 = _cdy_t361
+            _cdy_t363 = (py_emit__line(level, 'else:') + py_emit__emit_block(other, cdy_rt.primitives.int_add(level, 1), env))
+        _cdy_t365 = _cdy_t363
     else:
-        _cdy_t363 = (emit__line(level, 'else:') + emit__emit_block(other, cdy_rt.primitives.int_add(level, 1), env))
-    return (_cdy_t364 + _cdy_t365 + _cdy_t363)
+        _cdy_t365 = (py_emit__line(level, 'else:') + py_emit__emit_block(other, cdy_rt.primitives.int_add(level, 1), env))
+    return (_cdy_t366 + _cdy_t367 + _cdy_t365)
 
-def emit__emit_any_params(params: tuple[core__Expr, ...], env: emit__Env) -> tuple[str, ...]:
-    return cdy_rt.primitives.list_map((lambda p: (emit__emit_expr(p, env) + ': _cdy_Any')), params)
+def py_emit__emit_any_params(params: tuple[core__Expr, ...], env: py_emit__Env) -> tuple[str, ...]:
+    return cdy_rt.primitives.list_map((lambda p: (py_emit__emit_expr(p, env) + ': _cdy_Any')), params)
 
-def emit__type_params(tvars: tuple[str, ...]) -> str:
+def py_emit__type_params(tvars: tuple[str, ...]) -> str:
     params = cdy_rt.primitives.list_filter((lambda v: (not cdy_rt.primitives.list_contains(core__constraint_of(v), ('integer', 'float')))), tvars)
     if (len(params) == 0):
         return ''
     else:
-        return ('[' + emit__comma_join(cdy_rt.primitives.list_map(emit__type_param, params)) + ']')
+        return ('[' + py_emit__comma_join(cdy_rt.primitives.list_map(py_emit__type_param, params)) + ']')
 
-def emit__type_param(v: str) -> str:
+def py_emit__type_param(v: str) -> str:
     c = core__constraint_of(v)
     takes = ('(int, float)' if (c == 'number') else ('(int, float, str)' if (c == 'comparable') else ('(str, tuple[_cdy_Any, ...])' if (c == 'appendable') else '')))
     if (takes == ''):
-        return emit__py_mangle(core__tvar_base(v))
+        return py_emit__py_mangle(core__tvar_base(v))
     else:
-        return (emit__py_mangle(core__tvar_base(v)) + ': ' + takes)
+        return (py_emit__py_mangle(core__tvar_base(v)) + ': ' + takes)
 
-def emit__eq_methods(level: int) -> str:
-    return (emit__line(level, 'def __eq__(self, other: object) -> bool:') + emit__line(cdy_rt.primitives.int_add(level, 1), 'return type(self) is type(other) and tuple.__eq__(self, other)') + emit__line(level, 'def __ne__(self, other: object) -> bool:') + emit__line(cdy_rt.primitives.int_add(level, 1), 'return not self == other') + emit__line(level, 'def __hash__(self) -> int:') + emit__line(cdy_rt.primitives.int_add(level, 1), 'return hash((type(self), tuple(self)))'))
+def py_emit__eq_methods(level: int) -> str:
+    return (py_emit__line(level, 'def __eq__(self, other: object) -> bool:') + py_emit__line(cdy_rt.primitives.int_add(level, 1), 'return type(self) is type(other) and tuple.__eq__(self, other)') + py_emit__line(level, 'def __ne__(self, other: object) -> bool:') + py_emit__line(cdy_rt.primitives.int_add(level, 1), 'return not self == other') + py_emit__line(level, 'def __hash__(self) -> int:') + py_emit__line(cdy_rt.primitives.int_add(level, 1), 'return hash((type(self), tuple(self)))'))
 
-def emit__emit_record_fields(fields: tuple[tuple[str, core__CType], ...], level: int, env: emit__Env) -> str:
-    def _cdy_t367(ft: tuple[str, core__CType]) -> str:
-        _cdy_t366 = ft
-        f = _cdy_t366[0]
-        t = _cdy_t366[1]
-        return emit__line(level, (emit__py_mangle(f) + ': ' + emit__emit_type(t, env)))
-    return cdy_rt.primitives.join(cdy_rt.primitives.list_map(_cdy_t367, fields), '')
-
-def emit__check_py_fields(owner: str, fields: tuple[tuple[str, core__CType], ...], start: _cdy_Mapping[str, str]) -> bool:
-    def _cdy_t369(seen: _cdy_Mapping[str, str], ft: tuple[str, core__CType]) -> _cdy_Mapping[str, str]:
+def py_emit__emit_record_fields(fields: tuple[tuple[str, core__CType], ...], level: int, env: py_emit__Env) -> str:
+    def _cdy_t369(ft: tuple[str, core__CType]) -> str:
         _cdy_t368 = ft
         f = _cdy_t368[0]
-        _t = _cdy_t368[1]
-        py = emit__py_mangle(f)
+        t = _cdy_t368[1]
+        return py_emit__line(level, (py_emit__py_mangle(f) + ': ' + py_emit__emit_type(t, env)))
+    return cdy_rt.primitives.join(cdy_rt.primitives.list_map(_cdy_t369, fields), '')
+
+def py_emit__check_py_fields(owner: str, fields: tuple[tuple[str, core__CType], ...], start: _cdy_Mapping[str, str]) -> bool:
+    def _cdy_t371(seen: _cdy_Mapping[str, str], ft: tuple[str, core__CType]) -> _cdy_Mapping[str, str]:
+        _cdy_t370 = ft
+        f = _cdy_t370[0]
+        _t = _cdy_t370[1]
+        py = py_emit__py_mangle(f)
         if cdy_rt.primitives.map_has(seen, py):
             return cdy_rt.primitives.fail((owner + ': fields ' + cdy_rt.primitives.map_get(seen, py, 'String') + ' and ' + f + ' are one name in Python (' + py + ')'))
         elif (cdy_rt.primitives.substring(py, 0, 1) == '_'):
             return cdy_rt.primitives.fail((owner + ': field ' + f + " can't start with _ in Python (" + py + ')'))
         else:
             return cdy_rt.primitives.map_set(seen, py, f)
-    _seen = cdy_rt.primitives.list_fold(_cdy_t369, start, fields)
+    _seen = cdy_rt.primitives.list_fold(_cdy_t371, start, fields)
     return True
 
-def emit__used_tvars(tvars: tuple[str, ...], used: tuple[str, ...]) -> tuple[str, ...]:
+def py_emit__used_tvars(tvars: tuple[str, ...], used: tuple[str, ...]) -> tuple[str, ...]:
     return cdy_rt.primitives.list_filter((lambda v: cdy_rt.primitives.list_contains(v, used)), tvars)
 
-def emit__field_types(fields: tuple[tuple[str, core__CType], ...]) -> tuple[core__CType, ...]:
-    def _cdy_t371(f: tuple[str, core__CType]) -> core__CType:
-        _cdy_t370 = f
-        t = _cdy_t370[1]
+def py_emit__field_types(fields: tuple[tuple[str, core__CType], ...]) -> tuple[core__CType, ...]:
+    def _cdy_t373(f: tuple[str, core__CType]) -> core__CType:
+        _cdy_t372 = f
+        t = _cdy_t372[1]
         return t
-    return cdy_rt.primitives.list_map(_cdy_t371, fields)
+    return cdy_rt.primitives.list_map(_cdy_t373, fields)
 
-def emit__variant_tvars(v: core__Variant, tvars: tuple[str, ...]) -> tuple[str, ...]:
-    return emit__used_tvars(tvars, emit__type_vars(emit__field_types(v.fields), ()))
+def py_emit__variant_tvars(v: core__Variant, tvars: tuple[str, ...]) -> tuple[str, ...]:
+    return py_emit__used_tvars(tvars, py_emit__type_vars(py_emit__field_types(v.fields), ()))
 
-def emit__emit_variants(module: str, sum_: str, variants: tuple[core__Variant, ...], tvars: tuple[str, ...], level: int, env: emit__Env) -> str:
-    def _cdy_t372(v: core__Variant) -> str:
-        checked = emit__check_py_fields(('deft ' + emit__candy_name(core__global_key(module, sum_), env) + ', variant ' + v.name), v.fields, {})
-        head = ('class ' + emit__global_py(module, v.name, env) + emit__type_params(emit__variant_tvars(v, tvars)) + '(_cdy_NamedTuple):')
-        body = (emit__emit_record_fields(v.fields, cdy_rt.primitives.int_add(level, 1), env) + emit__eq_methods(cdy_rt.primitives.int_add(level, 1)))
-        register = emit__register_line(module, v.name, tvars, v.fields, level, env)
-        return ('\n' + emit__line(level, head) + body + register)
-    return cdy_rt.primitives.join(cdy_rt.primitives.list_map(_cdy_t372, variants), '')
+def py_emit__emit_variants(module: str, sum_: str, variants: tuple[core__Variant, ...], tvars: tuple[str, ...], level: int, env: py_emit__Env) -> str:
+    def _cdy_t374(v: core__Variant) -> str:
+        checked = py_emit__check_py_fields(('deft ' + py_emit__candy_name(core__global_key(module, sum_), env) + ', variant ' + v.name), v.fields, {})
+        head = ('class ' + py_emit__global_py(module, v.name, env) + py_emit__type_params(py_emit__variant_tvars(v, tvars)) + '(_cdy_NamedTuple):')
+        body = (py_emit__emit_record_fields(v.fields, cdy_rt.primitives.int_add(level, 1), env) + py_emit__eq_methods(cdy_rt.primitives.int_add(level, 1)))
+        register = py_emit__register_line(module, v.name, tvars, v.fields, level, env)
+        return ('\n' + py_emit__line(level, head) + body + register)
+    return cdy_rt.primitives.join(cdy_rt.primitives.list_map(_cdy_t374, variants), '')
 
-def emit__variant_refs(module: str, variants: tuple[core__Variant, ...], tvars: tuple[str, ...], env: emit__Env) -> tuple[str, ...]:
-    return cdy_rt.primitives.list_map((lambda v: (emit__global_py(module, v.name, env) + emit__type_params(emit__variant_tvars(v, tvars)))), variants)
+def py_emit__variant_refs(module: str, variants: tuple[core__Variant, ...], tvars: tuple[str, ...], env: py_emit__Env) -> tuple[str, ...]:
+    return cdy_rt.primitives.list_map((lambda v: (py_emit__global_py(module, v.name, env) + py_emit__type_params(py_emit__variant_tvars(v, tvars)))), variants)
 
-def emit__case_key(c: lower__Case) -> str:
-    _cdy_t373: object = c.pat
-    if isinstance(_cdy_t373, core__PCon):
-        m = _cdy_t373.module
-        v = _cdy_t373.name
-        record = _cdy_t373.record
+def py_emit__case_key(c: lower__Case) -> str:
+    _cdy_t375: object = c.pat
+    if isinstance(_cdy_t375, core__PCon):
+        m = _cdy_t375.module
+        v = _cdy_t375.name
+        record = _cdy_t375.record
         if record:
             return ''
         else:
@@ -6079,90 +6111,90 @@ def emit__case_key(c: lower__Case) -> str:
     else:
         return ''
 
-def emit__emit_match(subj: str, cases: tuple[lower__Case, ...], default: tuple[tuple[lower__Stmt, ...], ...], assert_last: bool, keyword: str, level: int, env: emit__Env, subject: core__Expr, k: int) -> str:
+def py_emit__emit_match(subj: str, cases: tuple[lower__Case, ...], default: tuple[tuple[lower__Stmt, ...], ...], assert_last: bool, keyword: str, level: int, env: py_emit__Env, subject: core__Expr, k: int) -> str:
     if (len(cases) == 0):
         if (len(default) == 0):
             return ''
         else:
-            return (emit__line(level, 'else:') + emit__emit_block(cdy_rt.primitives.at(default, 0), cdy_rt.primitives.int_add(level, 1), env))
+            return (py_emit__line(level, 'else:') + py_emit__emit_block(cdy_rt.primitives.at(default, 0), cdy_rt.primitives.int_add(level, 1), env))
     else:
         c = cdy_rt.primitives.at(cases, 0)
-        _cdy_t374 = emit__emit_pat(c.pat, subj, True, subj, False, k, env)
-        tests = _cdy_t374[0]
-        binds = _cdy_t374[1]
-        k1 = _cdy_t374[2]
-        cenv = emit__case_env(subject, subj, emit__case_key(c), env)
+        _cdy_t376 = py_emit__emit_pat(c.pat, subj, True, subj, False, k, env)
+        tests = _cdy_t376[0]
+        binds = _cdy_t376[1]
+        k1 = _cdy_t376[2]
+        cenv = py_emit__case_env(subject, subj, py_emit__case_key(c), env)
         conj = cdy_rt.primitives.join(tests, ' and ')
         if (len(tests) == 0):
             if (keyword == 'if'):
-                return emit__emit_case(binds, c.body, level, cenv)
+                return py_emit__emit_case(binds, c.body, level, cenv)
             else:
-                return (emit__line(level, 'else:') + emit__emit_case(binds, c.body, cdy_rt.primitives.int_add(level, 1), cenv))
+                return (py_emit__line(level, 'else:') + py_emit__emit_case(binds, c.body, cdy_rt.primitives.int_add(level, 1), cenv))
         elif (assert_last and (len(cases) == 1)):
             inner = (level if (keyword == 'if') else cdy_rt.primitives.int_add(level, 1))
-            return (('' if (keyword == 'if') else emit__line(level, 'else:')) + emit__line(inner, ('assert ' + conj)) + emit__emit_case(binds, c.body, inner, cenv))
+            return (('' if (keyword == 'if') else py_emit__line(level, 'else:')) + py_emit__line(inner, ('assert ' + conj)) + py_emit__emit_case(binds, c.body, inner, cenv))
         else:
-            return (emit__line(level, (keyword + ' ' + conj + ':')) + emit__emit_case(binds, c.body, cdy_rt.primitives.int_add(level, 1), cenv) + emit__emit_match(subj, prelude__rest(cases), default, assert_last, 'elif', level, env, subject, k1))
+            return (py_emit__line(level, (keyword + ' ' + conj + ':')) + py_emit__emit_case(binds, c.body, cdy_rt.primitives.int_add(level, 1), cenv) + py_emit__emit_match(subj, prelude__rest(cases), default, assert_last, 'elif', level, env, subject, k1))
 
-def emit__emit_case(binds: tuple[str, ...], body: tuple[lower__Stmt, ...], level: int, env: emit__Env) -> str:
-    text = (cdy_rt.primitives.join(cdy_rt.primitives.list_map((lambda b: emit__line(level, b)), binds), '') + emit__emit_stmts(body, level, env))
+def py_emit__emit_case(binds: tuple[str, ...], body: tuple[lower__Stmt, ...], level: int, env: py_emit__Env) -> str:
+    text = (cdy_rt.primitives.join(cdy_rt.primitives.list_map((lambda b: py_emit__line(level, b)), binds), '') + py_emit__emit_stmts(body, level, env))
     if (text == ''):
-        return emit__line(level, 'pass')
+        return py_emit__line(level, 'pass')
     else:
         return text
 
-def emit__emit_pat(p: core__Pat, at: str, simple: bool, temp: str, ann: bool, k: int, env: emit__Env) -> tuple[tuple[str, ...], tuple[str, ...], int]:
-    _cdy_t375: object = p
-    if isinstance(_cdy_t375, core__PBind):
-        loc = _cdy_t375.local
-        note = ((': ' + emit__emit_type(loc.t, env)) if ann else '')
-        return ((), ((emit__emit_expr(loc, env) + note + ' = ' + at),), k)
-    elif isinstance(_cdy_t375, core__PLit):
-        lit = _cdy_t375.lit
-        return (((at + ' == ' + emit__emit_expr(lit, env)),), (), k)
-    elif isinstance(_cdy_t375, core__PTup):
-        items = _cdy_t375.items
-        return emit__emit_sub_pats(items, cdy_rt.primitives.list_map((lambda i: (at + '[' + str(i) + ']')), cdy_rt.primitives.list_range(0, len(items))), temp, False, k, env)
-    elif isinstance(_cdy_t375, core__PCon):
-        m = _cdy_t375.module
-        v = _cdy_t375.name
-        record = _cdy_t375.record
-        fields = _cdy_t375.fields
-        args = _cdy_t375.args
-        cls = emit__global_py(m, v, env)
+def py_emit__emit_pat(p: core__Pat, at: str, simple: bool, temp: str, ann: bool, k: int, env: py_emit__Env) -> tuple[tuple[str, ...], tuple[str, ...], int]:
+    _cdy_t377: object = p
+    if isinstance(_cdy_t377, core__PBind):
+        loc = _cdy_t377.local
+        note = ((': ' + py_emit__emit_type(loc.t, env)) if ann else '')
+        return ((), ((py_emit__emit_expr(loc, env) + note + ' = ' + at),), k)
+    elif isinstance(_cdy_t377, core__PLit):
+        lit = _cdy_t377.lit
+        return (((at + ' == ' + py_emit__emit_expr(lit, env)),), (), k)
+    elif isinstance(_cdy_t377, core__PTup):
+        items = _cdy_t377.items
+        return py_emit__emit_sub_pats(items, cdy_rt.primitives.list_map((lambda i: (at + '[' + str(i) + ']')), cdy_rt.primitives.list_range(0, len(items))), temp, False, k, env)
+    elif isinstance(_cdy_t377, core__PCon):
+        m = _cdy_t377.module
+        v = _cdy_t377.name
+        record = _cdy_t377.record
+        fields = _cdy_t377.fields
+        args = _cdy_t377.args
+        cls = py_emit__global_py(m, v, env)
         named = (simple or record)
         w = (at if named else (temp + '_' + str(k)))
         k1 = (k if named else cdy_rt.primitives.int_add(k, 1))
         test = (() if record else ((('isinstance(' + at + ', ' + cls + ')'),) if simple else (('isinstance((' + w + ' := ' + at + '), ' + cls + ')'),)))
-        _cdy_t376 = emit__emit_sub_pats(args, cdy_rt.primitives.list_map((lambda f: (w + '.' + emit__py_mangle(f))), fields), temp, cdy_rt.primitives.map_has(env.generic, core__global_key(m, v)), k1, env)
-        ts = _cdy_t376[0]
-        bs = _cdy_t376[1]
-        k2 = _cdy_t376[2]
+        _cdy_t378 = py_emit__emit_sub_pats(args, cdy_rt.primitives.list_map((lambda f: (w + '.' + py_emit__py_mangle(f))), fields), temp, cdy_rt.primitives.map_has(env.generic, core__global_key(m, v)), k1, env)
+        ts = _cdy_t378[0]
+        bs = _cdy_t378[1]
+        k2 = _cdy_t378[2]
         return ((test + ts), bs, k2)
     else:
         return ((), (), k)
 
-def emit__emit_sub_pats(ps: tuple[core__Pat, ...], ats: tuple[str, ...], temp: str, ann: bool, k: int, env: emit__Env) -> tuple[tuple[str, ...], tuple[str, ...], int]:
-    def _cdy_t380(acc: tuple[tuple[str, ...], tuple[str, ...], int], pa: tuple[core__Pat, str]) -> tuple[tuple[str, ...], tuple[str, ...], int]:
-        _cdy_t377 = acc
-        ts = _cdy_t377[0]
-        bs = _cdy_t377[1]
-        n = _cdy_t377[2]
-        _cdy_t378 = pa
-        p = _cdy_t378[0]
-        at = _cdy_t378[1]
-        _cdy_t379 = emit__emit_pat(p, at, False, temp, ann, n, env)
-        ts1 = _cdy_t379[0]
-        bs1 = _cdy_t379[1]
-        n1 = _cdy_t379[2]
+def py_emit__emit_sub_pats(ps: tuple[core__Pat, ...], ats: tuple[str, ...], temp: str, ann: bool, k: int, env: py_emit__Env) -> tuple[tuple[str, ...], tuple[str, ...], int]:
+    def _cdy_t382(acc: tuple[tuple[str, ...], tuple[str, ...], int], pa: tuple[core__Pat, str]) -> tuple[tuple[str, ...], tuple[str, ...], int]:
+        _cdy_t379 = acc
+        ts = _cdy_t379[0]
+        bs = _cdy_t379[1]
+        n = _cdy_t379[2]
+        _cdy_t380 = pa
+        p = _cdy_t380[0]
+        at = _cdy_t380[1]
+        _cdy_t381 = py_emit__emit_pat(p, at, False, temp, ann, n, env)
+        ts1 = _cdy_t381[0]
+        bs1 = _cdy_t381[1]
+        n1 = _cdy_t381[2]
         return ((ts + ts1), (bs + bs1), n1)
-    return cdy_rt.primitives.list_fold(_cdy_t380, (emit__NO_TEXT, emit__NO_TEXT, k), cdy_rt.primitives.list_zip(ps, ats))
-emit__NO_TEXT: tuple[str, ...] = ()
+    return cdy_rt.primitives.list_fold(_cdy_t382, (py_emit__NO_TEXT, py_emit__NO_TEXT, k), cdy_rt.primitives.list_zip(ps, ats))
+py_emit__NO_TEXT: tuple[str, ...] = ()
 
-def emit__case_env(subject: core__Expr, subj: str, variant: str, env: emit__Env) -> emit__Env:
-    _cdy_t381: object = subject
-    if isinstance(_cdy_t381, core__Local):
-        id_ = _cdy_t381.id_
+def py_emit__case_env(subject: core__Expr, subj: str, variant: str, env: py_emit__Env) -> py_emit__Env:
+    _cdy_t383: object = subject
+    if isinstance(_cdy_t383, core__Local):
+        id_ = _cdy_t383.id_
         if (variant == ''):
             return env
         else:
@@ -6171,48 +6203,48 @@ def emit__case_env(subject: core__Expr, subj: str, variant: str, env: emit__Env)
     else:
         return env
 
-def emit__emit_stmts(stmts: tuple[lower__Stmt, ...], level: int, env: emit__Env) -> str:
-    return cdy_rt.primitives.join(cdy_rt.primitives.list_map((lambda st: emit__emit_stmt(st, level, env)), stmts), '')
+def py_emit__emit_stmts(stmts: tuple[lower__Stmt, ...], level: int, env: py_emit__Env) -> str:
+    return cdy_rt.primitives.join(cdy_rt.primitives.list_map((lambda st: py_emit__emit_stmt(st, level, env)), stmts), '')
 
-def emit__emit_block(stmts: tuple[lower__Stmt, ...], level: int, env: emit__Env) -> str:
+def py_emit__emit_block(stmts: tuple[lower__Stmt, ...], level: int, env: py_emit__Env) -> str:
     if (len(stmts) == 0):
-        return emit__line(level, 'pass')
+        return py_emit__line(level, 'pass')
     else:
-        return emit__emit_stmts(stmts, level, env)
+        return py_emit__emit_stmts(stmts, level, env)
 
-def emit__emit_params(params: tuple[core__Expr, ...], types: tuple[core__CType, ...], env: emit__Env, acc: tuple[str, ...]) -> tuple[str, ...]:
+def py_emit__emit_params(params: tuple[core__Expr, ...], types: tuple[core__CType, ...], env: py_emit__Env, acc: tuple[str, ...]) -> tuple[str, ...]:
     while True:
         if (len(params) == 0):
             return acc
         else:
-            params, types, acc = (prelude__rest(params), prelude__rest(types), (acc + (emit__emit_param(cdy_rt.primitives.at(params, 0), cdy_rt.primitives.at(types, 0), env),)))
+            params, types, acc = (prelude__rest(params), prelude__rest(types), (acc + (py_emit__emit_param(cdy_rt.primitives.at(params, 0), cdy_rt.primitives.at(types, 0), env),)))
             continue
 
-def emit__emit_param(param: core__Expr, t: core__CType, env: emit__Env) -> str:
+def py_emit__emit_param(param: core__Expr, t: core__CType, env: py_emit__Env) -> str:
     if core__is_rest(t):
-        return ('*' + emit__emit_expr(param, env) + ': ' + emit__emit_type(cdy_rt.primitives.at(core__rest_item(t), 0), env))
+        return ('*' + py_emit__emit_expr(param, env) + ': ' + py_emit__emit_type(cdy_rt.primitives.at(core__rest_item(t), 0), env))
     else:
-        return (emit__emit_expr(param, env) + ': ' + emit__emit_type(t, env))
+        return (py_emit__emit_expr(param, env) + ': ' + py_emit__emit_type(t, env))
 
-def emit__emit_func(module: str, name: str, params: tuple[core__Expr, ...], body: tuple[lower__Stmt, ...], t: core__CType, level: int, env: emit__Env) -> str:
-    _cdy_t382: object = t
-    if isinstance(_cdy_t382, core__TFn):
-        types = _cdy_t382.params
-        ret = _cdy_t382.ret
-        inner = emit__bind_locals((params + emit__bound_locals(body, ())), env._replace(locals_={}))
-        tvars = emit__type_vars((types + (ret,)), ())
-        tparams = emit__type_params(tvars)
-        args = emit__comma_join(emit__emit_params(params, types, inner, ()))
-        return ('\n' + emit__line(level, ('def ' + emit__global_py(module, name, env) + tparams + '(' + args + ') -> ' + emit__emit_type(ret, env) + ':')) + emit__emit_block(body, cdy_rt.primitives.int_add(level, 1), inner))
+def py_emit__emit_func(module: str, name: str, params: tuple[core__Expr, ...], body: tuple[lower__Stmt, ...], t: core__CType, level: int, env: py_emit__Env) -> str:
+    _cdy_t384: object = t
+    if isinstance(_cdy_t384, core__TFn):
+        types = _cdy_t384.params
+        ret = _cdy_t384.ret
+        inner = py_emit__bind_locals((params + py_emit__bound_locals(body, ())), env._replace(locals_={}))
+        tvars = py_emit__type_vars((types + (ret,)), ())
+        tparams = py_emit__type_params(tvars)
+        args = py_emit__comma_join(py_emit__emit_params(params, types, inner, ()))
+        return ('\n' + py_emit__line(level, ('def ' + py_emit__global_py(module, name, env) + tparams + '(' + args + ') -> ' + py_emit__emit_type(ret, env) + ':')) + py_emit__emit_block(body, cdy_rt.primitives.int_add(level, 1), inner))
     else:
         return cdy_rt.primitives.fail(('defn ' + name + ': its sig must be a function type'))
 
-def emit__emit_imports(modules: tuple[str, ...]) -> str:
+def py_emit__emit_imports(modules: tuple[str, ...]) -> str:
     return cdy_rt.primitives.join(cdy_rt.primitives.list_map((lambda m: ('import ' + m + '\n')), modules), '')
 
-def emit__emit_main(env: emit__Env) -> str:
-    name = emit__global_py(env.top, 'main', env)
-    return ('\n\nif __name__ == "__main__":\n' + emit__indent(1) + 'cdy_rt.primitives.run_main(' + name + ')\n')
+def py_emit__emit_main(env: py_emit__Env) -> str:
+    name = py_emit__global_py(env.top, 'main', env)
+    return ('\n\nif __name__ == "__main__":\n' + py_emit__indent(1) + 'cdy_rt.primitives.run_main(' + name + ')\n')
 
 class expand__Loaded(_cdy_NamedTuple):
     key: str
@@ -6297,7 +6329,7 @@ cdy_rt.primitives.register_type(expand__Pass, 'Pass', (), (('List', 'form.Form')
 class expand__Expander(_cdy_NamedTuple):
     builtins: _cdy_Mapping[str, core__Builtin]
     load_file: _cdy_Callable[[str, expand__Expander, tuple[str, ...]], tuple[expand__MacroFile, expand__Expander]]
-    load_own: _cdy_Callable[[tuple[form__Form, ...], tuple[expand__MacroFile, ...]], _cdy_Callable[[str], _cdy_Callable[[tuple[form__Form, ...]], form__Form]]]
+    load_own: _cdy_Callable[[tuple[form__Form, ...], tuple[expand__MacroFile, ...], tuple[str, ...]], _cdy_Callable[[str], _cdy_Callable[[tuple[form__Form, ...]], form__Form]]]
     prelude: expand__Imports
     loaded: _cdy_Mapping[str, expand__MacroFile]
     def __eq__(self, other: object) -> bool:
@@ -6308,13 +6340,13 @@ class expand__Expander(_cdy_NamedTuple):
         return hash((type(self), tuple(self)))
 cdy_rt.primitives.register_type(expand__Expander, 'Expander', (), (('Map', 'String', 'core.Builtin'), 'Fn', 'Fn', 'expand.Imports', ('Map', 'String', 'expand.MacroFile')))
 
-def expand__new_expander(builtins: _cdy_Mapping[str, core__Builtin], load_file: _cdy_Callable[[str, expand__Expander, tuple[str, ...]], tuple[expand__MacroFile, expand__Expander]], load_own: _cdy_Callable[[tuple[form__Form, ...], tuple[expand__MacroFile, ...]], _cdy_Callable[[str], _cdy_Callable[[tuple[form__Form, ...]], form__Form]]]) -> expand__Expander:
+def expand__new_expander(builtins: _cdy_Mapping[str, core__Builtin], load_file: _cdy_Callable[[str, expand__Expander, tuple[str, ...]], tuple[expand__MacroFile, expand__Expander]], load_own: _cdy_Callable[[tuple[form__Form, ...], tuple[expand__MacroFile, ...], tuple[str, ...]], _cdy_Callable[[str], _cdy_Callable[[tuple[form__Form, ...]], form__Form]]]) -> expand__Expander:
     bare = expand__Expander(builtins, load_file, load_own, expand__Imports((), (), {}), {})
     _cdy_path_4 = include__library_path('prelude_macros.cdy')
     form = form__Lst((form__Sym('import-macros', form__NOWHERE), form__Txt(_cdy_path_4, form__NOWHERE)), form__NOWHERE)
-    _cdy_t383 = expand__import_file(form, bare, (), bare.prelude)
-    imports = _cdy_t383[0]
-    ex = _cdy_t383[1]
+    _cdy_t385 = expand__import_file(form, bare, (), bare.prelude)
+    imports = _cdy_t385[0]
+    ex = _cdy_t385[1]
     return ex._replace(prelude=imports)
 
 def expand__read_program(_cdy_path_8: str, ex: expand__Expander) -> tuple[tuple[expand__Ready, ...], expand__Expander]:
@@ -6346,12 +6378,12 @@ def expand__run_module(key: str, forms: tuple[form__Form, ...], dir_: str, stack
     prelude = ex.prelude
     start = expand__Pass(forms, (), (), prelude, (), expand__macro_map(prelude.macros, {}), (), False, r._replace(seen=cdy_rt.primitives.map_set(r.seen, key, True)))
     inside = (stack + (key,))
-    def _cdy_t385(acc: expand__Pass, i: tuple[str, include__Imp]) -> expand__Pass:
-        _cdy_t384 = i
-        _cdy_path_45 = _cdy_t384[0]
-        imp = _cdy_t384[1]
+    def _cdy_t387(acc: expand__Pass, i: tuple[str, include__Imp]) -> expand__Pass:
+        _cdy_t386 = i
+        _cdy_path_45 = _cdy_t386[0]
+        imp = _cdy_t386[1]
         return expand__with_import(acc, _cdy_path_45, imp, inside)
-    p = cdy_rt.primitives.list_fold(_cdy_t385, start, include__prelude_module(key))
+    p = cdy_rt.primitives.list_fold(_cdy_t387, start, include__prelude_module(key))
     if macro_file:
         return expand__run_pass(p, dir_, inside, True, loading)
     else:
@@ -6393,31 +6425,31 @@ def expand__kept_form(p: expand__Pass, form: form__Form, inside: tuple[str, ...]
     return p1._replace(kept=(p1.kept + ((form if (len(stems) == 0) else expand__unmarked(form)),)))
 
 def expand__marked_stems(form: form__Form) -> tuple[str, ...]:
-    _cdy_t386: object = form
-    if isinstance(_cdy_t386, form__Sym):
-        name = _cdy_t386.name
+    _cdy_t388: object = form
+    if isinstance(_cdy_t388, form__Sym):
+        name = _cdy_t388.name
         if expand__is_marked(name):
             return (cdy_rt.primitives.at(cdy_rt.primitives.split(cdy_rt.primitives.substring(name, 2, len(name)), '.'), 0),)
         else:
             return ()
-    elif isinstance(_cdy_t386, form__Lst):
-        items = _cdy_t386.items
+    elif isinstance(_cdy_t388, form__Lst):
+        items = _cdy_t388.items
         return cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map(expand__marked_stems, items))
     else:
         return ()
 
 def expand__unmarked(form: form__Form) -> form__Form:
-    _cdy_t387: object = form
-    if isinstance(_cdy_t387, form__Sym):
-        name = _cdy_t387.name
-        pos = _cdy_t387.pos
+    _cdy_t389: object = form
+    if isinstance(_cdy_t389, form__Sym):
+        name = _cdy_t389.name
+        pos = _cdy_t389.pos
         if expand__is_marked(name):
             return form__Sym(cdy_rt.primitives.substring(name, 2, len(name)), pos)
         else:
             return form
-    elif isinstance(_cdy_t387, form__Lst):
-        items = _cdy_t387.items
-        _cdy_pos_81 = _cdy_t387.pos
+    elif isinstance(_cdy_t389, form__Lst):
+        items = _cdy_t389.items
+        _cdy_pos_81 = _cdy_t389.pos
         return form__Lst(cdy_rt.primitives.list_map(expand__unmarked, items), _cdy_pos_81)
     else:
         return form
@@ -6427,18 +6459,18 @@ def expand__is_marked(name: str) -> bool:
 
 def expand__with_use(p: expand__Pass, stem: str, inside: tuple[str, ...]) -> expand__Pass:
     uses = cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map((lambda f: f.uses), p.imported.files))
-    def _cdy_t389(u: tuple[str, str]) -> bool:
-        _cdy_t388 = u
-        s = _cdy_t388[0]
-        _path = _cdy_t388[1]
+    def _cdy_t391(u: tuple[str, str]) -> bool:
+        _cdy_t390 = u
+        s = _cdy_t390[0]
+        _path = _cdy_t390[1]
         return (s == stem)
-    found = cdy_rt.primitives.list_filter(_cdy_t389, uses)
+    found = cdy_rt.primitives.list_filter(_cdy_t391, uses)
     if (len(found) == 0):
         return cdy_rt.primitives.fail(('internal error: expand: no module ' + stem + " for a template's name"))
     else:
-        _cdy_t390 = cdy_rt.primitives.at(found, 0)
-        _s = _cdy_t390[0]
-        _cdy_path_93 = _cdy_t390[1]
+        _cdy_t392 = cdy_rt.primitives.at(found, 0)
+        _s = _cdy_t392[0]
+        _cdy_path_93 = _cdy_t392[1]
         key = cdy_rt.primitives.path_resolve(_cdy_path_93)
         if cdy_rt.primitives.list_any((lambda imp: (imp.key == key)), p.imports):
             return p
@@ -6467,15 +6499,15 @@ def expand__add_def(p: expand__Pass, form: form__Form) -> expand__Pass:
 
 def expand__load_own(p: expand__Pass) -> expand__Pass:
     if p.fresh:
-        own = expand__load_own_defs(p.defs, p.imported.files, p.r.ex)
+        own = expand__load_own_defs(p.defs, p.imported.files, expand__run_time_names(p.kept), p.r.ex)
         return p._replace(own=own)._replace(fresh=False)._replace(macros=expand__macro_map(own, expand__macro_map(p.imported.macros, {})))
     else:
         return p
 
 def expand__add_import(p: expand__Pass, form: form__Form, dir_: str, inside: tuple[str, ...]) -> expand__Pass:
-    _cdy_t391 = include__import_parts(include__import_shape(None), form)
-    name = _cdy_t391[0]
-    only = _cdy_t391[1]
+    _cdy_t393 = include__import_parts(include__import_shape(None), form)
+    name = _cdy_t393[0]
+    only = _cdy_t393[1]
     pos = form__form_pos(form)
     _cdy_path_113 = include__import_path('import', dir_, name, pos)
     return expand__with_import(p, _cdy_path_113, include__Imp(cdy_rt.primitives.path_resolve(_cdy_path_113), pos, only), inside)
@@ -6488,9 +6520,9 @@ def expand__with_import(p: expand__Pass, _cdy_path_115: str, imp: include__Imp, 
 
 def expand__add_macro_file(p: expand__Pass, form: form__Form, loading: tuple[str, ...]) -> expand__Pass:
     r = p.r
-    _cdy_t392 = expand__import_file(form, r.ex, loading, p.imported)
-    _cdy_imported_125 = _cdy_t392[0]
-    ex1 = _cdy_t392[1]
+    _cdy_t394 = expand__import_file(form, r.ex, loading, p.imported)
+    _cdy_imported_125 = _cdy_t394[0]
+    ex1 = _cdy_t394[1]
     return p._replace(imported=_cdy_imported_125)._replace(r=r._replace(ex=ex1))._replace(macros=expand__macro_map(p.own, expand__macro_map(_cdy_imported_125.macros, {})))
 
 def expand__no_stray_calls(forms: tuple[form__Form, ...], macros: _cdy_Mapping[str, form__Macro]) -> bool:
@@ -6503,9 +6535,9 @@ def expand__no_stray_calls(forms: tuple[form__Form, ...], macros: _cdy_Mapping[s
         return cdy_rt.primitives.fail((form__pos_text(form__form_pos(call)) + name + ': a macro is used only below the defmacro or import-macros that makes it one'))
 
 def expand__stray_calls(form: form__Form, macros: _cdy_Mapping[str, form__Macro]) -> tuple[form__Form, ...]:
-    _cdy_t393: object = form
-    if isinstance(_cdy_t393, form__Lst):
-        items = _cdy_t393.items
+    _cdy_t395: object = form
+    if isinstance(_cdy_t395, form__Lst):
+        items = _cdy_t395.items
         head = expand__head_of(form)
         if cdy_rt.primitives.map_has(macros, head):
             return (form,)
@@ -6522,53 +6554,53 @@ def expand__stray_by(shape: tuple[syntax__Syntax, ...], args: tuple[form__Form, 
     elif (len(shape) == 0):
         return cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map((lambda a: expand__stray_calls(a, macros)), args))
     else:
-        _cdy_t394: object = cdy_rt.primitives.at(shape, 0)
-        if isinstance(_cdy_t394, syntax__SynOpt):
-            item = _cdy_t394.item
+        _cdy_t396: object = cdy_rt.primitives.at(shape, 0)
+        if isinstance(_cdy_t396, syntax__SynOpt):
+            item = _cdy_t396.item
             return expand__stray_by(((item,) + prelude__rest(shape)), args, macros)
-        elif isinstance(_cdy_t394, syntax__SynRest):
-            _cdy_item_143 = _cdy_t394.item
+        elif isinstance(_cdy_t396, syntax__SynRest):
+            _cdy_item_143 = _cdy_t396.item
             return cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map((lambda a: expand__stray_as(_cdy_item_143, a, macros)), args))
         else:
             return (expand__stray_as(cdy_rt.primitives.at(shape, 0), cdy_rt.primitives.at(args, 0), macros) + expand__stray_by(prelude__rest(shape), prelude__rest(args), macros))
 
 def expand__stray_as(c: syntax__Syntax, form: form__Form, macros: _cdy_Mapping[str, form__Macro]) -> tuple[form__Form, ...]:
-    _cdy_t395: object = c
-    if isinstance(_cdy_t395, syntax__SynExpr):
+    _cdy_t397: object = c
+    if isinstance(_cdy_t397, syntax__SynExpr):
         return expand__stray_calls(form, macros)
-    elif isinstance(_cdy_t395, syntax__SynList):
-        item = _cdy_t395.item
-        _cdy_t396: object = form
-        if isinstance(_cdy_t396, form__Lst):
-            items = _cdy_t396.items
+    elif isinstance(_cdy_t397, syntax__SynList):
+        item = _cdy_t397.item
+        _cdy_t398: object = form
+        if isinstance(_cdy_t398, form__Lst):
+            items = _cdy_t398.items
             return cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map((lambda f: expand__stray_as(item, f, macros)), items))
         else:
             return expand__stray_calls(form, macros)
-    elif isinstance(_cdy_t395, syntax__SynTup):
-        cats = _cdy_t395.items
-        _cdy_t397: object = form
-        if isinstance(_cdy_t397, form__Lst):
-            _cdy_items_152 = _cdy_t397.items
+    elif isinstance(_cdy_t397, syntax__SynTup):
+        cats = _cdy_t397.items
+        _cdy_t399: object = form
+        if isinstance(_cdy_t399, form__Lst):
+            _cdy_items_152 = _cdy_t399.items
             return expand__stray_by(cats, _cdy_items_152, macros)
         else:
             return expand__stray_calls(form, macros)
-    elif isinstance(_cdy_t395, syntax__SynOpt):
-        _cdy_item_153 = _cdy_t395.item
+    elif isinstance(_cdy_t397, syntax__SynOpt):
+        _cdy_item_153 = _cdy_t397.item
         return expand__stray_as(_cdy_item_153, form, macros)
-    elif isinstance(_cdy_t395, syntax__SynRest):
-        _cdy_item_154 = _cdy_t395.item
+    elif isinstance(_cdy_t397, syntax__SynRest):
+        _cdy_item_154 = _cdy_t397.item
         return expand__stray_as(_cdy_item_154, form, macros)
     else:
         return ()
 
 def expand__macro_map(macros: tuple[form__Macro, ...], start: _cdy_Mapping[str, form__Macro]) -> _cdy_Mapping[str, form__Macro]:
-    def _cdy_t398(acc: _cdy_Mapping[str, form__Macro], macro: form__Macro) -> _cdy_Mapping[str, form__Macro]:
+    def _cdy_t400(acc: _cdy_Mapping[str, form__Macro], macro: form__Macro) -> _cdy_Mapping[str, form__Macro]:
         name = macro.name
         if cdy_rt.primitives.map_has(acc, name):
             return cdy_rt.primitives.fail((form__pos_text(macro.pos) + 'defmacro: ' + name + ' is already a macro'))
         else:
             return cdy_rt.primitives.map_set(acc, name, macro)
-    return cdy_rt.primitives.list_fold(_cdy_t398, start, macros)
+    return cdy_rt.primitives.list_fold(_cdy_t400, start, macros)
 
 def expand__import_file(form: form__Form, ex: expand__Expander, loading: tuple[str, ...], acc: expand__Imports) -> tuple[expand__Imports, expand__Expander]:
     _cdy_path_164 = expand__macro_path(form)
@@ -6578,49 +6610,56 @@ def expand__import_file(form: form__Form, ex: expand__Expander, loading: tuple[s
     elif cdy_rt.primitives.list_contains(key, loading):
         return cdy_rt.primitives.fail((form__pos_text(form__form_pos(form)) + 'import-macros: ' + _cdy_path_164 + ' imports itself'))
     else:
-        _cdy_t399 = ((cdy_rt.primitives.map_get(ex.loaded, key, 'String'), ex) if cdy_rt.primitives.map_has(ex.loaded, key) else expand__load_new(_cdy_path_164, key, ex, loading))
-        file = _cdy_t399[0]
-        ex1 = _cdy_t399[1]
+        _cdy_t401 = ((cdy_rt.primitives.map_get(ex.loaded, key, 'String'), ex) if cdy_rt.primitives.map_has(ex.loaded, key) else expand__load_new(_cdy_path_164, key, ex, loading))
+        file = _cdy_t401[0]
+        ex1 = _cdy_t401[1]
         return (expand__Imports((acc.macros + file.macros), expand__add_files((file,), acc.files), cdy_rt.primitives.map_set(acc.seen, key, True)), ex1)
 
 def expand__load_new(_cdy_path_168: str, key: str, ex: expand__Expander, loading: tuple[str, ...]) -> tuple[expand__MacroFile, expand__Expander]:
-    _cdy_t400 = ex.load_file(_cdy_path_168, ex, (loading + (key,)))
-    file = _cdy_t400[0]
-    ex1 = _cdy_t400[1]
+    _cdy_t402 = ex.load_file(_cdy_path_168, ex, (loading + (key,)))
+    file = _cdy_t402[0]
+    ex1 = _cdy_t402[1]
     return (file, ex1._replace(loaded=cdy_rt.primitives.map_set(ex1.loaded, key, file)))
 
 def expand__macro_path(form: form__Form) -> str:
-    _cdy_t401: object = cdy_rt.primitives.at(form__list_items(form), 1)
-    if isinstance(_cdy_t401, form__Txt):
-        _cdy_path_175 = _cdy_t401.val
+    _cdy_t403: object = cdy_rt.primitives.at(form__list_items(form), 1)
+    if isinstance(_cdy_t403, form__Txt):
+        _cdy_path_175 = _cdy_t403.val
         return _cdy_path_175
     else:
         return cdy_rt.primitives.fail((form__pos_text(form__form_pos(form)) + 'import-macros: expected (import-macros name)'))
 
 def expand__add_files(files: tuple[expand__MacroFile, ...], start: tuple[expand__MacroFile, ...]) -> tuple[expand__MacroFile, ...]:
-    def _cdy_t402(acc: tuple[expand__MacroFile, ...], f: expand__MacroFile) -> tuple[expand__MacroFile, ...]:
+    def _cdy_t404(acc: tuple[expand__MacroFile, ...], f: expand__MacroFile) -> tuple[expand__MacroFile, ...]:
         if cdy_rt.primitives.list_any((lambda g: (g.key == f.key)), acc):
             return acc
         else:
             return (acc + (f,))
-    return cdy_rt.primitives.list_fold(_cdy_t402, start, files)
+    return cdy_rt.primitives.list_fold(_cdy_t404, start, files)
 
-def expand__load_own_defs(defs: tuple[form__Form, ...], files: tuple[expand__MacroFile, ...], ex: expand__Expander) -> tuple[form__Macro, ...]:
+def expand__run_time_names(kept: tuple[form__Form, ...]) -> tuple[str, ...]:
+    _cdy_t406 = (lambda form: form__sym_name(cdy_rt.primitives.at(form__list_items(form), 1)))
+    def _cdy_t405(form: form__Form) -> bool:
+        items = form__list_items(form)
+        return ((len(items) > 1) and cdy_rt.primitives.list_contains(form__sym_name(cdy_rt.primitives.at(items, 0)), ('def', 'defn')))
+    return cdy_rt.primitives.list_map(_cdy_t406, cdy_rt.primitives.list_filter(_cdy_t405, kept))
+
+def expand__load_own_defs(defs: tuple[form__Form, ...], files: tuple[expand__MacroFile, ...], run_time: tuple[str, ...], ex: expand__Expander) -> tuple[form__Macro, ...]:
     builtins = ex.builtins
     checked = expand__unique_names(defs, builtins, {})
-    run = ex.load_own(expand__macro_program(defs, builtins), files)
+    run = ex.load_own(expand__macro_program(defs, builtins), files, run_time)
     return expand__macro_list(defs, run)
 
 def expand__library_builtins(_: None) -> _cdy_Mapping[str, core__Builtin]:
     decls = include__library_path('special.cdy')
-    _cdy_t404 = read__read_source(decls, cdy_rt.primitives.slurp(decls))
-    def _cdy_t403(file: str) -> tuple[str, tuple[form__Form, ...]]:
-        _cdy_path_190 = include__library_path(file)
-        return (file, read__read_source(_cdy_path_190, cdy_rt.primitives.slurp(_cdy_path_190)))
-    return core__read_builtins(_cdy_t404, cdy_rt.primitives.list_map(_cdy_t403, (('system.cdy',) + cdy_rt.primitives.list_map((lambda name: (name + '.cdy')), include__declaration_modules(None)))), cdy_rt.spelling.SPELLINGS)
+    _cdy_t408 = read__read_source(decls, cdy_rt.primitives.slurp(decls))
+    def _cdy_t407(file: str) -> tuple[str, tuple[form__Form, ...]]:
+        _cdy_path_195 = include__library_path(file)
+        return (file, read__read_source(_cdy_path_195, cdy_rt.primitives.slurp(_cdy_path_195)))
+    return core__read_builtins(_cdy_t408, cdy_rt.primitives.list_map(_cdy_t407, (('system.cdy',) + cdy_rt.primitives.list_map((lambda name: (name + '.cdy')), include__declaration_modules(None)))), cdy_rt.spelling.SPELLINGS)
 
 def expand__macro_program(defs: tuple[form__Form, ...], builtins: _cdy_Mapping[str, core__Builtin]) -> tuple[form__Form, ...]:
-    def _cdy_t405(d: form__Form) -> tuple[form__Form, ...]:
+    def _cdy_t409(d: form__Form) -> tuple[form__Form, ...]:
         items = expand__defmacro_items(d, builtins)
         pos = form__form_pos(d)
         fname = form__Sym(expand__macro_fn(form__sym_name(cdy_rt.primitives.at(items, 1))), pos)
@@ -6628,7 +6667,7 @@ def expand__macro_program(defs: tuple[form__Form, ...], builtins: _cdy_Mapping[s
         type_ = form__Lst((form__Sym('Fn', pos), form__Lst((form__Lst((form__Sym('List', pos), form__Sym('Form', pos)), pos),), pos), form__Sym('Form', pos)), pos)
         body = form__Lst((form__Sym('let', pos), form__Lst(expand__param_binds(cdy_rt.primitives.at(items, 2), args, pos), pos), cdy_rt.primitives.at(items, 3)), pos)
         return (form__Lst((form__Sym('sig', pos), fname, type_), pos), form__Lst((form__Sym('defn', pos), fname, form__Lst((args,), pos), body), pos))
-    return cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map(_cdy_t405, defs))
+    return cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map(_cdy_t409, defs))
 
 def expand__defmacro_items(form: form__Form, builtins: _cdy_Mapping[str, core__Builtin]) -> tuple[form__Form, ...]:
     items = form__list_items(form)
@@ -6643,11 +6682,11 @@ def expand__defmacro_items(form: form__Form, builtins: _cdy_Mapping[str, core__B
         return items
 
 def expand__params_ok(params: form__Form) -> bool:
-    _cdy_t406: object = params
-    if isinstance(_cdy_t406, form__Sym):
+    _cdy_t410: object = params
+    if isinstance(_cdy_t410, form__Sym):
         return True
-    elif isinstance(_cdy_t406, form__Lst):
-        items = _cdy_t406.items
+    elif isinstance(_cdy_t410, form__Lst):
+        items = _cdy_t410.items
         return expand__all_names(items)
     else:
         return False
@@ -6662,45 +6701,45 @@ def expand__param_binds(params: form__Form, args: form__Form, pos: form__Pos) ->
         return (form__Lst((params, args), pos),)
 
 def expand__arg_binds(params: tuple[form__Form, ...], args: form__Form, pos: form__Pos) -> tuple[form__Form, ...]:
-    def _cdy_t408(ip: tuple[int, form__Form]) -> form__Form:
-        _cdy_t407 = ip
-        i = _cdy_t407[0]
-        p = _cdy_t407[1]
+    def _cdy_t412(ip: tuple[int, form__Form]) -> form__Form:
+        _cdy_t411 = ip
+        i = _cdy_t411[0]
+        p = _cdy_t411[1]
         return form__Lst((p, form__Lst((form__Sym('at', pos), args, form__IntLit(i, pos)), pos)), pos)
-    return cdy_rt.primitives.list_map(_cdy_t408, cdy_rt.primitives.list_zip(cdy_rt.primitives.list_range(0, len(params)), params))
+    return cdy_rt.primitives.list_map(_cdy_t412, cdy_rt.primitives.list_zip(cdy_rt.primitives.list_range(0, len(params)), params))
 
 def expand__macro_fn(name: str) -> str:
     return ('macro__' + name)
 
 def expand__unique_names(defs: tuple[form__Form, ...], builtins: _cdy_Mapping[str, core__Builtin], start: _cdy_Mapping[str, bool]) -> bool:
-    def _cdy_t409(seen: _cdy_Mapping[str, bool], d: form__Form) -> _cdy_Mapping[str, bool]:
+    def _cdy_t413(seen: _cdy_Mapping[str, bool], d: form__Form) -> _cdy_Mapping[str, bool]:
         name = form__sym_name(cdy_rt.primitives.at(expand__defmacro_items(d, builtins), 1))
         if cdy_rt.primitives.map_has(seen, name):
             return cdy_rt.primitives.fail((form__pos_text(form__form_pos(d)) + 'defmacro: ' + name + ' is defined twice'))
         else:
             return cdy_rt.primitives.map_set(seen, name, True)
-    _seen = cdy_rt.primitives.list_fold(_cdy_t409, start, defs)
+    _seen = cdy_rt.primitives.list_fold(_cdy_t413, start, defs)
     return True
 
 def expand__macro_list(defs: tuple[form__Form, ...], run_of: _cdy_Callable[[str], _cdy_Callable[[tuple[form__Form, ...]], form__Form]]) -> tuple[form__Macro, ...]:
-    def _cdy_t410(d: form__Form) -> form__Macro:
+    def _cdy_t414(d: form__Form) -> form__Macro:
         items = form__list_items(d)
         name = form__sym_name(cdy_rt.primitives.at(items, 1))
         params = cdy_rt.primitives.at(items, 2)
         arity = (len(form__list_items(params)) if (form__sym_name(params) == '') else -1)
         run = run_of(expand__macro_fn(name))
         return form__Macro(name, arity, run, form__form_pos(d))
-    return cdy_rt.primitives.list_map(_cdy_t410, defs)
+    return cdy_rt.primitives.list_map(_cdy_t414, defs)
 
 def expand__expand_all(forms: tuple[form__Form, ...], macros: _cdy_Mapping[str, form__Macro]) -> tuple[form__Form, ...]:
     return cdy_rt.primitives.list_map((lambda f: expand__expand_form(f, macros)), forms)
 
 def expand__expand_form(form: form__Form, macros: _cdy_Mapping[str, form__Macro]) -> form__Form:
     while True:
-        _cdy_t411: object = form
-        if isinstance(_cdy_t411, form__Lst):
-            items = _cdy_t411.items
-            pos = _cdy_t411.pos
+        _cdy_t415: object = form
+        if isinstance(_cdy_t415, form__Lst):
+            items = _cdy_t415.items
+            pos = _cdy_t415.pos
             head = ('' if (len(items) == 0) else form__sym_name(cdy_rt.primitives.at(items, 0)))
             if cdy_rt.primitives.map_has(macros, head):
                 form = expand__expand_call(cdy_rt.primitives.map_get(macros, head, 'String'), prelude__rest(items), pos)
@@ -6722,10 +6761,10 @@ def expand__expand_form(form: form__Form, macros: _cdy_Mapping[str, form__Macro]
             return form
 
 def expand__expand_unqs(form: form__Form, macros: _cdy_Mapping[str, form__Macro]) -> form__Form:
-    _cdy_t412: object = form
-    if isinstance(_cdy_t412, form__Lst):
-        items = _cdy_t412.items
-        pos = _cdy_t412.pos
+    _cdy_t416: object = form
+    if isinstance(_cdy_t416, form__Lst):
+        items = _cdy_t416.items
+        pos = _cdy_t416.pos
         head = ('' if (len(items) == 0) else form__sym_name(cdy_rt.primitives.at(items, 0)))
         if (cdy_rt.primitives.list_contains(head, ('unq', 'unq-sp')) and (len(items) == 2)):
             return form__Lst((cdy_rt.primitives.at(items, 0), expand__expand_form(cdy_rt.primitives.at(items, 1), macros)), pos)
@@ -6735,10 +6774,10 @@ def expand__expand_unqs(form: form__Form, macros: _cdy_Mapping[str, form__Macro]
         return form
 
 def expand__format_form(args: tuple[form__Form, ...], pos: form__Pos) -> form__Form:
-    _cdy_t413: object = (cdy_rt.primitives.at(args, 0) if (len(args) == 1) else form__Sym('', pos))
-    if isinstance(_cdy_t413, form__Txt):
-        text = _cdy_t413.val
-        where = _cdy_t413.pos
+    _cdy_t417: object = (cdy_rt.primitives.at(args, 0) if (len(args) == 1) else form__Sym('', pos))
+    if isinstance(_cdy_t417, form__Txt):
+        text = _cdy_t417.val
+        where = _cdy_t417.pos
         parts = expand__format_parts(text, where, 0, '', pos, expand__NO_FORMS)
         if (len(parts) == 0):
             return form__Txt('', where)
@@ -6830,44 +6869,44 @@ def expand__expand_by(shape: tuple[syntax__Syntax, ...], args: tuple[form__Form,
     elif (len(shape) == 0):
         return expand__expand_all(args, macros)
     else:
-        _cdy_t414: object = cdy_rt.primitives.at(shape, 0)
-        if isinstance(_cdy_t414, syntax__SynOpt):
-            item = _cdy_t414.item
+        _cdy_t418: object = cdy_rt.primitives.at(shape, 0)
+        if isinstance(_cdy_t418, syntax__SynOpt):
+            item = _cdy_t418.item
             return expand__expand_by(((item,) + prelude__rest(shape)), args, macros)
-        elif isinstance(_cdy_t414, syntax__SynRest):
-            _cdy_item_287 = _cdy_t414.item
-            return cdy_rt.primitives.list_map((lambda a: expand__expand_as(_cdy_item_287, a, macros)), args)
+        elif isinstance(_cdy_t418, syntax__SynRest):
+            _cdy_item_292 = _cdy_t418.item
+            return cdy_rt.primitives.list_map((lambda a: expand__expand_as(_cdy_item_292, a, macros)), args)
         else:
             return ((expand__expand_as(cdy_rt.primitives.at(shape, 0), cdy_rt.primitives.at(args, 0), macros),) + expand__expand_by(prelude__rest(shape), prelude__rest(args), macros))
 
 def expand__expand_as(c: syntax__Syntax, form: form__Form, macros: _cdy_Mapping[str, form__Macro]) -> form__Form:
-    _cdy_t415: object = c
-    if isinstance(_cdy_t415, syntax__SynExpr):
+    _cdy_t419: object = c
+    if isinstance(_cdy_t419, syntax__SynExpr):
         return expand__expand_form(form, macros)
-    elif isinstance(_cdy_t415, syntax__SynList):
-        item = _cdy_t415.item
-        _cdy_t416: object = form
-        if isinstance(_cdy_t416, form__Lst):
-            items = _cdy_t416.items
-            p = _cdy_t416.pos
+    elif isinstance(_cdy_t419, syntax__SynList):
+        item = _cdy_t419.item
+        _cdy_t420: object = form
+        if isinstance(_cdy_t420, form__Lst):
+            items = _cdy_t420.items
+            p = _cdy_t420.pos
             return form__Lst(cdy_rt.primitives.list_map((lambda f: expand__expand_as(item, f, macros)), items), p)
         else:
             return expand__expand_form(form, macros)
-    elif isinstance(_cdy_t415, syntax__SynTup):
-        cats = _cdy_t415.items
-        _cdy_t417: object = form
-        if isinstance(_cdy_t417, form__Lst):
-            _cdy_items_297 = _cdy_t417.items
-            _cdy_p_298 = _cdy_t417.pos
-            return form__Lst(expand__expand_by(cats, _cdy_items_297, macros), _cdy_p_298)
+    elif isinstance(_cdy_t419, syntax__SynTup):
+        cats = _cdy_t419.items
+        _cdy_t421: object = form
+        if isinstance(_cdy_t421, form__Lst):
+            _cdy_items_302 = _cdy_t421.items
+            _cdy_p_303 = _cdy_t421.pos
+            return form__Lst(expand__expand_by(cats, _cdy_items_302, macros), _cdy_p_303)
         else:
             return expand__expand_form(form, macros)
-    elif isinstance(_cdy_t415, syntax__SynOpt):
-        _cdy_item_299 = _cdy_t415.item
-        return expand__expand_as(_cdy_item_299, form, macros)
-    elif isinstance(_cdy_t415, syntax__SynRest):
-        _cdy_item_300 = _cdy_t415.item
-        return expand__expand_as(_cdy_item_300, form, macros)
+    elif isinstance(_cdy_t419, syntax__SynOpt):
+        _cdy_item_304 = _cdy_t419.item
+        return expand__expand_as(_cdy_item_304, form, macros)
+    elif isinstance(_cdy_t419, syntax__SynRest):
+        _cdy_item_305 = _cdy_t419.item
+        return expand__expand_as(_cdy_item_305, form, macros)
     else:
         return form
 
@@ -6880,10 +6919,10 @@ def expand__expand_call(macro: form__Macro, args: tuple[form__Form, ...], pos: f
         return expand__stamp(cdy_rt.primitives.call_macro(macro.run, args, where), pos)
 
 def expand__stamp(form: form__Form, pos: form__Pos) -> form__Form:
-    _cdy_t418: object = form
-    if isinstance(_cdy_t418, form__Lst):
-        items = _cdy_t418.items
-        p = _cdy_t418.pos
+    _cdy_t422: object = form
+    if isinstance(_cdy_t422, form__Lst):
+        items = _cdy_t422.items
+        p = _cdy_t422.pos
         return form__Lst(expand__stamp_all(items, pos), (pos if (p.line == 0) else p))
     else:
         if (form__form_pos(form).line == 0):
@@ -6892,34 +6931,34 @@ def expand__stamp(form: form__Form, pos: form__Pos) -> form__Form:
             return form
 
 def expand__form_at(form: form__Form, pos: form__Pos) -> form__Form:
-    _cdy_t419: object = form
-    if isinstance(_cdy_t419, form__Sym):
-        v = _cdy_t419.name
+    _cdy_t423: object = form
+    if isinstance(_cdy_t423, form__Sym):
+        v = _cdy_t423.name
         return form__Sym(v, pos)
-    elif isinstance(_cdy_t419, form__Txt):
-        _cdy_v_313 = _cdy_t419.val
-        return form__Txt(_cdy_v_313, pos)
-    elif isinstance(_cdy_t419, form__IntLit):
-        _cdy_v_314 = _cdy_t419.val
-        return form__IntLit(_cdy_v_314, pos)
-    elif isinstance(_cdy_t419, form__LongLit):
-        _cdy_v_315 = _cdy_t419.val
-        return form__LongLit(_cdy_v_315, pos)
-    elif isinstance(_cdy_t419, form__ByteLit):
-        _cdy_v_316 = _cdy_t419.val
-        return form__ByteLit(_cdy_v_316, pos)
-    elif isinstance(_cdy_t419, form__FloatLit):
-        _cdy_v_317 = _cdy_t419.val
-        return form__FloatLit(_cdy_v_317, pos)
-    elif isinstance(_cdy_t419, form__DoubleLit):
-        _cdy_v_318 = _cdy_t419.val
-        return form__DoubleLit(_cdy_v_318, pos)
-    elif isinstance(_cdy_t419, form__CharLit):
-        _cdy_v_319 = _cdy_t419.val
-        return form__CharLit(_cdy_v_319, pos)
-    elif isinstance(_cdy_t419, form__BoolLit):
-        _cdy_v_320 = _cdy_t419.val
-        return form__BoolLit(_cdy_v_320, pos)
+    elif isinstance(_cdy_t423, form__Txt):
+        _cdy_v_318 = _cdy_t423.val
+        return form__Txt(_cdy_v_318, pos)
+    elif isinstance(_cdy_t423, form__IntLit):
+        _cdy_v_319 = _cdy_t423.val
+        return form__IntLit(_cdy_v_319, pos)
+    elif isinstance(_cdy_t423, form__LongLit):
+        _cdy_v_320 = _cdy_t423.val
+        return form__LongLit(_cdy_v_320, pos)
+    elif isinstance(_cdy_t423, form__ByteLit):
+        _cdy_v_321 = _cdy_t423.val
+        return form__ByteLit(_cdy_v_321, pos)
+    elif isinstance(_cdy_t423, form__FloatLit):
+        _cdy_v_322 = _cdy_t423.val
+        return form__FloatLit(_cdy_v_322, pos)
+    elif isinstance(_cdy_t423, form__DoubleLit):
+        _cdy_v_323 = _cdy_t423.val
+        return form__DoubleLit(_cdy_v_323, pos)
+    elif isinstance(_cdy_t423, form__CharLit):
+        _cdy_v_324 = _cdy_t423.val
+        return form__CharLit(_cdy_v_324, pos)
+    elif isinstance(_cdy_t423, form__BoolLit):
+        _cdy_v_325 = _cdy_t423.val
+        return form__BoolLit(_cdy_v_325, pos)
     else:
         return form
 
@@ -7049,29 +7088,29 @@ def check__key_tcon(key: str, args: tuple[core__CType, ...]) -> core__CType:
 def check__type_check(tops0: tuple[core__Top, ...], builtins: _cdy_Mapping[str, core__Builtin]) -> tuple[core__Top, ...]:
     tops = tops0
     instance_errors = check__check_instances(tops, check__top_ifaces(tops))
-    checked_instances = (cdy_rt.primitives.fail(cdy_rt.primitives.at(instance_errors, 0)) if (len(instance_errors) > 0) else True)
-    _cdy_t420 = check__check_program(tops, builtins)
-    typed_tops = _cdy_t420[0]
-    errors = _cdy_t420[1]
+    checked_instances = (cdy_rt.primitives.fail(cdy_rt.primitives.join(instance_errors, '\n')) if (len(instance_errors) > 0) else True)
+    _cdy_t424 = check__check_program(tops, builtins)
+    typed_tops = _cdy_t424[0]
+    errors = _cdy_t424[1]
     order_errors = (check__check_order(tops, check__order_of(tops), {}) if (len(errors) == 0) else ())
     if (len(errors) > 0):
-        return cdy_rt.primitives.fail(cdy_rt.primitives.at(errors, 0))
+        return cdy_rt.primitives.fail(cdy_rt.primitives.join(errors, '\n'))
     elif (len(order_errors) > 0):
-        return cdy_rt.primitives.fail(cdy_rt.primitives.at(order_errors, 0))
+        return cdy_rt.primitives.fail(cdy_rt.primitives.join(order_errors, '\n'))
     else:
         return typed_tops
 
 def check__check_instances(tops: tuple[core__Top, ...], ifaces: _cdy_Mapping[str, check__Iface]) -> tuple[str, ...]:
     have = check__top_instances(tops)
-    def _cdy_t423(acc: tuple[_cdy_Mapping[str, str], tuple[str, ...]], top: core__Top) -> tuple[_cdy_Mapping[str, str], tuple[str, ...]]:
-        _cdy_t421 = acc
-        seen = _cdy_t421[0]
-        errs = _cdy_t421[1]
-        _cdy_t422: object = top
-        if isinstance(_cdy_t422, core__TInstance):
-            iface = _cdy_t422.iface
-            t = _cdy_t422.t
-            pos = _cdy_t422.pos
+    def _cdy_t427(acc: tuple[_cdy_Mapping[str, str], tuple[str, ...]], top: core__Top) -> tuple[_cdy_Mapping[str, str], tuple[str, ...]]:
+        _cdy_t425 = acc
+        seen = _cdy_t425[0]
+        errs = _cdy_t425[1]
+        _cdy_t426: object = top
+        if isinstance(_cdy_t426, core__TInstance):
+            iface = _cdy_t426.iface
+            t = _cdy_t426.t
+            pos = _cdy_t426.pos
             key = (iface + ' ' + check__instance_key(t))
             if cdy_rt.primitives.map_has(seen, key):
                 return (seen, (errs + ((form__pos_text(pos) + 'instance ' + check__key_name(iface) + ' for ' + check__key_name(check__instance_key(t)) + ': there is one already, at ' + cdy_rt.primitives.map_get(seen, key, 'String')),)))
@@ -7079,24 +7118,24 @@ def check__check_instances(tops: tuple[core__Top, ...], ifaces: _cdy_Mapping[str
                 return (cdy_rt.primitives.map_set(seen, key, check__pos_text0(pos)), errs)
         else:
             return acc
-    _cdy_t424 = cdy_rt.primitives.list_fold(_cdy_t423, (check__NO_SEEN, check__NO_ERRORS), tops)
-    _seen = _cdy_t424[0]
-    errors = _cdy_t424[1]
+    _cdy_t428 = cdy_rt.primitives.list_fold(_cdy_t427, (check__NO_SEEN, check__NO_ERRORS), tops)
+    _seen = _cdy_t428[0]
+    errors = _cdy_t428[1]
     return (errors + cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map((lambda top: check__required_errors(top, ifaces, have)), tops)))
 
 def check__required_errors(top: core__Top, ifaces: _cdy_Mapping[str, check__Iface], have: _cdy_Mapping[str, bool]) -> tuple[str, ...]:
-    _cdy_t425: object = top
-    if isinstance(_cdy_t425, core__TInstance):
-        iface = _cdy_t425.iface
-        t = _cdy_t425.t
-        pos = _cdy_t425.pos
+    _cdy_t429: object = top
+    if isinstance(_cdy_t429, core__TInstance):
+        iface = _cdy_t429.iface
+        t = _cdy_t429.t
+        pos = _cdy_t429.pos
         if cdy_rt.primitives.map_has(ifaces, iface):
-            def _cdy_t426(p: core__Pred) -> tuple[str, ...]:
+            def _cdy_t430(p: core__Pred) -> tuple[str, ...]:
                 if cdy_rt.primitives.map_has(have, check__instance_of(p.iface, t)):
                     return check__NO_ERRORS
                 else:
                     return ((form__pos_text(pos) + 'instance ' + check__key_name(iface) + ' for ' + check__key_name(check__instance_key(t)) + ': needs an instance of ' + check__key_name(p.iface) + ' for ' + check__key_name(check__instance_key(t)) + ', which ' + check__key_name(iface) + ' requires'),)
-            return cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map(_cdy_t426, cdy_rt.primitives.map_get(ifaces, iface, 'String').requires))
+            return cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map(_cdy_t430, cdy_rt.primitives.map_get(ifaces, iface, 'String').requires))
         else:
             return check__NO_ERRORS
     else:
@@ -7106,82 +7145,82 @@ def check__instance_of(iface: str, t: core__CType) -> str:
     return (iface + ' ' + check__instance_key(t))
 
 def check__top_instances(tops: tuple[core__Top, ...]) -> _cdy_Mapping[str, bool]:
-    def _cdy_t428(acc: _cdy_Mapping[str, bool], top: core__Top) -> _cdy_Mapping[str, bool]:
-        _cdy_t427: object = top
-        if isinstance(_cdy_t427, core__TInstance):
-            iface = _cdy_t427.iface
-            t = _cdy_t427.t
+    def _cdy_t432(acc: _cdy_Mapping[str, bool], top: core__Top) -> _cdy_Mapping[str, bool]:
+        _cdy_t431: object = top
+        if isinstance(_cdy_t431, core__TInstance):
+            iface = _cdy_t431.iface
+            t = _cdy_t431.t
             return cdy_rt.primitives.map_set(acc, check__instance_of(iface, t), True)
         else:
             return acc
-    return cdy_rt.primitives.list_fold(_cdy_t428, check__NO_FLAGS, tops)
+    return cdy_rt.primitives.list_fold(_cdy_t432, check__NO_FLAGS, tops)
 check__NO_FLAGS: _cdy_Mapping[str, bool] = {}
 
 def check__top_ifaces(tops: tuple[core__Top, ...]) -> _cdy_Mapping[str, check__Iface]:
-    def _cdy_t430(acc: _cdy_Mapping[str, check__Iface], top: core__Top) -> _cdy_Mapping[str, check__Iface]:
-        _cdy_t429: object = top
-        if isinstance(_cdy_t429, core__TInterface):
-            m = _cdy_t429.module
-            name = _cdy_t429.name
-            tvar = _cdy_t429.tvar
-            requires = _cdy_t429.requires
-            ops = _cdy_t429.ops
+    def _cdy_t434(acc: _cdy_Mapping[str, check__Iface], top: core__Top) -> _cdy_Mapping[str, check__Iface]:
+        _cdy_t433: object = top
+        if isinstance(_cdy_t433, core__TInterface):
+            m = _cdy_t433.module
+            name = _cdy_t433.name
+            tvar = _cdy_t433.tvar
+            requires = _cdy_t433.requires
+            ops = _cdy_t433.ops
             return cdy_rt.primitives.map_set(acc, core__global_key(m, name), check__Iface(tvar, requires, ops))
         else:
             return acc
-    return cdy_rt.primitives.list_fold(_cdy_t430, check__NO_IFACES, tops)
+    return cdy_rt.primitives.list_fold(_cdy_t434, check__NO_IFACES, tops)
 check__NO_IFACES: _cdy_Mapping[str, check__Iface] = {}
 
 def check__top_wheres(tops: tuple[core__Top, ...]) -> _cdy_Mapping[str, tuple[core__Pred, ...]]:
-    def _cdy_t432(acc: _cdy_Mapping[str, tuple[core__Pred, ...]], top: core__Top) -> _cdy_Mapping[str, tuple[core__Pred, ...]]:
-        _cdy_t431: object = top
-        if isinstance(_cdy_t431, core__TWhere):
-            m = _cdy_t431.module
-            name = _cdy_t431.name
-            preds = _cdy_t431.preds
+    def _cdy_t436(acc: _cdy_Mapping[str, tuple[core__Pred, ...]], top: core__Top) -> _cdy_Mapping[str, tuple[core__Pred, ...]]:
+        _cdy_t435: object = top
+        if isinstance(_cdy_t435, core__TWhere):
+            m = _cdy_t435.module
+            name = _cdy_t435.name
+            preds = _cdy_t435.preds
             return cdy_rt.primitives.map_set(acc, core__global_key(m, name), preds)
-        elif isinstance(_cdy_t431, core__TInterface):
-            _cdy_m_54 = _cdy_t431.module
-            _cdy_name_55 = _cdy_t431.name
-            tvar = _cdy_t431.tvar
-            ops = _cdy_t431.ops
+        elif isinstance(_cdy_t435, core__TInterface):
+            _cdy_m_54 = _cdy_t435.module
+            _cdy_name_55 = _cdy_t435.name
+            tvar = _cdy_t435.tvar
+            ops = _cdy_t435.ops
             return cdy_rt.primitives.list_fold((lambda a, op: cdy_rt.primitives.map_set(a, core__global_key(_cdy_m_54, check__op_name(op)), (core__Pred(core__global_key(_cdy_m_54, _cdy_name_55), core__TVar(tvar)),))), acc, ops)
         else:
             return acc
-    return cdy_rt.primitives.list_fold(_cdy_t432, check__NO_WHERES, tops)
+    return cdy_rt.primitives.list_fold(_cdy_t436, check__NO_WHERES, tops)
 check__NO_WHERES: _cdy_Mapping[str, tuple[core__Pred, ...]] = {}
 check__NO_PREDS: tuple[core__Pred, ...] = ()
 
 def check__op_name(op: tuple[str, core__CType]) -> str:
-    _cdy_t433 = op
-    name = _cdy_t433[0]
+    _cdy_t437 = op
+    name = _cdy_t437[0]
     return name
 
 def check__op_types(tops: tuple[core__Top, ...], start: _cdy_Mapping[str, core__CType]) -> _cdy_Mapping[str, core__CType]:
-    def _cdy_t437(acc: _cdy_Mapping[str, core__CType], top: core__Top) -> _cdy_Mapping[str, core__CType]:
-        _cdy_t434: object = top
-        if isinstance(_cdy_t434, core__TInterface):
-            m = _cdy_t434.module
-            ops = _cdy_t434.ops
-            def _cdy_t436(a: _cdy_Mapping[str, core__CType], op: tuple[str, core__CType]) -> _cdy_Mapping[str, core__CType]:
-                _cdy_t435 = op
-                name = _cdy_t435[0]
-                t = _cdy_t435[1]
+    def _cdy_t441(acc: _cdy_Mapping[str, core__CType], top: core__Top) -> _cdy_Mapping[str, core__CType]:
+        _cdy_t438: object = top
+        if isinstance(_cdy_t438, core__TInterface):
+            m = _cdy_t438.module
+            ops = _cdy_t438.ops
+            def _cdy_t440(a: _cdy_Mapping[str, core__CType], op: tuple[str, core__CType]) -> _cdy_Mapping[str, core__CType]:
+                _cdy_t439 = op
+                name = _cdy_t439[0]
+                t = _cdy_t439[1]
                 return cdy_rt.primitives.map_set(a, core__global_key(m, name), t)
-            return cdy_rt.primitives.list_fold(_cdy_t436, acc, ops)
+            return cdy_rt.primitives.list_fold(_cdy_t440, acc, ops)
         else:
             return acc
-    return cdy_rt.primitives.list_fold(_cdy_t437, start, tops)
+    return cdy_rt.primitives.list_fold(_cdy_t441, start, tops)
 
 def check__type_instances(tops: tuple[core__Top, ...], ifaces: _cdy_Mapping[str, check__Iface]) -> tuple[core__Top, ...]:
-    def _cdy_t439(top: core__Top) -> core__Top:
-        _cdy_t438: object = top
-        if isinstance(_cdy_t438, core__TInstance):
-            m = _cdy_t438.module
-            iface = _cdy_t438.iface
-            t = _cdy_t438.t
-            defs = _cdy_t438.defs
-            pos = _cdy_t438.pos
+    def _cdy_t443(top: core__Top) -> core__Top:
+        _cdy_t442: object = top
+        if isinstance(_cdy_t442, core__TInstance):
+            m = _cdy_t442.module
+            iface = _cdy_t442.iface
+            t = _cdy_t442.t
+            defs = _cdy_t442.defs
+            pos = _cdy_t442.pos
             if cdy_rt.primitives.map_has(ifaces, iface):
                 i = cdy_rt.primitives.map_get(ifaces, iface, 'String')
                 vars_ = cdy_rt.primitives.map_set({}, i.tvar, t)
@@ -7190,81 +7229,81 @@ def check__type_instances(tops: tuple[core__Top, ...], ifaces: _cdy_Mapping[str,
                 return top
         else:
             return top
-    return cdy_rt.primitives.list_map(_cdy_t439, tops)
+    return cdy_rt.primitives.list_map(_cdy_t443, tops)
 
 def check__typed_def(d: core__Top, ops: tuple[tuple[str, core__CType], ...], vars_: _cdy_Mapping[str, core__CType]) -> core__Top:
-    def _cdy_t442(_cdy_name_86: str) -> core__CType:
-        def _cdy_t441(op: tuple[str, core__CType]) -> core__CType:
-            _cdy_t440 = op
-            _n = _cdy_t440[0]
-            t = _cdy_t440[1]
+    def _cdy_t446(_cdy_name_86: str) -> core__CType:
+        def _cdy_t445(op: tuple[str, core__CType]) -> core__CType:
+            _cdy_t444 = op
+            _n = _cdy_t444[0]
+            t = _cdy_t444[1]
             return t
-        return check__put_vars(cdy_rt.primitives.at(cdy_rt.primitives.list_map(_cdy_t441, cdy_rt.primitives.list_filter((lambda op: (check__op_name(op) == _cdy_name_86)), ops)), 0), vars_)
-    t_of = _cdy_t442
-    _cdy_t443: object = d
-    if isinstance(_cdy_t443, core__TDef):
-        m = _cdy_t443.module
-        name = _cdy_t443.name
-        init = _cdy_t443.init
-        pos = _cdy_t443.pos
+        return check__put_vars(cdy_rt.primitives.at(cdy_rt.primitives.list_map(_cdy_t445, cdy_rt.primitives.list_filter((lambda op: (check__op_name(op) == _cdy_name_86)), ops)), 0), vars_)
+    t_of = _cdy_t446
+    _cdy_t447: object = d
+    if isinstance(_cdy_t447, core__TDef):
+        m = _cdy_t447.module
+        name = _cdy_t447.name
+        init = _cdy_t447.init
+        pos = _cdy_t447.pos
         return core__TDef(m, name, init, t_of(name), pos)
-    elif isinstance(_cdy_t443, core__TDefn):
-        _cdy_m_96 = _cdy_t443.module
-        _cdy_name_97 = _cdy_t443.name
-        params = _cdy_t443.params
-        body = _cdy_t443.body
-        _cdy_pos_100 = _cdy_t443.pos
+    elif isinstance(_cdy_t447, core__TDefn):
+        _cdy_m_96 = _cdy_t447.module
+        _cdy_name_97 = _cdy_t447.name
+        params = _cdy_t447.params
+        body = _cdy_t447.body
+        _cdy_pos_100 = _cdy_t447.pos
         return core__TDefn(_cdy_m_96, _cdy_name_97, params, body, t_of(_cdy_name_97), _cdy_pos_100)
     else:
         return d
 
 def check__given_of(top: core__Top, ctx: check__Ctx) -> tuple[core__Pred, ...]:
-    _cdy_t445: object = top
-    if isinstance(_cdy_t445, core__TDef):
-        m = _cdy_t445.module
-        name = _cdy_t445.name
-        _cdy_t444 = core__global_key(m, name)
-    elif isinstance(_cdy_t445, core__TDefn):
-        _cdy_m_105 = _cdy_t445.module
-        _cdy_name_106 = _cdy_t445.name
-        _cdy_t444 = core__global_key(_cdy_m_105, _cdy_name_106)
+    _cdy_t449: object = top
+    if isinstance(_cdy_t449, core__TDef):
+        m = _cdy_t449.module
+        name = _cdy_t449.name
+        _cdy_t448 = core__global_key(m, name)
+    elif isinstance(_cdy_t449, core__TDefn):
+        _cdy_m_105 = _cdy_t449.module
+        _cdy_name_106 = _cdy_t449.name
+        _cdy_t448 = core__global_key(_cdy_m_105, _cdy_name_106)
     else:
-        _cdy_t444 = ''
-    key = _cdy_t444
+        _cdy_t448 = ''
+    key = _cdy_t448
     if cdy_rt.primitives.map_has(ctx.wheres, key):
         return check__with_required(cdy_rt.primitives.map_get(ctx.wheres, key, 'String'), ctx)
     else:
         return check__NO_PREDS
 
 def check__with_required(preds: tuple[core__Pred, ...], ctx: check__Ctx) -> tuple[core__Pred, ...]:
-    def _cdy_t446(p: core__Pred) -> tuple[core__Pred, ...]:
+    def _cdy_t450(p: core__Pred) -> tuple[core__Pred, ...]:
         if cdy_rt.primitives.map_has(ctx.ifaces, p.iface):
             i = cdy_rt.primitives.map_get(ctx.ifaces, p.iface, 'String')
             vars_ = cdy_rt.primitives.map_set({}, i.tvar, p.t)
             return ((p,) + check__with_required(cdy_rt.primitives.list_map((lambda r: core__Pred(r.iface, check__put_vars(r.t, vars_))), i.requires), ctx))
         else:
             return (p,)
-    return cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map(_cdy_t446, preds))
+    return cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map(_cdy_t450, preds))
 
 def check__check_wanted(ctx: check__Ctx, start: check__St) -> check__St:
-    def _cdy_t448(st: check__St, w: check__Wanted) -> check__St:
+    def _cdy_t452(st: check__St, w: check__Wanted) -> check__St:
         iface = w.pred.iface
         iname = check__key_name(iface)
         t = check__resolve_type(w.pred.t, st.subst)
         c = ctx._replace(here=w.here)
         what = w.what
-        _cdy_t447: object = t
-        if isinstance(_cdy_t447, core__TCon):
-            m = _cdy_t447.module
-            name = _cdy_t447.name
+        _cdy_t451: object = t
+        if isinstance(_cdy_t451, core__TCon):
+            m = _cdy_t451.module
+            name = _cdy_t451.name
             if check__is_any(t):
                 return check__report((what + ': needs an instance of ' + iname + ', but its type is Any'), c, st)
             elif cdy_rt.primitives.map_has(ctx.instances, check__instance_of(iface, t)):
                 return st
             else:
                 return check__report((what + ': no instance of ' + iname + ' for ' + check__show(t, st.subst)), c, st)
-        elif isinstance(_cdy_t447, core__TVar):
-            v = _cdy_t447.name
+        elif isinstance(_cdy_t451, core__TVar):
+            v = _cdy_t451.name
             if cdy_rt.primitives.map_has(st.subst, ('any' + v)):
                 return check__report((what + ': needs an instance of ' + iname + ', but its type is Any'), c, st)
             elif check__is_flexible(v):
@@ -7274,16 +7313,16 @@ def check__check_wanted(ctx: check__Ctx, start: check__St) -> check__St:
             else:
                 return check__report((what + ': needs ' + iname + ' of ' + v + ': add (where (' + iname + ' ' + v + ')) to the sig'), c, st)
         else:
-            assert isinstance(_cdy_t447, core__TFn)
+            assert isinstance(_cdy_t451, core__TFn)
             return check__report((what + ': no instance of ' + iname + ' for a function'), c, st)
-    return cdy_rt.primitives.list_fold(_cdy_t448, start, start.wanted)
+    return cdy_rt.primitives.list_fold(_cdy_t452, start, start.wanted)
 
 def check__instantiate_wanted(t: core__CType, preds: tuple[core__Pred, ...], name: str, ctx: check__Ctx, st: check__St) -> check__Res:
     r = check__instantiate(core__TFn(cdy_rt.primitives.list_map((lambda p: p.t), preds), t), st)
-    _cdy_t449: object = r.t
-    if isinstance(_cdy_t449, core__TFn):
-        ps = _cdy_t449.params
-        t1 = _cdy_t449.ret
+    _cdy_t453: object = r.t
+    if isinstance(_cdy_t453, core__TFn):
+        ps = _cdy_t453.params
+        t1 = _cdy_t453.ret
         ws = cdy_rt.primitives.list_map((lambda i: check__Wanted(core__Pred(cdy_rt.primitives.at(preds, i).iface, cdy_rt.primitives.at(ps, i)), name, ctx.here)), cdy_rt.primitives.list_range(0, len(preds)))
         return check__Res(t1, r.st._replace(wanted=(r.st.wanted + ws)))
     else:
@@ -7292,10 +7331,10 @@ check__NO_SEEN: _cdy_Mapping[str, str] = {}
 check__NO_ERRORS: tuple[str, ...] = ()
 
 def check__instance_key(t: core__CType) -> str:
-    _cdy_t450: object = t
-    if isinstance(_cdy_t450, core__TCon):
-        m = _cdy_t450.module
-        name = _cdy_t450.name
+    _cdy_t454: object = t
+    if isinstance(_cdy_t454, core__TCon):
+        m = _cdy_t454.module
+        name = _cdy_t454.name
         return core__global_key(m, name)
     else:
         return ''
@@ -7323,59 +7362,59 @@ def check__defn_label(name: str) -> str:
         return ('defn ' + name)
 
 def check__check_tops(tops: tuple[core__Top, ...], ctx: check__Ctx, st: check__St) -> tuple[tuple[core__Top, ...], tuple[str, ...]]:
-    def _cdy_t451(s: check__St, top: core__Top) -> tuple[check__St, core__Top]:
+    def _cdy_t455(s: check__St, top: core__Top) -> tuple[check__St, core__Top]:
         named = check__retype_top(top, (lambda t, k: core__TVar(('?e' + str(k)))))
         fresh_st = s._replace(subst={}, types={}, compared=(), wanted=())
         c = ctx._replace(given=check__given_of(top, ctx))
         s1 = check__check_wanted(c, check__check_compared(c, check__solve_pending(c, check__check_top(named, c, fresh_st))))
         return (s1, check__retype_top(named, (lambda t, k: check__node_type(t, s1))))
-    _cdy_t452 = cdy_rt.primitives.list_map_acc(_cdy_t451, st, tops)
-    st1 = _cdy_t452[0]
-    done = _cdy_t452[1]
+    _cdy_t456 = cdy_rt.primitives.list_map_acc(_cdy_t455, st, tops)
+    st1 = _cdy_t456[0]
+    done = _cdy_t456[1]
     return (done, st1.errors)
 
 def check__check_top(top: core__Top, ctx: check__Ctx, st: check__St) -> check__St:
-    _cdy_t453: object = top
-    if isinstance(_cdy_t453, core__TDef):
-        name = _cdy_t453.name
-        init = _cdy_t453.init
-        t = _cdy_t453.t
-        pos = _cdy_t453.pos
+    _cdy_t457: object = top
+    if isinstance(_cdy_t457, core__TDef):
+        name = _cdy_t457.name
+        init = _cdy_t457.init
+        t = _cdy_t457.t
+        pos = _cdy_t457.pos
         return check__check_expr(init, t, ('def ' + name), ctx._replace(here=pos), st)
-    elif isinstance(_cdy_t453, core__TDefn):
-        _cdy_name_172 = _cdy_t453.name
-        params = _cdy_t453.params
-        body = _cdy_t453.body
-        _cdy_t_175 = _cdy_t453.t
-        _cdy_pos_176 = _cdy_t453.pos
+    elif isinstance(_cdy_t457, core__TDefn):
+        _cdy_name_172 = _cdy_t457.name
+        params = _cdy_t457.params
+        body = _cdy_t457.body
+        _cdy_t_175 = _cdy_t457.t
+        _cdy_pos_176 = _cdy_t457.pos
         c = ctx._replace(here=_cdy_pos_176)
-        _cdy_t454: object = _cdy_t_175
-        if isinstance(_cdy_t454, core__TFn):
-            ptypes = _cdy_t454.params
-            ret = _cdy_t454.ret
+        _cdy_t458: object = _cdy_t_175
+        if isinstance(_cdy_t458, core__TFn):
+            ptypes = _cdy_t458.params
+            ret = _cdy_t458.ret
             inside = check__body_types(ptypes)
             return check__check_expr(body, ret, check__defn_label(_cdy_name_172), c._replace(env=check__bind_all(params, inside, c.env, 0)), check__typed_all(params, inside, st))
         else:
             return st
-    elif isinstance(_cdy_t453, core__TExpr):
-        e = _cdy_t453.expr
+    elif isinstance(_cdy_t457, core__TExpr):
+        e = _cdy_t457.expr
         return check__infer(e, ctx, st).st
-    elif isinstance(_cdy_t453, core__TInstance):
-        iface = _cdy_t453.iface
-        _cdy_t_183 = _cdy_t453.t
-        defs = _cdy_t453.defs
-        _cdy_pos_185 = _cdy_t453.pos
+    elif isinstance(_cdy_t457, core__TInstance):
+        iface = _cdy_t457.iface
+        _cdy_t_183 = _cdy_t457.t
+        defs = _cdy_t457.defs
+        _cdy_pos_185 = _cdy_t457.pos
         return cdy_rt.primitives.list_fold((lambda s, d: check__check_instance_def(d, iface, _cdy_t_183, ctx._replace(here=_cdy_pos_185), s)), st, defs)
     else:
         return st
 
 def check__check_instance_def(d: core__Top, iface: str, t: core__CType, ctx: check__Ctx, st: check__St) -> check__St:
-    _cdy_t455: object = d
-    if isinstance(_cdy_t455, core__TDefn):
-        name = _cdy_t455.name
-        params = _cdy_t455.params
-        dt = _cdy_t455.t
-        pos = _cdy_t455.pos
+    _cdy_t459: object = d
+    if isinstance(_cdy_t459, core__TDefn):
+        name = _cdy_t459.name
+        params = _cdy_t459.params
+        dt = _cdy_t459.t
+        pos = _cdy_t459.pos
         if (core__fn_arity(dt) == len(params)):
             return check__check_top(d, ctx, st)
         else:
@@ -7384,12 +7423,12 @@ def check__check_instance_def(d: core__Top, iface: str, t: core__CType, ctx: che
         return check__check_top(d, ctx, st)
 
 def check__body_types(ptypes: tuple[core__CType, ...]) -> tuple[core__CType, ...]:
-    def _cdy_t456(p: core__CType) -> core__CType:
+    def _cdy_t460(p: core__CType) -> core__CType:
         if core__is_rest(p):
             return core__TCon(core__SYSTEM, 'List', core__rest_item(p))
         else:
             return p
-    return cdy_rt.primitives.list_map(_cdy_t456, ptypes)
+    return cdy_rt.primitives.list_map(_cdy_t460, ptypes)
 
 def check__bind_all(params: tuple[core__Expr, ...], types: tuple[core__CType, ...], env: _cdy_Mapping[str, core__CType], i: int) -> _cdy_Mapping[str, core__CType]:
     while True:
@@ -7400,120 +7439,120 @@ def check__bind_all(params: tuple[core__Expr, ...], types: tuple[core__CType, ..
             continue
 
 def check__local_key(e: core__Expr) -> str:
-    _cdy_t457: object = e
-    if isinstance(_cdy_t457, core__Local):
-        name = _cdy_t457.name
-        id_ = _cdy_t457.id_
+    _cdy_t461: object = e
+    if isinstance(_cdy_t461, core__Local):
+        name = _cdy_t461.name
+        id_ = _cdy_t461.id_
         return (name + '#' + str(id_))
     else:
         return ''
 
 def check__top_types(tops: tuple[core__Top, ...]) -> _cdy_Mapping[str, core__CType]:
-    def _cdy_t459(acc: _cdy_Mapping[str, core__CType], top: core__Top) -> _cdy_Mapping[str, core__CType]:
-        _cdy_t458: object = top
-        if isinstance(_cdy_t458, core__TDef):
-            m = _cdy_t458.module
-            name = _cdy_t458.name
-            t = _cdy_t458.t
+    def _cdy_t463(acc: _cdy_Mapping[str, core__CType], top: core__Top) -> _cdy_Mapping[str, core__CType]:
+        _cdy_t462: object = top
+        if isinstance(_cdy_t462, core__TDef):
+            m = _cdy_t462.module
+            name = _cdy_t462.name
+            t = _cdy_t462.t
             return cdy_rt.primitives.map_set(acc, core__global_key(m, name), t)
-        elif isinstance(_cdy_t458, core__TDefn):
-            _cdy_m_212 = _cdy_t458.module
-            _cdy_name_213 = _cdy_t458.name
-            _cdy_t_214 = _cdy_t458.t
+        elif isinstance(_cdy_t462, core__TDefn):
+            _cdy_m_212 = _cdy_t462.module
+            _cdy_name_213 = _cdy_t462.name
+            _cdy_t_214 = _cdy_t462.t
             return cdy_rt.primitives.map_set(acc, core__global_key(_cdy_m_212, _cdy_name_213), _cdy_t_214)
-        elif isinstance(_cdy_t458, core__TDeft):
-            _cdy_m_215 = _cdy_t458.module
-            _cdy_name_216 = _cdy_t458.name
-            tvars = _cdy_t458.tvars
-            fields = _cdy_t458.fields
+        elif isinstance(_cdy_t462, core__TDeft):
+            _cdy_m_215 = _cdy_t462.module
+            _cdy_name_216 = _cdy_t462.name
+            tvars = _cdy_t462.tvars
+            fields = _cdy_t462.fields
             return cdy_rt.primitives.map_set(acc, core__global_key(_cdy_m_215, _cdy_name_216), core__TFn(check__fields_types(fields), core__TCon(_cdy_m_215, _cdy_name_216, check__tvar_types(tvars))))
-        elif isinstance(_cdy_t458, core__TDeftSum):
-            _cdy_m_219 = _cdy_t458.module
-            _cdy_name_220 = _cdy_t458.name
-            _cdy_tvars_221 = _cdy_t458.tvars
-            variants = _cdy_t458.variants
+        elif isinstance(_cdy_t462, core__TDeftSum):
+            _cdy_m_219 = _cdy_t462.module
+            _cdy_name_220 = _cdy_t462.name
+            _cdy_tvars_221 = _cdy_t462.tvars
+            variants = _cdy_t462.variants
             return check__variant_types(variants, _cdy_m_219, core__TCon(_cdy_m_219, _cdy_name_220, check__tvar_types(_cdy_tvars_221)), acc)
         else:
             return acc
-    return cdy_rt.primitives.list_fold(_cdy_t459, {}, tops)
+    return cdy_rt.primitives.list_fold(_cdy_t463, {}, tops)
 
 def check__variant_types(variants: tuple[core__Variant, ...], module: str, sum_: core__CType, start: _cdy_Mapping[str, core__CType]) -> _cdy_Mapping[str, core__CType]:
     return cdy_rt.primitives.list_fold((lambda acc, v: cdy_rt.primitives.map_set(acc, core__global_key(module, v.name), core__TFn(check__fields_types(v.fields), sum_))), start, variants)
 
 def check__fields_types(fields: tuple[tuple[str, core__CType], ...]) -> tuple[core__CType, ...]:
-    def _cdy_t461(f: tuple[str, core__CType]) -> core__CType:
-        _cdy_t460 = f
-        _name = _cdy_t460[0]
-        t = _cdy_t460[1]
+    def _cdy_t465(f: tuple[str, core__CType]) -> core__CType:
+        _cdy_t464 = f
+        _name = _cdy_t464[0]
+        t = _cdy_t464[1]
         return t
-    return cdy_rt.primitives.list_map(_cdy_t461, fields)
+    return cdy_rt.primitives.list_map(_cdy_t465, fields)
 
 def check__tvar_types(names: tuple[str, ...]) -> tuple[core__CType, ...]:
     return cdy_rt.primitives.list_map((lambda name: core__TVar(name)), names)
 
 def check__top_shapes(tops: tuple[core__Top, ...]) -> _cdy_Mapping[str, check__Shape]:
-    def _cdy_t463(acc: _cdy_Mapping[str, check__Shape], top: core__Top) -> _cdy_Mapping[str, check__Shape]:
-        _cdy_t462: object = top
-        if isinstance(_cdy_t462, core__TDeft):
-            m = _cdy_t462.module
-            name = _cdy_t462.name
-            tvars = _cdy_t462.tvars
-            fields = _cdy_t462.fields
+    def _cdy_t467(acc: _cdy_Mapping[str, check__Shape], top: core__Top) -> _cdy_Mapping[str, check__Shape]:
+        _cdy_t466: object = top
+        if isinstance(_cdy_t466, core__TDeft):
+            m = _cdy_t466.module
+            name = _cdy_t466.name
+            tvars = _cdy_t466.tvars
+            fields = _cdy_t466.fields
             return cdy_rt.primitives.map_set(acc, core__global_key(m, name), check__Shape(tvars, fields, ''))
-        elif isinstance(_cdy_t462, core__TDeftSum):
-            _cdy_m_242 = _cdy_t462.module
-            _cdy_name_243 = _cdy_t462.name
-            _cdy_tvars_244 = _cdy_t462.tvars
-            variants = _cdy_t462.variants
+        elif isinstance(_cdy_t466, core__TDeftSum):
+            _cdy_m_242 = _cdy_t466.module
+            _cdy_name_243 = _cdy_t466.name
+            _cdy_tvars_244 = _cdy_t466.tvars
+            variants = _cdy_t466.variants
             return check__variant_shapes(variants, _cdy_tvars_244, _cdy_m_242, _cdy_name_243, acc)
         else:
             return acc
-    return cdy_rt.primitives.list_fold(_cdy_t463, {}, tops)
+    return cdy_rt.primitives.list_fold(_cdy_t467, {}, tops)
 
 def check__variant_shapes(variants: tuple[core__Variant, ...], tvars: tuple[str, ...], module: str, sum_: str, start: _cdy_Mapping[str, check__Shape]) -> _cdy_Mapping[str, check__Shape]:
     return cdy_rt.primitives.list_fold((lambda acc, v: cdy_rt.primitives.map_set(acc, core__global_key(module, v.name), check__Shape(tvars, v.fields, core__global_key(module, sum_)))), start, variants)
 
 def check__top_sums(tops: tuple[core__Top, ...]) -> _cdy_Mapping[str, check__Shape]:
-    def _cdy_t465(acc: _cdy_Mapping[str, check__Shape], top: core__Top) -> _cdy_Mapping[str, check__Shape]:
-        _cdy_t464: object = top
-        if isinstance(_cdy_t464, core__TDeftSum):
-            m = _cdy_t464.module
-            name = _cdy_t464.name
-            tvars = _cdy_t464.tvars
-            variants = _cdy_t464.variants
+    def _cdy_t469(acc: _cdy_Mapping[str, check__Shape], top: core__Top) -> _cdy_Mapping[str, check__Shape]:
+        _cdy_t468: object = top
+        if isinstance(_cdy_t468, core__TDeftSum):
+            m = _cdy_t468.module
+            name = _cdy_t468.name
+            tvars = _cdy_t468.tvars
+            variants = _cdy_t468.variants
             return cdy_rt.primitives.map_set(acc, core__global_key(m, name), check__Shape(tvars, cdy_rt.primitives.list_map((lambda v: (core__global_key(m, v.name), core__ANY)), variants), ''))
         else:
             return acc
-    return cdy_rt.primitives.list_fold(_cdy_t465, {}, tops)
+    return cdy_rt.primitives.list_fold(_cdy_t469, {}, tops)
 
 def check__check_expr(e: core__Expr, want: core__CType, what: str, outer: check__Ctx, st: check__St) -> check__St:
     while True:
         ctx = check__at_node(e, outer)
-        _cdy_t466: object = e
-        if isinstance(_cdy_t466, core__If):
-            test = _cdy_t466.test
-            then = _cdy_t466.then
-            other = _cdy_t466.other
+        _cdy_t470: object = e
+        if isinstance(_cdy_t470, core__If):
+            test = _cdy_t470.test
+            then = _cdy_t470.then
+            other = _cdy_t470.other
             if check__is_var(check__prune(want, st.subst)):
                 return check__infer_expect(e, want, what, ctx, st)
             else:
                 rt = check__infer(test, ctx, st)
                 st1 = check__expect_is(check__tcon('Bool'), rt.t, 'if: the test', ctx, rt.st)
                 return check__typed(e, want, check__check_expr(other, want, what, ctx, check__check_expr(then, want, what, ctx, st1)))
-        elif isinstance(_cdy_t466, core__Do):
-            body = _cdy_t466.body
+        elif isinstance(_cdy_t470, core__Do):
+            body = _cdy_t470.body
             return check__typed(e, want, (check__expect(want, check__tcon('Unit'), what, ctx, st) if (len(body) == 0) else check__check_expr(cdy_rt.primitives.at(body, cdy_rt.primitives.int_sub(len(body), 1)), want, what, ctx, check__infer_do(cdy_rt.primitives.slice_(body, 0, cdy_rt.primitives.int_sub(len(body), 1)), ctx, check__Res(core__ANY, st)).st)))
-        elif isinstance(_cdy_t466, core__Call):
-            callee = _cdy_t466.callee
-            args = _cdy_t466.args
-            _cdy_t467: object = callee
-            if isinstance(_cdy_t467, core__Lambda):
-                params = _cdy_t467.params
-                _cdy_body_276 = _cdy_t467.body
+        elif isinstance(_cdy_t470, core__Call):
+            callee = _cdy_t470.callee
+            args = _cdy_t470.args
+            _cdy_t471: object = callee
+            if isinstance(_cdy_t471, core__Lambda):
+                params = _cdy_t471.params
+                _cdy_body_276 = _cdy_t471.body
                 if (len(params) == len(args)):
-                    _cdy_t468 = check__infer_all(args, ctx, st)
-                    ts = _cdy_t468[0]
-                    st0 = _cdy_t468[1]
+                    _cdy_t472 = check__infer_all(args, ctx, st)
+                    ts = _cdy_t472[0]
+                    st0 = _cdy_t472[1]
                     _cdy_st1_279 = check__typed_all(params, ts, check__typed(callee, core__TFn(ts, want), check__typed(e, want, st0)))
                     e, outer, st = (_cdy_body_276, ctx._replace(env=check__bind_all(params, ts, ctx.env, 0)), _cdy_st1_279)
                     continue
@@ -7521,18 +7560,20 @@ def check__check_expr(e: core__Expr, want: core__CType, what: str, outer: check_
                     return check__infer_expect(e, want, what, ctx, st)
             else:
                 return check__infer_expect(e, want, what, ctx, st)
-        elif isinstance(_cdy_t466, core__Lambda):
+        elif isinstance(_cdy_t470, core__Lambda):
             return check__check_lambda(e, want, what, ctx, st)
-        elif isinstance(_cdy_t466, core__The):
-            ty = _cdy_t466.type_
-            x = _cdy_t466.expr
+        elif isinstance(_cdy_t470, core__The):
+            ty = _cdy_t470.type_
+            x = _cdy_t470.expr
             return check__check_rest_value(e, check__infer_the(ty, x, ctx, st), want, what, ctx)
-        elif isinstance(_cdy_t466, core__Global):
+        elif isinstance(_cdy_t470, core__Global):
             return check__check_rest_value(e, check__name_type(e, ctx, st), want, what, ctx)
-        elif isinstance(_cdy_t466, core__MatchE):
-            subject = _cdy_t466.subject
-            clauses = _cdy_t466.clauses
-            default = _cdy_t466.default
+        elif isinstance(_cdy_t470, core__Prim):
+            return check__check_rest_value(e, check__name_type(e, ctx, st), want, what, ctx)
+        elif isinstance(_cdy_t470, core__MatchE):
+            subject = _cdy_t470.subject
+            clauses = _cdy_t470.clauses
+            default = _cdy_t470.default
             if check__is_any(check__prune(want, st.subst)):
                 return check__infer(e, ctx, st).st
             else:
@@ -7548,57 +7589,57 @@ def check__at_node(e: core__Expr, ctx: check__Ctx) -> check__Ctx:
         return ctx._replace(here=pos)
 
 def check__node_pos(e: core__Expr) -> form__Pos:
-    _cdy_t469: object = e
-    if isinstance(_cdy_t469, core__Lit):
-        form = _cdy_t469.form
+    _cdy_t473: object = e
+    if isinstance(_cdy_t473, core__Lit):
+        form = _cdy_t473.form
         return form__form_pos(form)
-    elif isinstance(_cdy_t469, core__Local):
-        pos = _cdy_t469.pos
+    elif isinstance(_cdy_t473, core__Local):
+        pos = _cdy_t473.pos
         return pos
-    elif isinstance(_cdy_t469, core__Global):
-        _cdy_pos_291 = _cdy_t469.pos
+    elif isinstance(_cdy_t473, core__Global):
+        _cdy_pos_291 = _cdy_t473.pos
         return _cdy_pos_291
-    elif isinstance(_cdy_t469, core__Prim):
-        _cdy_pos_292 = _cdy_t469.pos
+    elif isinstance(_cdy_t473, core__Prim):
+        _cdy_pos_292 = _cdy_t473.pos
         return _cdy_pos_292
-    elif isinstance(_cdy_t469, core__Do):
-        _cdy_pos_293 = _cdy_t469.pos
+    elif isinstance(_cdy_t473, core__Do):
+        _cdy_pos_293 = _cdy_t473.pos
         return _cdy_pos_293
-    elif isinstance(_cdy_t469, core__Call):
-        _cdy_pos_294 = _cdy_t469.pos
+    elif isinstance(_cdy_t473, core__Call):
+        _cdy_pos_294 = _cdy_t473.pos
         return _cdy_pos_294
-    elif isinstance(_cdy_t469, core__If):
-        _cdy_pos_295 = _cdy_t469.pos
+    elif isinstance(_cdy_t473, core__If):
+        _cdy_pos_295 = _cdy_t473.pos
         return _cdy_pos_295
-    elif isinstance(_cdy_t469, core__Lambda):
-        _cdy_pos_296 = _cdy_t469.pos
+    elif isinstance(_cdy_t473, core__Lambda):
+        _cdy_pos_296 = _cdy_t473.pos
         return _cdy_pos_296
-    elif isinstance(_cdy_t469, core__Tuple):
-        _cdy_pos_297 = _cdy_t469.pos
+    elif isinstance(_cdy_t473, core__Tuple):
+        _cdy_pos_297 = _cdy_t473.pos
         return _cdy_pos_297
-    elif isinstance(_cdy_t469, core__ListOf):
-        _cdy_pos_298 = _cdy_t469.pos
+    elif isinstance(_cdy_t473, core__ListOf):
+        _cdy_pos_298 = _cdy_t473.pos
         return _cdy_pos_298
-    elif isinstance(_cdy_t469, core__Field):
-        _cdy_pos_299 = _cdy_t469.pos
+    elif isinstance(_cdy_t473, core__Field):
+        _cdy_pos_299 = _cdy_t473.pos
         return _cdy_pos_299
-    elif isinstance(_cdy_t469, core__Assoc):
-        _cdy_pos_300 = _cdy_t469.pos
+    elif isinstance(_cdy_t473, core__Assoc):
+        _cdy_pos_300 = _cdy_t473.pos
         return _cdy_pos_300
-    elif isinstance(_cdy_t469, core__MatchE):
-        _cdy_pos_301 = _cdy_t469.pos
+    elif isinstance(_cdy_t473, core__MatchE):
+        _cdy_pos_301 = _cdy_t473.pos
         return _cdy_pos_301
-    elif isinstance(_cdy_t469, core__The):
-        _cdy_pos_302 = _cdy_t469.pos
+    elif isinstance(_cdy_t473, core__The):
+        _cdy_pos_302 = _cdy_t473.pos
         return _cdy_pos_302
     else:
         return form__NOWHERE
 
 def check__is_missing_else(e: core__Expr) -> bool:
-    _cdy_t470: object = e
-    if isinstance(_cdy_t470, core__Prim):
-        name = _cdy_t470.name
-        pos = _cdy_t470.pos
+    _cdy_t474: object = e
+    if isinstance(_cdy_t474, core__Prim):
+        name = _cdy_t474.name
+        pos = _cdy_t474.pos
         return ((name == 'nil') and (pos == form__NOWHERE))
     else:
         return False
@@ -7613,26 +7654,26 @@ def check__infer(e: core__Expr, ctx: check__Ctx, st: check__St) -> check__Res:
 
 def check__infer_node(e: core__Expr, outer: check__Ctx, st: check__St) -> check__Res:
     ctx = check__at_node(e, outer)
-    _cdy_t471: object = e
-    if isinstance(_cdy_t471, core__Lit):
-        form = _cdy_t471.form
+    _cdy_t475: object = e
+    if isinstance(_cdy_t475, core__Lit):
+        form = _cdy_t475.form
         return check__Res(check__literal_type(form), st)
-    elif isinstance(_cdy_t471, core__Local):
-        name = _cdy_t471.name
+    elif isinstance(_cdy_t475, core__Local):
+        name = _cdy_t475.name
         key = check__local_key(e)
         return check__Res((cdy_rt.primitives.map_get(ctx.env, key, 'String') if cdy_rt.primitives.map_has(ctx.env, key) else core__ANY), st)
-    elif isinstance(_cdy_t471, core__Global):
+    elif isinstance(_cdy_t475, core__Global):
         return check__as_value(check__name_type(e, ctx, st))
-    elif isinstance(_cdy_t471, core__Prim):
+    elif isinstance(_cdy_t475, core__Prim):
         return check__as_value(check__name_type(e, ctx, st))
-    elif isinstance(_cdy_t471, core__Call):
-        callee = _cdy_t471.callee
-        args = _cdy_t471.args
+    elif isinstance(_cdy_t475, core__Call):
+        callee = _cdy_t475.callee
+        args = _cdy_t475.args
         return check__infer_call(callee, args, ctx, st)
-    elif isinstance(_cdy_t471, core__If):
-        test = _cdy_t471.test
-        then = _cdy_t471.then
-        other = _cdy_t471.other
+    elif isinstance(_cdy_t475, core__If):
+        test = _cdy_t475.test
+        then = _cdy_t475.then
+        other = _cdy_t475.other
         rt = check__infer(test, ctx, st)
         st1 = check__expect_is(check__tcon('Bool'), rt.t, 'if: the test', ctx, rt.st)
         ra = check__infer(then, ctx, st1)
@@ -7641,38 +7682,38 @@ def check__infer_node(e: core__Expr, outer: check__Ctx, st: check__St) -> check_
             return check__Res(check__tcon('Unit'), check__expect_is(check__tcon('Unit'), ra.t, 'if: with no else, the then', ctx, rb.st))
         else:
             return check__join_types(ra.t, rb.t, 'if: the branches', ctx, rb.st)
-    elif isinstance(_cdy_t471, core__Do):
-        body = _cdy_t471.body
+    elif isinstance(_cdy_t475, core__Do):
+        body = _cdy_t475.body
         return check__infer_do(body, ctx, check__Res(check__tcon('Unit'), st))
-    elif isinstance(_cdy_t471, core__Lambda):
-        params = _cdy_t471.params
-        _cdy_body_334 = _cdy_t471.body
+    elif isinstance(_cdy_t475, core__Lambda):
+        params = _cdy_t475.params
+        _cdy_body_334 = _cdy_t475.body
         return check__infer_lambda(params, _cdy_body_334, ctx, st)
-    elif isinstance(_cdy_t471, core__Tuple):
-        items = _cdy_t471.items
-        _cdy_t472 = check__infer_all(items, ctx, st)
-        ts = _cdy_t472[0]
-        _cdy_st1_337 = _cdy_t472[1]
+    elif isinstance(_cdy_t475, core__Tuple):
+        items = _cdy_t475.items
+        _cdy_t476 = check__infer_all(items, ctx, st)
+        ts = _cdy_t476[0]
+        _cdy_st1_337 = _cdy_t476[1]
         return check__Res(core__TCon(core__SYSTEM, 'Tup', ts), _cdy_st1_337)
-    elif isinstance(_cdy_t471, core__ListOf):
-        _cdy_items_338 = _cdy_t471.items
+    elif isinstance(_cdy_t475, core__ListOf):
+        _cdy_items_338 = _cdy_t475.items
         return check__infer_list_of(_cdy_items_338, ctx, st)
-    elif isinstance(_cdy_t471, core__Field):
-        obj = _cdy_t471.obj
-        field = _cdy_t471.field
+    elif isinstance(_cdy_t475, core__Field):
+        obj = _cdy_t475.obj
+        field = _cdy_t475.field
         return check__infer_field(obj, field, ctx, st)
-    elif isinstance(_cdy_t471, core__Assoc):
-        _cdy_obj_341 = _cdy_t471.obj
-        fields = _cdy_t471.fields
+    elif isinstance(_cdy_t475, core__Assoc):
+        _cdy_obj_341 = _cdy_t475.obj
+        fields = _cdy_t475.fields
         return check__infer_assoc(_cdy_obj_341, fields, ctx, st)
-    elif isinstance(_cdy_t471, core__MatchE):
-        subject = _cdy_t471.subject
-        clauses = _cdy_t471.clauses
-        default = _cdy_t471.default
+    elif isinstance(_cdy_t475, core__MatchE):
+        subject = _cdy_t475.subject
+        clauses = _cdy_t475.clauses
+        default = _cdy_t475.default
         return check__infer_match(subject, clauses, default, ctx, st)
-    elif isinstance(_cdy_t471, core__The):
-        ty = _cdy_t471.type_
-        x = _cdy_t471.expr
+    elif isinstance(_cdy_t475, core__The):
+        ty = _cdy_t475.type_
+        x = _cdy_t475.expr
         return check__as_value(check__infer_the(ty, x, ctx, st))
     else:
         return check__Res(core__ANY, st)
@@ -7682,31 +7723,31 @@ def check__infer_the(ty: core__CType, x: core__Expr, ctx: check__Ctx, st: check_
     return check__Res(ri.t, check__check_expr(x, ri.t, 'the: the expression', ctx, ri.st))
 
 def check__literal_type(form: form__Form) -> core__CType:
-    _cdy_t473: object = form
-    if isinstance(_cdy_t473, form__Txt):
+    _cdy_t477: object = form
+    if isinstance(_cdy_t477, form__Txt):
         return check__tcon('String')
-    elif isinstance(_cdy_t473, form__IntLit):
+    elif isinstance(_cdy_t477, form__IntLit):
         return check__tcon('Int')
-    elif isinstance(_cdy_t473, form__LongLit):
+    elif isinstance(_cdy_t477, form__LongLit):
         return check__tcon('Long')
-    elif isinstance(_cdy_t473, form__ByteLit):
+    elif isinstance(_cdy_t477, form__ByteLit):
         return check__tcon('Byte')
-    elif isinstance(_cdy_t473, form__FloatLit):
+    elif isinstance(_cdy_t477, form__FloatLit):
         return check__tcon('Float')
-    elif isinstance(_cdy_t473, form__DoubleLit):
+    elif isinstance(_cdy_t477, form__DoubleLit):
         return check__tcon('Double')
-    elif isinstance(_cdy_t473, form__CharLit):
+    elif isinstance(_cdy_t477, form__CharLit):
         return check__tcon('Char')
-    elif isinstance(_cdy_t473, form__BoolLit):
+    elif isinstance(_cdy_t477, form__BoolLit):
         return check__tcon('Bool')
     else:
         return core__ANY
 
 def check__name_type(e: core__Expr, ctx: check__Ctx, st: check__St) -> check__Res:
-    _cdy_t474: object = e
-    if isinstance(_cdy_t474, core__Global):
-        m = _cdy_t474.module
-        name = _cdy_t474.name
+    _cdy_t478: object = e
+    if isinstance(_cdy_t478, core__Global):
+        m = _cdy_t478.module
+        name = _cdy_t478.name
         key = core__global_key(m, name)
         if (not cdy_rt.primitives.map_has(ctx.globals_, key)):
             return check__Res(core__ANY, st)
@@ -7714,8 +7755,8 @@ def check__name_type(e: core__Expr, ctx: check__Ctx, st: check__St) -> check__Re
             return check__noted(name, check__instantiate_wanted(cdy_rt.primitives.map_get(ctx.globals_, key, 'String'), cdy_rt.primitives.map_get(ctx.wheres, key, 'String'), name, ctx, st), ctx)
         else:
             return check__noted(name, check__instantiate(cdy_rt.primitives.map_get(ctx.globals_, key, 'String'), st), ctx)
-    elif isinstance(_cdy_t474, core__Prim):
-        _cdy_name_360 = _cdy_t474.name
+    elif isinstance(_cdy_t478, core__Prim):
+        _cdy_name_360 = _cdy_t478.name
         return check__noted(_cdy_name_360, check__prim_type(_cdy_name_360, ctx, st), ctx)
     else:
         return check__Res(core__ANY, st)
@@ -7728,45 +7769,45 @@ def check__noted(name: str, r: check__Res, ctx: check__Ctx) -> check__Res:
         return check__Res(r.t, r.st._replace(compared=(r.st.compared + cdy_rt.primitives.list_map((lambda v: check__Compared(v, name, ctx.here)), vars_))))
 
 def check__equatable_vars(t: core__CType) -> tuple[str, ...]:
-    def _cdy_t475(acc: tuple[str, ...], v: str) -> tuple[str, ...]:
+    def _cdy_t479(acc: tuple[str, ...], v: str) -> tuple[str, ...]:
         if cdy_rt.primitives.list_contains(v, acc):
             return acc
         else:
             return (acc + (v,))
-    return cdy_rt.primitives.list_fold(_cdy_t475, (), check__all_equatable(t))
+    return cdy_rt.primitives.list_fold(_cdy_t479, (), check__all_equatable(t))
 
 def check__all_equatable(t: core__CType) -> tuple[str, ...]:
-    _cdy_t476: object = t
-    if isinstance(_cdy_t476, core__TVar):
-        name = _cdy_t476.name
+    _cdy_t480: object = t
+    if isinstance(_cdy_t480, core__TVar):
+        name = _cdy_t480.name
         if (check__is_flexible(name) and (core__constraint_of(name) == 'equatable')):
             return (name,)
         else:
             return ()
-    elif isinstance(_cdy_t476, core__TCon):
-        args = _cdy_t476.args
+    elif isinstance(_cdy_t480, core__TCon):
+        args = _cdy_t480.args
         return cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map(check__all_equatable, args))
     else:
-        assert isinstance(_cdy_t476, core__TFn)
-        params = _cdy_t476.params
-        ret = _cdy_t476.ret
+        assert isinstance(_cdy_t480, core__TFn)
+        params = _cdy_t480.params
+        ret = _cdy_t480.ret
         return (cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map(check__all_equatable, params)) + check__all_equatable(ret))
 
 def check__check_rest_value(e: core__Expr, r: check__Res, want: core__CType, what: str, ctx: check__Ctx) -> check__St:
     full = r.t
     w = check__prune(want, r.st.subst)
-    _cdy_t477: object = full
-    if isinstance(_cdy_t477, core__TFn):
-        params = _cdy_t477.params
-        ret = _cdy_t477.ret
+    _cdy_t481: object = full
+    if isinstance(_cdy_t481, core__TFn):
+        params = _cdy_t481.params
+        ret = _cdy_t481.ret
         if (not core__is_variadic(full)):
             return check__expect(want, full, what, ctx, check__typed(e, full, r.st))
         elif core__is_variadic(w):
             return check__expect(want, full, what, ctx, check__typed(e, check__as_value(r).t, r.st))
         else:
-            _cdy_t478: object = w
-            if isinstance(_cdy_t478, core__TFn):
-                wparams = _cdy_t478.params
+            _cdy_t482: object = w
+            if isinstance(_cdy_t482, core__TFn):
+                wparams = _cdy_t482.params
                 if (len(wparams) >= cdy_rt.primitives.int_sub(len(params), 1)):
                     spread = core__TFn(check__spread_rest(params, len(wparams)), ret)
                     return check__expect(want, spread, what, ctx, check__typed(e, spread, r.st))
@@ -7778,10 +7819,10 @@ def check__check_rest_value(e: core__Expr, r: check__Res, want: core__CType, wha
         return check__expect(want, full, what, ctx, check__typed(e, full, r.st))
 
 def check__as_value(r: check__Res) -> check__Res:
-    _cdy_t479: object = r.t
-    if isinstance(_cdy_t479, core__TFn):
-        params = _cdy_t479.params
-        ret = _cdy_t479.ret
+    _cdy_t483: object = r.t
+    if isinstance(_cdy_t483, core__TFn):
+        params = _cdy_t483.params
+        ret = _cdy_t483.ret
         if core__is_variadic(r.t):
             return check__Res(core__TFn(cdy_rt.primitives.slice_(params, 0, cdy_rt.primitives.int_sub(len(params), 1)), ret), r.st)
         else:
@@ -7790,14 +7831,14 @@ def check__as_value(r: check__Res) -> check__Res:
         return r
 
 def check__infer_callee(callee: core__Expr, ctx: check__Ctx, st: check__St) -> check__Res:
-    _cdy_t480: object = callee
-    if isinstance(_cdy_t480, core__Global):
+    _cdy_t484: object = callee
+    if isinstance(_cdy_t484, core__Global):
         return check__callee_typed(callee, check__name_type(callee, ctx, st))
-    elif isinstance(_cdy_t480, core__Prim):
+    elif isinstance(_cdy_t484, core__Prim):
         return check__callee_typed(callee, check__name_type(callee, ctx, st))
-    elif isinstance(_cdy_t480, core__The):
-        ty = _cdy_t480.type_
-        x = _cdy_t480.expr
+    elif isinstance(_cdy_t484, core__The):
+        ty = _cdy_t484.type_
+        x = _cdy_t484.expr
         return check__callee_typed(callee, check__infer_the(ty, x, ctx, st))
     else:
         return check__infer(callee, ctx, st)
@@ -7807,9 +7848,9 @@ def check__callee_typed(callee: core__Expr, r: check__Res) -> check__Res:
 
 def check__prim_type(name: str, ctx: check__Ctx, st: check__St) -> check__Res:
     if cdy_rt.primitives.map_has(ctx.builtins, name):
-        _cdy_t481: object = cdy_rt.primitives.map_get(ctx.builtins, name, 'String')
-        if isinstance(_cdy_t481, core__Typed):
-            type_ = _cdy_t481.type_
+        _cdy_t485: object = cdy_rt.primitives.map_get(ctx.builtins, name, 'String')
+        if isinstance(_cdy_t485, core__Typed):
+            type_ = _cdy_t485.type_
             return check__instantiate(type_, st)
         else:
             return check__Res(core__ANY, st)
@@ -7817,12 +7858,12 @@ def check__prim_type(name: str, ctx: check__Ctx, st: check__St) -> check__Res:
         return check__Res(core__ANY, st)
 
 def check__infer_all(es: tuple[core__Expr, ...], ctx: check__Ctx, st: check__St) -> tuple[tuple[core__CType, ...], check__St]:
-    def _cdy_t482(s: check__St, e: core__Expr) -> tuple[check__St, core__CType]:
+    def _cdy_t486(s: check__St, e: core__Expr) -> tuple[check__St, core__CType]:
         r = check__infer(e, ctx, s)
         return (r.st, r.t)
-    _cdy_t483 = cdy_rt.primitives.list_map_acc(_cdy_t482, st, es)
-    st1 = _cdy_t483[0]
-    ts = _cdy_t483[1]
+    _cdy_t487 = cdy_rt.primitives.list_map_acc(_cdy_t486, st, es)
+    st1 = _cdy_t487[0]
+    ts = _cdy_t487[1]
     return (ts, st1)
 
 def check__infer_list_of(items: tuple[core__Expr, ...], ctx: check__Ctx, st: check__St) -> check__Res:
@@ -7834,9 +7875,9 @@ def check__infer_do(body: tuple[core__Expr, ...], ctx: check__Ctx, start: check_
     return cdy_rt.primitives.list_fold((lambda last, e: check__infer(e, ctx, last.st)), start, body)
 
 def check__infer_lambda(params: tuple[core__Expr, ...], body: core__Expr, ctx: check__Ctx, st: check__St) -> check__Res:
-    _cdy_t484 = check__fresh_types(len(params), st, ())
-    ptypes = _cdy_t484[0]
-    st1 = _cdy_t484[1]
+    _cdy_t488 = check__fresh_types(len(params), st, ())
+    ptypes = _cdy_t488[0]
+    st1 = _cdy_t488[1]
     inner = ctx._replace(env=check__bind_all(params, ptypes, ctx.env, 0))
     r = check__infer(body, inner, check__typed_all(params, ptypes, st1))
     return check__Res(core__TFn(ptypes, r.t), r.st)
@@ -7853,24 +7894,24 @@ def check__fresh(st: check__St) -> check__Res:
     return check__Res(core__TVar(('?' + str(st.n))), st._replace(n=cdy_rt.primitives.int_add(st.n, 1)))
 
 def check__infer_call(callee: core__Expr, args: tuple[core__Expr, ...], ctx: check__Ctx, st: check__St) -> check__Res:
-    _cdy_t485: object = callee
-    if isinstance(_cdy_t485, core__Lambda):
-        params = _cdy_t485.params
-        body = _cdy_t485.body
+    _cdy_t489: object = callee
+    if isinstance(_cdy_t489, core__Lambda):
+        params = _cdy_t489.params
+        body = _cdy_t489.body
         if (len(params) == len(args)):
             return check__typed_callee(callee, args, check__infer_applied(params, body, args, ctx, st))
         else:
             return check__infer_called(callee, args, ctx, st)
-    elif isinstance(_cdy_t485, core__Prim):
-        name = _cdy_t485.name
+    elif isinstance(_cdy_t489, core__Prim):
+        name = _cdy_t489.name
         return check__infer_called(callee, args, ctx, st)
     else:
         return check__infer_called(callee, args, ctx, st)
 
 def check__infer_applied(params: tuple[core__Expr, ...], body: core__Expr, args: tuple[core__Expr, ...], ctx: check__Ctx, st: check__St) -> check__Res:
-    _cdy_t486 = check__infer_all(args, ctx, st)
-    ts = _cdy_t486[0]
-    st1 = _cdy_t486[1]
+    _cdy_t490 = check__infer_all(args, ctx, st)
+    ts = _cdy_t490[0]
+    st1 = _cdy_t490[1]
     inner = ctx._replace(env=check__bind_all(params, ts, ctx.env, 0))
     return check__infer(body, inner, check__typed_all(params, ts, st1))
 
@@ -7878,10 +7919,10 @@ def check__infer_called(callee: core__Expr, args: tuple[core__Expr, ...], ctx: c
     rc = check__infer_callee(callee, ctx, st)
     ct = check__prune(rc.t, rc.st.subst)
     name = check__callee_name(callee)
-    _cdy_t487: object = ct
-    if isinstance(_cdy_t487, core__TFn):
-        params = _cdy_t487.params
-        ret = _cdy_t487.ret
+    _cdy_t491: object = ct
+    if isinstance(_cdy_t491, core__TFn):
+        params = _cdy_t491.params
+        ret = _cdy_t491.ret
         if core__is_variadic(ct):
             if (len(args) < cdy_rt.primitives.int_sub(len(params), 1)):
                 st1 = check__report(('(' + name + ' ...) takes at least ' + str(cdy_rt.primitives.int_sub(len(params), 1)) + ' argument(s), got ' + str(len(args))), ctx, rc.st)
@@ -7894,16 +7935,16 @@ def check__infer_called(callee: core__Expr, args: tuple[core__Expr, ...], ctx: c
             return check__Res(ret, check__args_st(args, ctx, _cdy_st1_457))
         else:
             return check__Res(ret, check__check_args(args, params, name, ctx, rc.st))
-    elif isinstance(_cdy_t487, core__TVar):
-        v = _cdy_t487.name
+    elif isinstance(_cdy_t491, core__TVar):
+        v = _cdy_t491.name
         if check__is_flexible(v):
-            _cdy_t488 = check__infer_all(args, ctx, rc.st)
-            ts = _cdy_t488[0]
-            _cdy_st1_460 = _cdy_t488[1]
+            _cdy_t492 = check__infer_all(args, ctx, rc.st)
+            ts = _cdy_t492[0]
+            _cdy_st1_460 = _cdy_t492[1]
             rr = check__fresh(_cdy_st1_460)
-            _cdy_t489 = check__unify(ct, core__TFn(ts, rr.t), rr.st.subst)
-            _ok = _cdy_t489[0]
-            s = _cdy_t489[1]
+            _cdy_t493 = check__unify(ct, core__TFn(ts, rr.t), rr.st.subst)
+            _ok = _cdy_t493[0]
+            s = _cdy_t493[1]
             return check__Res(rr.t, rr.st._replace(subst=s))
         else:
             return check__Res(core__ANY, check__report(('expected a function, got ' + check__show(ct, rc.st.subst)), ctx, rc.st))
@@ -7914,9 +7955,9 @@ def check__infer_called(callee: core__Expr, args: tuple[core__Expr, ...], ctx: c
             return check__Res(core__ANY, check__report(('expected a function, got ' + check__show(ct, rc.st.subst)), ctx, rc.st))
 
 def check__args_st(args: tuple[core__Expr, ...], ctx: check__Ctx, st: check__St) -> check__St:
-    _cdy_t490 = check__infer_all(args, ctx, st)
-    _ts = _cdy_t490[0]
-    st1 = _cdy_t490[1]
+    _cdy_t494 = check__infer_all(args, ctx, st)
+    _ts = _cdy_t494[0]
+    st1 = _cdy_t494[1]
     return st1
 
 def check__spread_rest(params: tuple[core__CType, ...], count: int) -> tuple[core__CType, ...]:
@@ -7953,21 +7994,21 @@ def check__arg_what(i: int, name: str) -> str:
     return ('argument ' + str(cdy_rt.primitives.int_add(i, 1)) + ' of ' + name)
 
 def check__is_lambda(e: core__Expr) -> bool:
-    _cdy_t491: object = e
-    if isinstance(_cdy_t491, core__Lambda):
+    _cdy_t495: object = e
+    if isinstance(_cdy_t495, core__Lambda):
         return True
     else:
         return False
 
 def check__check_lambda(lam: core__Expr, expected: core__CType, what: str, ctx: check__Ctx, st: check__St) -> check__St:
-    _cdy_t492: object = lam
-    if isinstance(_cdy_t492, core__Lambda):
-        params = _cdy_t492.params
-        body = _cdy_t492.body
-        _cdy_t493: object = check__prune(expected, st.subst)
-        if isinstance(_cdy_t493, core__TFn):
-            ptypes = _cdy_t493.params
-            ret = _cdy_t493.ret
+    _cdy_t496: object = lam
+    if isinstance(_cdy_t496, core__Lambda):
+        params = _cdy_t496.params
+        body = _cdy_t496.body
+        _cdy_t497: object = check__prune(expected, st.subst)
+        if isinstance(_cdy_t497, core__TFn):
+            ptypes = _cdy_t497.params
+            ret = _cdy_t497.ret
             if (len(ptypes) == len(params)):
                 inner = check__body_types(ptypes)
                 return check__check_expr(body, ret, (what + "'s result"), ctx._replace(env=check__bind_all(params, inner, ctx.env, 0)), check__typed_all(params, inner, check__typed(lam, expected, st)))
@@ -7981,38 +8022,38 @@ def check__check_lambda(lam: core__Expr, expected: core__CType, what: str, ctx: 
         return st
 
 def check__global_key_of(e: core__Expr) -> str:
-    _cdy_t494: object = e
-    if isinstance(_cdy_t494, core__Global):
-        m = _cdy_t494.module
-        name = _cdy_t494.name
+    _cdy_t498: object = e
+    if isinstance(_cdy_t498, core__Global):
+        m = _cdy_t498.module
+        name = _cdy_t498.name
         return core__global_key(m, name)
     else:
         return ''
 
 def check__callee_name(e: core__Expr) -> str:
-    _cdy_t495: object = e
-    if isinstance(_cdy_t495, core__Global):
-        name = _cdy_t495.name
+    _cdy_t499: object = e
+    if isinstance(_cdy_t499, core__Global):
+        name = _cdy_t499.name
         return name
-    elif isinstance(_cdy_t495, core__Prim):
-        _cdy_name_511 = _cdy_t495.name
+    elif isinstance(_cdy_t499, core__Prim):
+        _cdy_name_511 = _cdy_t499.name
         return _cdy_name_511
-    elif isinstance(_cdy_t495, core__Local):
-        _cdy_name_512 = _cdy_t495.name
+    elif isinstance(_cdy_t499, core__Local):
+        _cdy_name_512 = _cdy_t499.name
         return _cdy_name_512
     else:
         return 'the function'
 
 def check__tup_items(t: core__CType) -> tuple[core__CType, ...]:
-    _cdy_t496: object = t
-    if isinstance(_cdy_t496, core__TCon):
-        args = _cdy_t496.args
+    _cdy_t500: object = t
+    if isinstance(_cdy_t500, core__TCon):
+        args = _cdy_t500.args
         return args
     else:
         return ()
 
 def check__check_compared(ctx: check__Ctx, start: check__St) -> check__St:
-    def _cdy_t497(st: check__St, c: check__Compared) -> check__St:
+    def _cdy_t501(st: check__St, c: check__Compared) -> check__St:
         t = check__resolve_type(core__TVar(c.var), st.subst)
         if check__has_host(t, st.subst, ctx):
             return check__report((c.what + ": a host's value can't be compared, got " + check__show(t, st.subst)), ctx._replace(here=c.here), st)
@@ -8020,26 +8061,26 @@ def check__check_compared(ctx: check__Ctx, start: check__St) -> check__St:
             return check__report((c.what + ": a function can't be compared, got " + check__show(t, st.subst)), ctx._replace(here=c.here), st)
         else:
             return st
-    return cdy_rt.primitives.list_fold(_cdy_t497, start, start.compared)
+    return cdy_rt.primitives.list_fold(_cdy_t501, start, start.compared)
 
 def check__has_host(t: core__CType, subst: _cdy_Mapping[str, core__CType], ctx: check__Ctx) -> bool:
-    _cdy_t498: object = check__prune(t, subst)
-    if isinstance(_cdy_t498, core__TCon):
-        m = _cdy_t498.module
-        n = _cdy_t498.name
-        args = _cdy_t498.args
+    _cdy_t502: object = check__prune(t, subst)
+    if isinstance(_cdy_t502, core__TCon):
+        m = _cdy_t502.module
+        n = _cdy_t502.name
+        args = _cdy_t502.args
         return (core__is_host_type(m, n, ctx.builtins) or cdy_rt.primitives.list_any((lambda a: check__has_host(a, subst, ctx)), args))
     else:
         return False
 
 def check__has_fn(t: core__CType, subst: _cdy_Mapping[str, core__CType], ctx: check__Ctx, seen: tuple[str, ...]) -> bool:
-    _cdy_t499: object = check__prune(t, subst)
-    if isinstance(_cdy_t499, core__TFn):
+    _cdy_t503: object = check__prune(t, subst)
+    if isinstance(_cdy_t503, core__TFn):
         return True
-    elif isinstance(_cdy_t499, core__TCon):
-        m = _cdy_t499.module
-        n = _cdy_t499.name
-        args = _cdy_t499.args
+    elif isinstance(_cdy_t503, core__TCon):
+        m = _cdy_t503.module
+        n = _cdy_t503.name
+        args = _cdy_t503.args
         key = core__global_key(m, n)
         return (cdy_rt.primitives.list_any((lambda a: check__has_fn(a, subst, ctx, seen)), args) or ((not cdy_rt.primitives.list_contains(key, seen)) and check__fields_have_fn(key, subst, ctx, (seen + (key,)))))
     else:
@@ -8047,19 +8088,19 @@ def check__has_fn(t: core__CType, subst: _cdy_Mapping[str, core__CType], ctx: ch
 
 def check__fields_have_fn(name: str, subst: _cdy_Mapping[str, core__CType], ctx: check__Ctx, seen: tuple[str, ...]) -> bool:
     if cdy_rt.primitives.map_has(ctx.shapes, name):
-        def _cdy_t501(f: tuple[str, core__CType]) -> bool:
-            _cdy_t500 = f
-            _name = _cdy_t500[0]
-            t = _cdy_t500[1]
+        def _cdy_t505(f: tuple[str, core__CType]) -> bool:
+            _cdy_t504 = f
+            _name = _cdy_t504[0]
+            t = _cdy_t504[1]
             return check__has_fn(t, subst, ctx, seen)
-        return cdy_rt.primitives.list_any(_cdy_t501, cdy_rt.primitives.map_get(ctx.shapes, name, 'String').fields)
+        return cdy_rt.primitives.list_any(_cdy_t505, cdy_rt.primitives.map_get(ctx.shapes, name, 'String').fields)
     elif cdy_rt.primitives.map_has(ctx.sums, name):
-        def _cdy_t503(v: tuple[str, core__CType]) -> bool:
-            _cdy_t502 = v
-            variant = _cdy_t502[0]
-            _t = _cdy_t502[1]
+        def _cdy_t507(v: tuple[str, core__CType]) -> bool:
+            _cdy_t506 = v
+            variant = _cdy_t506[0]
+            _t = _cdy_t506[1]
             return check__has_fn(check__key_tcon(variant, ()), subst, ctx, seen)
-        return cdy_rt.primitives.list_any(_cdy_t503, cdy_rt.primitives.map_get(ctx.sums, name, 'String').fields)
+        return cdy_rt.primitives.list_any(_cdy_t507, cdy_rt.primitives.map_get(ctx.sums, name, 'String').fields)
     else:
         return False
 
@@ -8067,11 +8108,11 @@ def check__join_all(types: tuple[core__CType, ...], what: str, ctx: check__Ctx, 
     return cdy_rt.primitives.list_fold((lambda r, ty: check__join_types(r.t, ty, what, ctx, r.st)), start, prelude__rest(types))
 
 def check__field_of(t: core__CType, field: str, ctx: check__Ctx) -> tuple[bool, core__CType]:
-    _cdy_t504: object = t
-    if isinstance(_cdy_t504, core__TCon):
-        m = _cdy_t504.module
-        n = _cdy_t504.name
-        args = _cdy_t504.args
+    _cdy_t508: object = t
+    if isinstance(_cdy_t508, core__TCon):
+        m = _cdy_t508.module
+        n = _cdy_t508.name
+        args = _cdy_t508.args
         name = core__global_key(m, n)
         if cdy_rt.primitives.map_has(ctx.shapes, name):
             s = cdy_rt.primitives.map_get(ctx.shapes, name, 'String')
@@ -8084,50 +8125,50 @@ def check__field_of(t: core__CType, field: str, ctx: check__Ctx) -> tuple[bool, 
         return (False, core__ANY)
 
 def check__sum_field(sum_: check__Shape, args: tuple[core__CType, ...], field: str, ctx: check__Ctx) -> tuple[bool, core__CType]:
-    def _cdy_t506(v: tuple[str, core__CType]) -> tuple[bool, core__CType]:
-        _cdy_t505 = v
-        variant = _cdy_t505[0]
-        _t = _cdy_t505[1]
+    def _cdy_t510(v: tuple[str, core__CType]) -> tuple[bool, core__CType]:
+        _cdy_t509 = v
+        variant = _cdy_t509[0]
+        _t = _cdy_t509[1]
         return check__field_of(check__key_tcon(variant, args), field, ctx)
-    found = cdy_rt.primitives.list_map(_cdy_t506, sum_.fields)
+    found = cdy_rt.primitives.list_map(_cdy_t510, sum_.fields)
     if (len(found) == 0):
         return (False, core__ANY)
     else:
-        _cdy_t507 = cdy_rt.primitives.at(found, 0)
-        _ok = _cdy_t507[0]
-        first = _cdy_t507[1]
-        def _cdy_t509(f: tuple[bool, core__CType]) -> bool:
-            _cdy_t508 = f
-            ok = _cdy_t508[0]
-            t = _cdy_t508[1]
+        _cdy_t511 = cdy_rt.primitives.at(found, 0)
+        _ok = _cdy_t511[0]
+        first = _cdy_t511[1]
+        def _cdy_t513(f: tuple[bool, core__CType]) -> bool:
+            _cdy_t512 = f
+            ok = _cdy_t512[0]
+            t = _cdy_t512[1]
             return (ok and (t == first))
-        if cdy_rt.primitives.list_all(_cdy_t509, found):
+        if cdy_rt.primitives.list_all(_cdy_t513, found):
             return cdy_rt.primitives.at(found, 0)
         else:
             return (False, core__ANY)
 
 def check__in_every_variant(name: str, field: str, ctx: check__Ctx) -> bool:
-    _cdy_t513 = cdy_rt.primitives.map_has(ctx.sums, name)
-    if _cdy_t513:
-        def _cdy_t512(v: tuple[str, core__CType]) -> bool:
-            _cdy_t510 = v
-            variant = _cdy_t510[0]
-            _t = _cdy_t510[1]
-            _cdy_t511 = check__field_of(check__key_tcon(variant, ()), field, ctx)
-            ok = _cdy_t511[0]
-            _ft = _cdy_t511[1]
+    _cdy_t517 = cdy_rt.primitives.map_has(ctx.sums, name)
+    if _cdy_t517:
+        def _cdy_t516(v: tuple[str, core__CType]) -> bool:
+            _cdy_t514 = v
+            variant = _cdy_t514[0]
+            _t = _cdy_t514[1]
+            _cdy_t515 = check__field_of(check__key_tcon(variant, ()), field, ctx)
+            ok = _cdy_t515[0]
+            _ft = _cdy_t515[1]
             return ok
-        _cdy_t513 = cdy_rt.primitives.list_all(_cdy_t512, cdy_rt.primitives.map_get(ctx.sums, name, 'String').fields)
-    return _cdy_t513
+        _cdy_t517 = cdy_rt.primitives.list_all(_cdy_t516, cdy_rt.primitives.map_get(ctx.sums, name, 'String').fields)
+    return _cdy_t517
 
 def check__find_field(fields: tuple[tuple[str, core__CType], ...], field: str, vars_: _cdy_Mapping[str, core__CType]) -> tuple[bool, core__CType]:
     while True:
         if (len(fields) == 0):
             return (False, core__ANY)
         else:
-            _cdy_t514 = cdy_rt.primitives.at(fields, 0)
-            name = _cdy_t514[0]
-            t = _cdy_t514[1]
+            _cdy_t518 = cdy_rt.primitives.at(fields, 0)
+            name = _cdy_t518[0]
+            t = _cdy_t518[1]
             if (name == field):
                 return (True, check__put_vars(t, vars_))
             else:
@@ -8143,22 +8184,22 @@ def check__zip_map(names: tuple[str, ...], types: tuple[core__CType, ...], acc: 
             continue
 
 def check__put_vars(t: core__CType, vars_: _cdy_Mapping[str, core__CType]) -> core__CType:
-    _cdy_t515: object = t
-    if isinstance(_cdy_t515, core__TVar):
-        name = _cdy_t515.name
+    _cdy_t519: object = t
+    if isinstance(_cdy_t519, core__TVar):
+        name = _cdy_t519.name
         if cdy_rt.primitives.map_has(vars_, name):
             return cdy_rt.primitives.map_get(vars_, name, 'String')
         else:
             return t
-    elif isinstance(_cdy_t515, core__TCon):
-        m = _cdy_t515.module
-        _cdy_name_593 = _cdy_t515.name
-        args = _cdy_t515.args
+    elif isinstance(_cdy_t519, core__TCon):
+        m = _cdy_t519.module
+        _cdy_name_593 = _cdy_t519.name
+        args = _cdy_t519.args
         return core__TCon(m, _cdy_name_593, cdy_rt.primitives.list_map((lambda a: check__put_vars(a, vars_)), args))
     else:
-        assert isinstance(_cdy_t515, core__TFn)
-        params = _cdy_t515.params
-        ret = _cdy_t515.ret
+        assert isinstance(_cdy_t519, core__TFn)
+        params = _cdy_t519.params
+        ret = _cdy_t519.ret
         return core__TFn(cdy_rt.primitives.list_map((lambda p: check__put_vars(p, vars_)), params), check__put_vars(ret, vars_))
 
 def check__infer_field(obj: core__Expr, field: str, ctx: check__Ctx, st: check__St) -> check__Res:
@@ -8168,9 +8209,9 @@ def check__infer_field(obj: core__Expr, field: str, ctx: check__Ctx, st: check__
 
 def check__field_type(ot0: core__CType, obj: core__Expr, field: str, what: str, ctx: check__Ctx, st: check__St) -> check__Res:
     ot = check__narrow(ot0, obj, ctx)
-    _cdy_t516: object = ot
-    if isinstance(_cdy_t516, core__TVar):
-        v = _cdy_t516.name
+    _cdy_t520: object = ot
+    if isinstance(_cdy_t520, core__TVar):
+        v = _cdy_t520.name
         if check__is_flexible(v):
             r = check__fresh(st)
             p = check__Pending(obj, field, what, ot, r.t, ctx.here)
@@ -8178,9 +8219,9 @@ def check__field_type(ot0: core__CType, obj: core__Expr, field: str, what: str, 
         else:
             return check__Res(core__ANY, check__report((what + ': ' + v + ' has no fields'), ctx, st))
     else:
-        _cdy_t517 = check__field_of(ot, field, ctx)
-        found = _cdy_t517[0]
-        ft = _cdy_t517[1]
+        _cdy_t521 = check__field_of(ot, field, ctx)
+        found = _cdy_t521[0]
+        ft = _cdy_t521[1]
         if check__is_any(ot):
             return check__Res(core__ANY, st)
         elif found:
@@ -8189,19 +8230,19 @@ def check__field_type(ot0: core__CType, obj: core__Expr, field: str, what: str, 
             return check__Res(core__ANY, check__report(((what + ': field ' + field + ' of ' + check__show(ot, st.subst) + ' has different types in its variants') if check__in_every_variant(check__tcon_name(ot), field, ctx) else ((what + ': ' + check__show(ot, st.subst) + ' has no field ' + field) if (cdy_rt.primitives.map_has(ctx.shapes, check__tcon_name(ot)) or cdy_rt.primitives.map_has(ctx.sums, check__tcon_name(ot))) else (what + ': ' + check__show(ot, st.subst) + ' has no fields'))), ctx, st))
 
 def check__narrow(ot: core__CType, obj: core__Expr, ctx: check__Ctx) -> core__CType:
-    _cdy_t519: object = obj
-    if isinstance(_cdy_t519, core__Local):
-        _cdy_t518 = check__local_key(obj)
+    _cdy_t523: object = obj
+    if isinstance(_cdy_t523, core__Local):
+        _cdy_t522 = check__local_key(obj)
     else:
-        _cdy_t518 = ''
-    key = _cdy_t518
+        _cdy_t522 = ''
+    key = _cdy_t522
     if cdy_rt.primitives.map_has(ctx.narrowed, key):
         variant = cdy_rt.primitives.map_get(ctx.narrowed, key, 'String')
-        _cdy_t520: object = ot
-        if isinstance(_cdy_t520, core__TCon):
-            m = _cdy_t520.module
-            name = _cdy_t520.name
-            args = _cdy_t520.args
+        _cdy_t524: object = ot
+        if isinstance(_cdy_t524, core__TCon):
+            m = _cdy_t524.module
+            name = _cdy_t524.name
+            args = _cdy_t524.args
             if (core__global_key(m, name) == cdy_rt.primitives.map_get(ctx.shapes, variant, 'String').sum_):
                 return check__key_tcon(variant, args)
             else:
@@ -8214,9 +8255,9 @@ def check__narrow(ot: core__CType, obj: core__Expr, ctx: check__Ctx) -> core__CT
 def check__solve_pending(ctx: check__Ctx, st: check__St) -> check__St:
     while True:
         ps = st.pending
-        _cdy_t521 = check__solve_each(ps, ctx, st._replace(pending=()), ())
-        st1 = _cdy_t521[0]
-        left = _cdy_t521[1]
+        _cdy_t525 = check__solve_each(ps, ctx, st._replace(pending=()), ())
+        st1 = _cdy_t525[0]
+        left = _cdy_t525[1]
         if (len(left) == 0):
             return st1
         elif (len(left) < len(ps)):
@@ -8226,10 +8267,10 @@ def check__solve_pending(ctx: check__Ctx, st: check__St) -> check__St:
             return check__report_pending(left, ctx, st1)
 
 def check__solve_each(ps: tuple[check__Pending, ...], ctx: check__Ctx, start: check__St, left: tuple[check__Pending, ...]) -> tuple[check__St, tuple[check__Pending, ...]]:
-    def _cdy_t523(acc: tuple[check__St, tuple[check__Pending, ...]], p: check__Pending) -> tuple[check__St, tuple[check__Pending, ...]]:
-        _cdy_t522 = acc
-        st = _cdy_t522[0]
-        _cdy_left_637 = _cdy_t522[1]
+    def _cdy_t527(acc: tuple[check__St, tuple[check__Pending, ...]], p: check__Pending) -> tuple[check__St, tuple[check__Pending, ...]]:
+        _cdy_t526 = acc
+        st = _cdy_t526[0]
+        _cdy_left_637 = _cdy_t526[1]
         on = check__prune(p.on, st.subst)
         if cdy_rt.primitives.map_has(st.subst, ('any' + check__tvar_name(on))):
             return (st._replace(subst=check__mark_any(p.t, st.subst)), _cdy_left_637)
@@ -8240,16 +8281,16 @@ def check__solve_each(ps: tuple[check__Pending, ...], ctx: check__Ctx, start: ch
             r = check__field_type(on, p.obj, p.field, p.what, c, st)
             what = (p.what + ': field ' + p.field + ' of ' + check__show(on, r.st.subst))
             return (check__expect_is(p.t, r.t, what, c, r.st), _cdy_left_637)
-    return cdy_rt.primitives.list_fold(_cdy_t523, (start, left), ps)
+    return cdy_rt.primitives.list_fold(_cdy_t527, (start, left), ps)
 
 def check__report_pending(ps: tuple[check__Pending, ...], ctx: check__Ctx, start: check__St) -> check__St:
     return cdy_rt.primitives.list_fold((lambda st, p: check__report((p.what + ': the type of ' + check__callee_name(p.obj) + " isn't known here (" + p.field + ')'), ctx._replace(here=p.here), st)), start, ps)
 
 def check__tcon_name(t: core__CType) -> str:
-    _cdy_t524: object = t
-    if isinstance(_cdy_t524, core__TCon):
-        m = _cdy_t524.module
-        name = _cdy_t524.name
+    _cdy_t528: object = t
+    if isinstance(_cdy_t528, core__TCon):
+        m = _cdy_t528.module
+        name = _cdy_t528.name
         return core__global_key(m, name)
     else:
         return ''
@@ -8260,19 +8301,19 @@ def check__infer_assoc(obj: core__Expr, fields: tuple[tuple[str, core__Expr], ..
     return check__Res(r.t, check__assoc_values(ot, obj, fields, ctx, r.st))
 
 def check__assoc_values(ot: core__CType, obj: core__Expr, fields: tuple[tuple[str, core__Expr], ...], ctx: check__Ctx, start: check__St) -> check__St:
-    def _cdy_t526(st: check__St, f: tuple[str, core__Expr]) -> check__St:
-        _cdy_t525 = f
-        field = _cdy_t525[0]
-        val = _cdy_t525[1]
+    def _cdy_t530(st: check__St, f: tuple[str, core__Expr]) -> check__St:
+        _cdy_t529 = f
+        field = _cdy_t529[0]
+        val = _cdy_t529[1]
         ft = check__field_type(ot, obj, field, 'assoc', ctx, st)
         return check__check_expr(val, ft.t, ('assoc: field ' + field + ' of ' + check__show(ot, st.subst)), ctx, ft.st)
-    return cdy_rt.primitives.list_fold(_cdy_t526, start, fields)
+    return cdy_rt.primitives.list_fold(_cdy_t530, start, fields)
 
 def check__infer_match(subject: core__Expr, clauses: tuple[core__Clause, ...], default: tuple[core__Expr, ...], ctx: check__Ctx, st: check__St) -> check__Res:
     rs = check__infer(subject, ctx, st)
-    _cdy_t527 = check__infer_clauses(subject, rs.t, clauses, ctx, rs.st)
-    ctypes = _cdy_t527[0]
-    st1 = _cdy_t527[1]
+    _cdy_t531 = check__infer_clauses(subject, rs.t, clauses, ctx, rs.st)
+    ctypes = _cdy_t531[0]
+    st1 = _cdy_t531[1]
     if (len(default) == 0):
         return check__join_all(ctypes, 'match: the clauses', ctx, check__Res(cdy_rt.primitives.at(ctypes, 0), st1))
     else:
@@ -8280,82 +8321,82 @@ def check__infer_match(subject: core__Expr, clauses: tuple[core__Clause, ...], d
         return check__join_all((ctypes + (rd.t,)), 'match: the clauses', ctx, check__Res(cdy_rt.primitives.at(ctypes, 0), rd.st))
 
 def check__infer_clauses(subject: core__Expr, want: core__CType, clauses: tuple[core__Clause, ...], ctx: check__Ctx, st: check__St) -> tuple[tuple[core__CType, ...], check__St]:
-    def _cdy_t531(s: check__St, c: core__Clause) -> tuple[check__St, core__CType]:
-        _cdy_t528 = check__infer_pat(c.pat, want, 'match: the subject', ctx, s)
-        env = _cdy_t528[0]
-        s1 = _cdy_t528[1]
+    def _cdy_t535(s: check__St, c: core__Clause) -> tuple[check__St, core__CType]:
+        _cdy_t532 = check__infer_pat(c.pat, want, 'match: the subject', ctx, s)
+        env = _cdy_t532[0]
+        s1 = _cdy_t532[1]
         bound = ctx._replace(env=env)
-        _cdy_t530: object = subject
-        if isinstance(_cdy_t530, core__Local):
-            _cdy_t529 = (bound if (core__clause_variant(c) == '') else bound._replace(narrowed=cdy_rt.primitives.map_set(ctx.narrowed, check__local_key(subject), check__clause_key(c))))
+        _cdy_t534: object = subject
+        if isinstance(_cdy_t534, core__Local):
+            _cdy_t533 = (bound if (core__clause_variant(c) == '') else bound._replace(narrowed=cdy_rt.primitives.map_set(ctx.narrowed, check__local_key(subject), check__clause_key(c))))
         else:
-            _cdy_t529 = bound
-        inner = _cdy_t529
+            _cdy_t533 = bound
+        inner = _cdy_t533
         r = check__infer(c.body, inner, s1)
         return (r.st, r.t)
-    _cdy_t532 = cdy_rt.primitives.list_map_acc(_cdy_t531, st, clauses)
-    st1 = _cdy_t532[0]
-    ts = _cdy_t532[1]
+    _cdy_t536 = cdy_rt.primitives.list_map_acc(_cdy_t535, st, clauses)
+    st1 = _cdy_t536[0]
+    ts = _cdy_t536[1]
     return (ts, st1)
 
 def check__infer_pat(p: core__Pat, want: core__CType, what: str, ctx: check__Ctx, st: check__St) -> tuple[_cdy_Mapping[str, core__CType], check__St]:
-    _cdy_t533: object = p
-    if isinstance(_cdy_t533, core__PBind):
-        loc = _cdy_t533.local
+    _cdy_t537: object = p
+    if isinstance(_cdy_t537, core__PBind):
+        loc = _cdy_t537.local
         return (cdy_rt.primitives.map_set(ctx.env, check__local_key(loc), want), check__typed(loc, want, st))
-    elif isinstance(_cdy_t533, core__PLit):
-        lit = _cdy_t533.lit
+    elif isinstance(_cdy_t537, core__PLit):
+        lit = _cdy_t537.lit
         r = check__infer(lit, ctx, st)
         return (ctx.env, check__expect_is(want, r.t, 'match: a literal pattern', ctx, r.st))
-    elif isinstance(_cdy_t533, core__PTup):
-        items = _cdy_t533.items
+    elif isinstance(_cdy_t537, core__PTup):
+        items = _cdy_t537.items
         tt = check__prune(want, st.subst)
         is_tuple = (check__tcon_name(tt) == core__global_key(core__SYSTEM, 'Tup'))
         types = (check__tup_items(tt) if is_tuple else ())
         s1 = (st if (check__is_any(tt) or check__is_var(tt)) else (check__report(('a Tup pattern takes a tuple, not a ' + check__show(tt, st.subst)), ctx, st) if (not is_tuple) else (check__report(('a ' + check__show(tt, st.subst) + ' has ' + str(len(types)) + ' items, not ' + str(len(items))), ctx, st) if (len(items) != len(types)) else st)))
-        def _cdy_t534(i: int) -> core__CType:
+        def _cdy_t538(i: int) -> core__CType:
             if (i < len(types)):
                 return cdy_rt.primitives.at(types, i)
             else:
                 return core__ANY
-        return check__infer_pats(items, cdy_rt.primitives.list_map(_cdy_t534, cdy_rt.primitives.list_range(0, len(items))), ctx, s1)
-    elif isinstance(_cdy_t533, core__PCon):
-        m = _cdy_t533.module
-        v = _cdy_t533.name
-        fields = _cdy_t533.fields
-        args = _cdy_t533.args
+        return check__infer_pats(items, cdy_rt.primitives.list_map(_cdy_t538, cdy_rt.primitives.list_range(0, len(items))), ctx, s1)
+    elif isinstance(_cdy_t537, core__PCon):
+        m = _cdy_t537.module
+        v = _cdy_t537.name
+        fields = _cdy_t537.fields
+        args = _cdy_t537.args
         key = core__global_key(m, v)
         shape = (cdy_rt.primitives.map_get(ctx.shapes, key, 'String') if cdy_rt.primitives.map_has(ctx.shapes, key) else check__Shape((), (), ''))
         owner = (key if (shape.sum_ == '') else shape.sum_)
         tvars = (shape.tvars if (shape.sum_ == '') else (cdy_rt.primitives.map_get(ctx.sums, owner, 'String').tvars if cdy_rt.primitives.map_has(ctx.sums, owner) else ()))
-        _cdy_t535 = check__fresh_types(len(tvars), st, ())
-        ftypes = _cdy_t535[0]
-        s0 = _cdy_t535[1]
+        _cdy_t539 = check__fresh_types(len(tvars), st, ())
+        ftypes = _cdy_t539[0]
+        s0 = _cdy_t539[1]
         vars_ = check__zip_map(tvars, ftypes, {})
         _cdy_s1_714 = check__expect_is(check__key_tcon(owner, ftypes), want, what, ctx, s0)
-        def _cdy_t537(f: str) -> core__CType:
-            _cdy_t536 = check__find_field(shape.fields, f, vars_)
-            found = _cdy_t536[0]
-            ft = _cdy_t536[1]
+        def _cdy_t541(f: str) -> core__CType:
+            _cdy_t540 = check__find_field(shape.fields, f, vars_)
+            found = _cdy_t540[0]
+            ft = _cdy_t540[1]
             if found:
                 return ft
             else:
                 return core__ANY
-        _cdy_types_718 = cdy_rt.primitives.list_map(_cdy_t537, fields)
+        _cdy_types_718 = cdy_rt.primitives.list_map(_cdy_t541, fields)
         return check__infer_pats(args, _cdy_types_718, ctx, _cdy_s1_714)
     else:
         return (ctx.env, st)
 
 def check__infer_pats(ps: tuple[core__Pat, ...], types: tuple[core__CType, ...], ctx: check__Ctx, st: check__St) -> tuple[_cdy_Mapping[str, core__CType], check__St]:
-    def _cdy_t540(acc: tuple[_cdy_Mapping[str, core__CType], check__St], pt: tuple[core__Pat, core__CType]) -> tuple[_cdy_Mapping[str, core__CType], check__St]:
-        _cdy_t538 = acc
-        env = _cdy_t538[0]
-        s = _cdy_t538[1]
-        _cdy_t539 = pt
-        p = _cdy_t539[0]
-        ty = _cdy_t539[1]
+    def _cdy_t544(acc: tuple[_cdy_Mapping[str, core__CType], check__St], pt: tuple[core__Pat, core__CType]) -> tuple[_cdy_Mapping[str, core__CType], check__St]:
+        _cdy_t542 = acc
+        env = _cdy_t542[0]
+        s = _cdy_t542[1]
+        _cdy_t543 = pt
+        p = _cdy_t543[0]
+        ty = _cdy_t543[1]
         return check__infer_pat(p, ty, 'match: a field', ctx._replace(env=env), s)
-    return cdy_rt.primitives.list_fold(_cdy_t540, (ctx.env, st), cdy_rt.primitives.list_zip(ps, types))
+    return cdy_rt.primitives.list_fold(_cdy_t544, (ctx.env, st), cdy_rt.primitives.list_zip(ps, types))
 
 def check__clause_key(c: core__Clause) -> str:
     return core__global_key(core__clause_module(c), core__clause_variant(c))
@@ -8393,303 +8434,303 @@ def check__node_type(t: core__CType, st: check__St) -> core__CType:
         return t
 
 def check__final_type(t: core__CType, subst: _cdy_Mapping[str, core__CType]) -> core__CType:
-    _cdy_t541: object = check__prune(t, subst)
-    if isinstance(_cdy_t541, core__TCon):
-        m = _cdy_t541.module
-        name = _cdy_t541.name
-        args = _cdy_t541.args
+    _cdy_t545: object = check__prune(t, subst)
+    if isinstance(_cdy_t545, core__TCon):
+        m = _cdy_t545.module
+        name = _cdy_t545.name
+        args = _cdy_t545.args
         return core__TCon(m, name, cdy_rt.primitives.list_map((lambda a: check__final_type(a, subst)), args))
-    elif isinstance(_cdy_t541, core__TFn):
-        params = _cdy_t541.params
-        ret = _cdy_t541.ret
+    elif isinstance(_cdy_t545, core__TFn):
+        params = _cdy_t545.params
+        ret = _cdy_t545.ret
         return core__TFn(cdy_rt.primitives.list_map((lambda p: check__final_type(p, subst)), params), check__final_type(ret, subst))
     else:
-        assert isinstance(_cdy_t541, core__TVar)
-        _cdy_name_756 = _cdy_t541.name
+        assert isinstance(_cdy_t545, core__TVar)
+        _cdy_name_756 = _cdy_t545.name
         if cdy_rt.primitives.map_has(subst, ('any' + _cdy_name_756)):
             return core__ANY
         else:
             return core__TVar(_cdy_name_756)
 
 def check__retype_top(top: core__Top, f: _cdy_Callable[[core__CType, int], core__CType]) -> core__Top:
-    _cdy_t542: object = top
-    if isinstance(_cdy_t542, core__TExpr):
-        e = _cdy_t542.expr
-        _cdy_t543 = check__retype(e, f, 0)
-        e1 = _cdy_t543[0]
-        _cdy__n_761 = _cdy_t543[1]
+    _cdy_t546: object = top
+    if isinstance(_cdy_t546, core__TExpr):
+        e = _cdy_t546.expr
+        _cdy_t547 = check__retype(e, f, 0)
+        e1 = _cdy_t547[0]
+        _cdy__n_761 = _cdy_t547[1]
         return core__TExpr(e1)
-    elif isinstance(_cdy_t542, core__TInstance):
-        m = _cdy_t542.module
-        iface = _cdy_t542.iface
-        t = _cdy_t542.t
-        defs = _cdy_t542.defs
-        pos = _cdy_t542.pos
-        def _cdy_t545(k: int, _cdy_d_768: core__Top) -> tuple[int, core__Top]:
-            _cdy_t544 = check__retype_def(_cdy_d_768, f, k)
-            d1 = _cdy_t544[0]
-            k1 = _cdy_t544[1]
+    elif isinstance(_cdy_t546, core__TInstance):
+        m = _cdy_t546.module
+        iface = _cdy_t546.iface
+        t = _cdy_t546.t
+        defs = _cdy_t546.defs
+        pos = _cdy_t546.pos
+        def _cdy_t549(k: int, _cdy_d_768: core__Top) -> tuple[int, core__Top]:
+            _cdy_t548 = check__retype_def(_cdy_d_768, f, k)
+            d1 = _cdy_t548[0]
+            k1 = _cdy_t548[1]
             return (k1, d1)
-        _cdy_t546 = cdy_rt.primitives.list_map_acc(_cdy_t545, 0, defs)
-        _cdy__n_771 = _cdy_t546[0]
-        ds = _cdy_t546[1]
+        _cdy_t550 = cdy_rt.primitives.list_map_acc(_cdy_t549, 0, defs)
+        _cdy__n_771 = _cdy_t550[0]
+        ds = _cdy_t550[1]
         return core__TInstance(m, iface, t, ds, pos)
     else:
-        _cdy_t547 = check__retype_def(top, f, 0)
-        d = _cdy_t547[0]
-        _n = _cdy_t547[1]
+        _cdy_t551 = check__retype_def(top, f, 0)
+        d = _cdy_t551[0]
+        _n = _cdy_t551[1]
         return d
 
 def check__retype_def(top: core__Top, f: _cdy_Callable[[core__CType, int], core__CType], n: int) -> tuple[core__Top, int]:
-    _cdy_t548: object = top
-    if isinstance(_cdy_t548, core__TDef):
-        m = _cdy_t548.module
-        name = _cdy_t548.name
-        init = _cdy_t548.init
-        t = _cdy_t548.t
-        pos = _cdy_t548.pos
-        _cdy_t549 = check__retype(init, f, n)
-        e = _cdy_t549[0]
-        n1 = _cdy_t549[1]
+    _cdy_t552: object = top
+    if isinstance(_cdy_t552, core__TDef):
+        m = _cdy_t552.module
+        name = _cdy_t552.name
+        init = _cdy_t552.init
+        t = _cdy_t552.t
+        pos = _cdy_t552.pos
+        _cdy_t553 = check__retype(init, f, n)
+        e = _cdy_t553[0]
+        n1 = _cdy_t553[1]
         return (core__TDef(m, name, e, t, pos), n1)
-    elif isinstance(_cdy_t548, core__TDefn):
-        _cdy_m_785 = _cdy_t548.module
-        _cdy_name_786 = _cdy_t548.name
-        params = _cdy_t548.params
-        body = _cdy_t548.body
-        _cdy_t_789 = _cdy_t548.t
-        _cdy_pos_790 = _cdy_t548.pos
-        _cdy_t550 = check__retype_all(params, f, n)
-        ps = _cdy_t550[0]
-        _cdy_n1_792 = _cdy_t550[1]
-        _cdy_t551 = check__retype(body, f, _cdy_n1_792)
-        b = _cdy_t551[0]
-        n2 = _cdy_t551[1]
+    elif isinstance(_cdy_t552, core__TDefn):
+        _cdy_m_785 = _cdy_t552.module
+        _cdy_name_786 = _cdy_t552.name
+        params = _cdy_t552.params
+        body = _cdy_t552.body
+        _cdy_t_789 = _cdy_t552.t
+        _cdy_pos_790 = _cdy_t552.pos
+        _cdy_t554 = check__retype_all(params, f, n)
+        ps = _cdy_t554[0]
+        _cdy_n1_792 = _cdy_t554[1]
+        _cdy_t555 = check__retype(body, f, _cdy_n1_792)
+        b = _cdy_t555[0]
+        n2 = _cdy_t555[1]
         return (core__TDefn(_cdy_m_785, _cdy_name_786, ps, b, _cdy_t_789, _cdy_pos_790), n2)
     else:
         return (top, n)
 
 def check__retype(e: core__Expr, f: _cdy_Callable[[core__CType, int], core__CType], n: int) -> tuple[core__Expr, int]:
     k = cdy_rt.primitives.int_add(n, 1)
-    _cdy_t552: object = e
-    if isinstance(_cdy_t552, core__Lit):
-        form = _cdy_t552.form
-        t = _cdy_t552.t
+    _cdy_t556: object = e
+    if isinstance(_cdy_t556, core__Lit):
+        form = _cdy_t556.form
+        t = _cdy_t556.t
         return (core__Lit(form, f(t, n)), k)
-    elif isinstance(_cdy_t552, core__Local):
-        name = _cdy_t552.name
-        id_ = _cdy_t552.id_
-        pos = _cdy_t552.pos
-        _cdy_t_804 = _cdy_t552.t
+    elif isinstance(_cdy_t556, core__Local):
+        name = _cdy_t556.name
+        id_ = _cdy_t556.id_
+        pos = _cdy_t556.pos
+        _cdy_t_804 = _cdy_t556.t
         return (core__Local(name, id_, pos, f(_cdy_t_804, n)), k)
-    elif isinstance(_cdy_t552, core__Global):
-        m = _cdy_t552.module
-        _cdy_name_806 = _cdy_t552.name
-        _cdy_pos_807 = _cdy_t552.pos
-        _cdy_t_808 = _cdy_t552.t
+    elif isinstance(_cdy_t556, core__Global):
+        m = _cdy_t556.module
+        _cdy_name_806 = _cdy_t556.name
+        _cdy_pos_807 = _cdy_t556.pos
+        _cdy_t_808 = _cdy_t556.t
         return (core__Global(m, _cdy_name_806, _cdy_pos_807, f(_cdy_t_808, n)), k)
-    elif isinstance(_cdy_t552, core__Prim):
-        _cdy_name_809 = _cdy_t552.name
-        _cdy_pos_810 = _cdy_t552.pos
-        _cdy_t_811 = _cdy_t552.t
+    elif isinstance(_cdy_t556, core__Prim):
+        _cdy_name_809 = _cdy_t556.name
+        _cdy_pos_810 = _cdy_t556.pos
+        _cdy_t_811 = _cdy_t556.t
         return (core__Prim(_cdy_name_809, _cdy_pos_810, f(_cdy_t_811, n)), k)
-    elif isinstance(_cdy_t552, core__Temp):
-        _cdy_id__812 = _cdy_t552.id_
-        _cdy_t_813 = _cdy_t552.t
+    elif isinstance(_cdy_t556, core__Temp):
+        _cdy_id__812 = _cdy_t556.id_
+        _cdy_t_813 = _cdy_t556.t
         return (core__Temp(_cdy_id__812, f(_cdy_t_813, n)), k)
-    elif isinstance(_cdy_t552, core__Call):
-        callee = _cdy_t552.callee
-        args = _cdy_t552.args
-        _cdy_pos_816 = _cdy_t552.pos
-        _cdy_t_817 = _cdy_t552.t
-        _cdy_t553 = check__retype(callee, f, k)
-        c = _cdy_t553[0]
-        n1 = _cdy_t553[1]
-        _cdy_t554 = check__retype_all(args, f, n1)
-        xs = _cdy_t554[0]
-        n2 = _cdy_t554[1]
+    elif isinstance(_cdy_t556, core__Call):
+        callee = _cdy_t556.callee
+        args = _cdy_t556.args
+        _cdy_pos_816 = _cdy_t556.pos
+        _cdy_t_817 = _cdy_t556.t
+        _cdy_t557 = check__retype(callee, f, k)
+        c = _cdy_t557[0]
+        n1 = _cdy_t557[1]
+        _cdy_t558 = check__retype_all(args, f, n1)
+        xs = _cdy_t558[0]
+        n2 = _cdy_t558[1]
         return (core__Call(c, xs, _cdy_pos_816, f(_cdy_t_817, n)), n2)
-    elif isinstance(_cdy_t552, core__If):
-        test = _cdy_t552.test
-        then = _cdy_t552.then
-        other = _cdy_t552.other
-        _cdy_pos_825 = _cdy_t552.pos
-        _cdy_t_826 = _cdy_t552.t
-        _cdy_t555 = check__retype(test, f, k)
-        a = _cdy_t555[0]
-        _cdy_n1_828 = _cdy_t555[1]
-        _cdy_t556 = check__retype(then, f, _cdy_n1_828)
-        b = _cdy_t556[0]
-        _cdy_n2_830 = _cdy_t556[1]
-        _cdy_t557 = check__retype(other, f, _cdy_n2_830)
-        _cdy_c_831 = _cdy_t557[0]
-        n3 = _cdy_t557[1]
+    elif isinstance(_cdy_t556, core__If):
+        test = _cdy_t556.test
+        then = _cdy_t556.then
+        other = _cdy_t556.other
+        _cdy_pos_825 = _cdy_t556.pos
+        _cdy_t_826 = _cdy_t556.t
+        _cdy_t559 = check__retype(test, f, k)
+        a = _cdy_t559[0]
+        _cdy_n1_828 = _cdy_t559[1]
+        _cdy_t560 = check__retype(then, f, _cdy_n1_828)
+        b = _cdy_t560[0]
+        _cdy_n2_830 = _cdy_t560[1]
+        _cdy_t561 = check__retype(other, f, _cdy_n2_830)
+        _cdy_c_831 = _cdy_t561[0]
+        n3 = _cdy_t561[1]
         return (core__If(a, b, _cdy_c_831, _cdy_pos_825, f(_cdy_t_826, n)), n3)
-    elif isinstance(_cdy_t552, core__Do):
-        body = _cdy_t552.body
-        _cdy_pos_834 = _cdy_t552.pos
-        _cdy_t_835 = _cdy_t552.t
-        _cdy_t558 = check__retype_all(body, f, k)
-        _cdy_xs_836 = _cdy_t558[0]
-        _cdy_n1_837 = _cdy_t558[1]
+    elif isinstance(_cdy_t556, core__Do):
+        body = _cdy_t556.body
+        _cdy_pos_834 = _cdy_t556.pos
+        _cdy_t_835 = _cdy_t556.t
+        _cdy_t562 = check__retype_all(body, f, k)
+        _cdy_xs_836 = _cdy_t562[0]
+        _cdy_n1_837 = _cdy_t562[1]
         return (core__Do(_cdy_xs_836, _cdy_pos_834, f(_cdy_t_835, n)), _cdy_n1_837)
-    elif isinstance(_cdy_t552, core__Lambda):
-        params = _cdy_t552.params
-        _cdy_body_839 = _cdy_t552.body
-        _cdy_pos_840 = _cdy_t552.pos
-        _cdy_t_841 = _cdy_t552.t
-        _cdy_t559 = check__retype_all(params, f, k)
-        ps = _cdy_t559[0]
-        _cdy_n1_843 = _cdy_t559[1]
-        _cdy_t560 = check__retype(_cdy_body_839, f, _cdy_n1_843)
-        _cdy_b_844 = _cdy_t560[0]
-        _cdy_n2_845 = _cdy_t560[1]
+    elif isinstance(_cdy_t556, core__Lambda):
+        params = _cdy_t556.params
+        _cdy_body_839 = _cdy_t556.body
+        _cdy_pos_840 = _cdy_t556.pos
+        _cdy_t_841 = _cdy_t556.t
+        _cdy_t563 = check__retype_all(params, f, k)
+        ps = _cdy_t563[0]
+        _cdy_n1_843 = _cdy_t563[1]
+        _cdy_t564 = check__retype(_cdy_body_839, f, _cdy_n1_843)
+        _cdy_b_844 = _cdy_t564[0]
+        _cdy_n2_845 = _cdy_t564[1]
         return (core__Lambda(ps, _cdy_b_844, _cdy_pos_840, f(_cdy_t_841, n)), _cdy_n2_845)
-    elif isinstance(_cdy_t552, core__Tuple):
-        items = _cdy_t552.items
-        _cdy_pos_847 = _cdy_t552.pos
-        _cdy_t_848 = _cdy_t552.t
-        _cdy_t561 = check__retype_all(items, f, k)
-        _cdy_xs_849 = _cdy_t561[0]
-        _cdy_n1_850 = _cdy_t561[1]
+    elif isinstance(_cdy_t556, core__Tuple):
+        items = _cdy_t556.items
+        _cdy_pos_847 = _cdy_t556.pos
+        _cdy_t_848 = _cdy_t556.t
+        _cdy_t565 = check__retype_all(items, f, k)
+        _cdy_xs_849 = _cdy_t565[0]
+        _cdy_n1_850 = _cdy_t565[1]
         return (core__Tuple(_cdy_xs_849, _cdy_pos_847, f(_cdy_t_848, n)), _cdy_n1_850)
-    elif isinstance(_cdy_t552, core__ListOf):
-        _cdy_items_851 = _cdy_t552.items
-        _cdy_pos_852 = _cdy_t552.pos
-        _cdy_t_853 = _cdy_t552.t
-        _cdy_t562 = check__retype_all(_cdy_items_851, f, k)
-        _cdy_xs_854 = _cdy_t562[0]
-        _cdy_n1_855 = _cdy_t562[1]
+    elif isinstance(_cdy_t556, core__ListOf):
+        _cdy_items_851 = _cdy_t556.items
+        _cdy_pos_852 = _cdy_t556.pos
+        _cdy_t_853 = _cdy_t556.t
+        _cdy_t566 = check__retype_all(_cdy_items_851, f, k)
+        _cdy_xs_854 = _cdy_t566[0]
+        _cdy_n1_855 = _cdy_t566[1]
         return (core__ListOf(_cdy_xs_854, _cdy_pos_852, f(_cdy_t_853, n)), _cdy_n1_855)
-    elif isinstance(_cdy_t552, core__Field):
-        obj = _cdy_t552.obj
-        field = _cdy_t552.field
-        _cdy_pos_858 = _cdy_t552.pos
-        _cdy_t_859 = _cdy_t552.t
-        _cdy_t563 = check__retype(obj, f, k)
-        o = _cdy_t563[0]
-        _cdy_n1_861 = _cdy_t563[1]
+    elif isinstance(_cdy_t556, core__Field):
+        obj = _cdy_t556.obj
+        field = _cdy_t556.field
+        _cdy_pos_858 = _cdy_t556.pos
+        _cdy_t_859 = _cdy_t556.t
+        _cdy_t567 = check__retype(obj, f, k)
+        o = _cdy_t567[0]
+        _cdy_n1_861 = _cdy_t567[1]
         return (core__Field(o, field, _cdy_pos_858, f(_cdy_t_859, n)), _cdy_n1_861)
-    elif isinstance(_cdy_t552, core__Assoc):
-        _cdy_obj_862 = _cdy_t552.obj
-        fields = _cdy_t552.fields
-        _cdy_pos_864 = _cdy_t552.pos
-        _cdy_t_865 = _cdy_t552.t
-        _cdy_t564 = check__retype(_cdy_obj_862, f, k)
-        _cdy_o_866 = _cdy_t564[0]
-        _cdy_n1_867 = _cdy_t564[1]
-        _cdy_t565 = check__retype_pairs(fields, f, _cdy_n1_867)
-        fs = _cdy_t565[0]
-        _cdy_n2_869 = _cdy_t565[1]
+    elif isinstance(_cdy_t556, core__Assoc):
+        _cdy_obj_862 = _cdy_t556.obj
+        fields = _cdy_t556.fields
+        _cdy_pos_864 = _cdy_t556.pos
+        _cdy_t_865 = _cdy_t556.t
+        _cdy_t568 = check__retype(_cdy_obj_862, f, k)
+        _cdy_o_866 = _cdy_t568[0]
+        _cdy_n1_867 = _cdy_t568[1]
+        _cdy_t569 = check__retype_pairs(fields, f, _cdy_n1_867)
+        fs = _cdy_t569[0]
+        _cdy_n2_869 = _cdy_t569[1]
         return (core__Assoc(_cdy_o_866, fs, _cdy_pos_864, f(_cdy_t_865, n)), _cdy_n2_869)
-    elif isinstance(_cdy_t552, core__MatchE):
-        subject = _cdy_t552.subject
-        clauses = _cdy_t552.clauses
-        default = _cdy_t552.default
-        _cdy_pos_873 = _cdy_t552.pos
-        _cdy_t_874 = _cdy_t552.t
-        _cdy_t566 = check__retype(subject, f, k)
-        s = _cdy_t566[0]
-        _cdy_n1_876 = _cdy_t566[1]
-        _cdy_t567 = check__retype_clauses(clauses, f, _cdy_n1_876)
-        cs = _cdy_t567[0]
-        _cdy_n2_878 = _cdy_t567[1]
-        _cdy_t568 = check__retype_all(default, f, _cdy_n2_878)
-        d = _cdy_t568[0]
-        _cdy_n3_880 = _cdy_t568[1]
+    elif isinstance(_cdy_t556, core__MatchE):
+        subject = _cdy_t556.subject
+        clauses = _cdy_t556.clauses
+        default = _cdy_t556.default
+        _cdy_pos_873 = _cdy_t556.pos
+        _cdy_t_874 = _cdy_t556.t
+        _cdy_t570 = check__retype(subject, f, k)
+        s = _cdy_t570[0]
+        _cdy_n1_876 = _cdy_t570[1]
+        _cdy_t571 = check__retype_clauses(clauses, f, _cdy_n1_876)
+        cs = _cdy_t571[0]
+        _cdy_n2_878 = _cdy_t571[1]
+        _cdy_t572 = check__retype_all(default, f, _cdy_n2_878)
+        d = _cdy_t572[0]
+        _cdy_n3_880 = _cdy_t572[1]
         return (core__MatchE(s, cs, d, _cdy_pos_873, f(_cdy_t_874, n)), _cdy_n3_880)
     else:
-        assert isinstance(_cdy_t552, core__The)
-        ty = _cdy_t552.type_
-        x = _cdy_t552.expr
-        _cdy_pos_883 = _cdy_t552.pos
-        _cdy_t_884 = _cdy_t552.t
-        _cdy_t569 = check__retype(x, f, k)
-        x1 = _cdy_t569[0]
-        _cdy_n1_886 = _cdy_t569[1]
+        assert isinstance(_cdy_t556, core__The)
+        ty = _cdy_t556.type_
+        x = _cdy_t556.expr
+        _cdy_pos_883 = _cdy_t556.pos
+        _cdy_t_884 = _cdy_t556.t
+        _cdy_t573 = check__retype(x, f, k)
+        x1 = _cdy_t573[0]
+        _cdy_n1_886 = _cdy_t573[1]
         return (core__The(ty, x1, _cdy_pos_883, f(_cdy_t_884, n)), _cdy_n1_886)
 
 def check__retype_all(es: tuple[core__Expr, ...], f: _cdy_Callable[[core__CType, int], core__CType], n: int) -> tuple[tuple[core__Expr, ...], int]:
-    def _cdy_t571(k: int, e: core__Expr) -> tuple[int, core__Expr]:
-        _cdy_t570 = check__retype(e, f, k)
-        e1 = _cdy_t570[0]
-        k1 = _cdy_t570[1]
-        return (k1, e1)
-    _cdy_t572 = cdy_rt.primitives.list_map_acc(_cdy_t571, n, es)
-    n1 = _cdy_t572[0]
-    out = _cdy_t572[1]
-    return (out, n1)
-
-def check__retype_pairs(pairs: tuple[tuple[str, core__Expr], ...], f: _cdy_Callable[[core__CType, int], core__CType], n: int) -> tuple[tuple[tuple[str, core__Expr], ...], int]:
-    def _cdy_t575(k: int, pair: tuple[str, core__Expr]) -> tuple[int, tuple[str, core__Expr]]:
-        _cdy_t573 = pair
-        name = _cdy_t573[0]
-        e = _cdy_t573[1]
+    def _cdy_t575(k: int, e: core__Expr) -> tuple[int, core__Expr]:
         _cdy_t574 = check__retype(e, f, k)
         e1 = _cdy_t574[0]
         k1 = _cdy_t574[1]
-        return (k1, (name, e1))
-    _cdy_t576 = cdy_rt.primitives.list_map_acc(_cdy_t575, n, pairs)
+        return (k1, e1)
+    _cdy_t576 = cdy_rt.primitives.list_map_acc(_cdy_t575, n, es)
     n1 = _cdy_t576[0]
     out = _cdy_t576[1]
     return (out, n1)
 
-def check__retype_clauses(clauses: tuple[core__Clause, ...], f: _cdy_Callable[[core__CType, int], core__CType], n: int) -> tuple[tuple[core__Clause, ...], int]:
-    def _cdy_t579(k: int, c: core__Clause) -> tuple[int, core__Clause]:
-        _cdy_t577 = check__retype_pat(c.pat, f, k)
-        p = _cdy_t577[0]
-        k1 = _cdy_t577[1]
-        _cdy_t578 = check__retype(c.body, f, k1)
-        b = _cdy_t578[0]
-        k2 = _cdy_t578[1]
-        return (k2, core__Clause(p, b))
-    _cdy_t580 = cdy_rt.primitives.list_map_acc(_cdy_t579, n, clauses)
+def check__retype_pairs(pairs: tuple[tuple[str, core__Expr], ...], f: _cdy_Callable[[core__CType, int], core__CType], n: int) -> tuple[tuple[tuple[str, core__Expr], ...], int]:
+    def _cdy_t579(k: int, pair: tuple[str, core__Expr]) -> tuple[int, tuple[str, core__Expr]]:
+        _cdy_t577 = pair
+        name = _cdy_t577[0]
+        e = _cdy_t577[1]
+        _cdy_t578 = check__retype(e, f, k)
+        e1 = _cdy_t578[0]
+        k1 = _cdy_t578[1]
+        return (k1, (name, e1))
+    _cdy_t580 = cdy_rt.primitives.list_map_acc(_cdy_t579, n, pairs)
     n1 = _cdy_t580[0]
     out = _cdy_t580[1]
     return (out, n1)
 
+def check__retype_clauses(clauses: tuple[core__Clause, ...], f: _cdy_Callable[[core__CType, int], core__CType], n: int) -> tuple[tuple[core__Clause, ...], int]:
+    def _cdy_t583(k: int, c: core__Clause) -> tuple[int, core__Clause]:
+        _cdy_t581 = check__retype_pat(c.pat, f, k)
+        p = _cdy_t581[0]
+        k1 = _cdy_t581[1]
+        _cdy_t582 = check__retype(c.body, f, k1)
+        b = _cdy_t582[0]
+        k2 = _cdy_t582[1]
+        return (k2, core__Clause(p, b))
+    _cdy_t584 = cdy_rt.primitives.list_map_acc(_cdy_t583, n, clauses)
+    n1 = _cdy_t584[0]
+    out = _cdy_t584[1]
+    return (out, n1)
+
 def check__retype_pat(p: core__Pat, f: _cdy_Callable[[core__CType, int], core__CType], k: int) -> tuple[core__Pat, int]:
-    _cdy_t581: object = p
-    if isinstance(_cdy_t581, core__PBind):
-        loc = _cdy_t581.local
-        _cdy_t582 = check__retype(loc, f, k)
-        l = _cdy_t582[0]
-        k1 = _cdy_t582[1]
+    _cdy_t585: object = p
+    if isinstance(_cdy_t585, core__PBind):
+        loc = _cdy_t585.local
+        _cdy_t586 = check__retype(loc, f, k)
+        l = _cdy_t586[0]
+        k1 = _cdy_t586[1]
         return (core__PBind(l), k1)
-    elif isinstance(_cdy_t581, core__PTup):
-        items = _cdy_t581.items
-        _cdy_t583 = check__retype_pats(items, f, k)
-        xs = _cdy_t583[0]
-        _cdy_k1_926 = _cdy_t583[1]
+    elif isinstance(_cdy_t585, core__PTup):
+        items = _cdy_t585.items
+        _cdy_t587 = check__retype_pats(items, f, k)
+        xs = _cdy_t587[0]
+        _cdy_k1_926 = _cdy_t587[1]
         return (core__PTup(xs), _cdy_k1_926)
-    elif isinstance(_cdy_t581, core__PLit):
-        lit = _cdy_t581.lit
-        _cdy_t584 = check__retype(lit, f, k)
-        _cdy_l_928 = _cdy_t584[0]
-        _cdy_k1_929 = _cdy_t584[1]
+    elif isinstance(_cdy_t585, core__PLit):
+        lit = _cdy_t585.lit
+        _cdy_t588 = check__retype(lit, f, k)
+        _cdy_l_928 = _cdy_t588[0]
+        _cdy_k1_929 = _cdy_t588[1]
         return (core__PLit(_cdy_l_928), _cdy_k1_929)
-    elif isinstance(_cdy_t581, core__PCon):
-        m = _cdy_t581.module
-        v = _cdy_t581.name
-        record = _cdy_t581.record
-        fields = _cdy_t581.fields
-        args = _cdy_t581.args
-        _cdy_t585 = check__retype_pats(args, f, k)
-        _cdy_xs_935 = _cdy_t585[0]
-        _cdy_k1_936 = _cdy_t585[1]
+    elif isinstance(_cdy_t585, core__PCon):
+        m = _cdy_t585.module
+        v = _cdy_t585.name
+        record = _cdy_t585.record
+        fields = _cdy_t585.fields
+        args = _cdy_t585.args
+        _cdy_t589 = check__retype_pats(args, f, k)
+        _cdy_xs_935 = _cdy_t589[0]
+        _cdy_k1_936 = _cdy_t589[1]
         return (core__PCon(m, v, record, fields, _cdy_xs_935), _cdy_k1_936)
     else:
         return (p, k)
 
 def check__retype_pats(ps: tuple[core__Pat, ...], f: _cdy_Callable[[core__CType, int], core__CType], k: int) -> tuple[tuple[core__Pat, ...], int]:
-    def _cdy_t587(n: int, p: core__Pat) -> tuple[int, core__Pat]:
-        _cdy_t586 = check__retype_pat(p, f, n)
-        p1 = _cdy_t586[0]
-        n1 = _cdy_t586[1]
+    def _cdy_t591(n: int, p: core__Pat) -> tuple[int, core__Pat]:
+        _cdy_t590 = check__retype_pat(p, f, n)
+        p1 = _cdy_t590[0]
+        n1 = _cdy_t590[1]
         return (n1, p1)
-    _cdy_t588 = cdy_rt.primitives.list_map_acc(_cdy_t587, k, ps)
-    k1 = _cdy_t588[0]
-    out = _cdy_t588[1]
+    _cdy_t592 = cdy_rt.primitives.list_map_acc(_cdy_t591, k, ps)
+    k1 = _cdy_t592[0]
+    out = _cdy_t592[1]
     return (out, k1)
 
 def check__is_flexible(name: str) -> bool:
@@ -8697,9 +8738,9 @@ def check__is_flexible(name: str) -> bool:
 
 def check__prune(t: core__CType, subst: _cdy_Mapping[str, core__CType]) -> core__CType:
     while True:
-        _cdy_t589: object = t
-        if isinstance(_cdy_t589, core__TVar):
-            name = _cdy_t589.name
+        _cdy_t593: object = t
+        if isinstance(_cdy_t593, core__TVar):
+            name = _cdy_t593.name
             if cdy_rt.primitives.map_has(subst, name):
                 t = cdy_rt.primitives.map_get(subst, name, 'String')
                 continue
@@ -8709,31 +8750,31 @@ def check__prune(t: core__CType, subst: _cdy_Mapping[str, core__CType]) -> core_
             return t
 
 def check__resolve_type(t: core__CType, subst: _cdy_Mapping[str, core__CType]) -> core__CType:
-    _cdy_t590: object = check__prune(t, subst)
-    if isinstance(_cdy_t590, core__TCon):
-        m = _cdy_t590.module
-        name = _cdy_t590.name
-        args = _cdy_t590.args
+    _cdy_t594: object = check__prune(t, subst)
+    if isinstance(_cdy_t594, core__TCon):
+        m = _cdy_t594.module
+        name = _cdy_t594.name
+        args = _cdy_t594.args
         return core__TCon(m, name, cdy_rt.primitives.list_map((lambda a: check__resolve_type(a, subst)), args))
-    elif isinstance(_cdy_t590, core__TFn):
-        params = _cdy_t590.params
-        ret = _cdy_t590.ret
+    elif isinstance(_cdy_t594, core__TFn):
+        params = _cdy_t594.params
+        ret = _cdy_t594.ret
         return core__TFn(cdy_rt.primitives.list_map((lambda p: check__resolve_type(p, subst)), params), check__resolve_type(ret, subst))
     else:
         return check__prune(t, subst)
 
 def check__occurs(v: str, t: core__CType, subst: _cdy_Mapping[str, core__CType]) -> bool:
-    _cdy_t591: object = check__prune(t, subst)
-    if isinstance(_cdy_t591, core__TVar):
-        name = _cdy_t591.name
+    _cdy_t595: object = check__prune(t, subst)
+    if isinstance(_cdy_t595, core__TVar):
+        name = _cdy_t595.name
         return (name == v)
-    elif isinstance(_cdy_t591, core__TCon):
-        args = _cdy_t591.args
+    elif isinstance(_cdy_t595, core__TCon):
+        args = _cdy_t595.args
         return cdy_rt.primitives.list_any((lambda a: check__occurs(v, a, subst)), args)
     else:
-        assert isinstance(_cdy_t591, core__TFn)
-        params = _cdy_t591.params
-        ret = _cdy_t591.ret
+        assert isinstance(_cdy_t595, core__TFn)
+        params = _cdy_t595.params
+        ret = _cdy_t595.ret
         return (cdy_rt.primitives.list_any((lambda p: check__occurs(v, p, subst)), params) or check__occurs(v, ret, subst))
 
 def check__unify(a: core__CType, b: core__CType, subst: _cdy_Mapping[str, core__CType]) -> tuple[bool, _cdy_Mapping[str, core__CType]]:
@@ -8749,25 +8790,25 @@ def check__unify(a: core__CType, b: core__CType, subst: _cdy_Mapping[str, core__
         elif check__is_var(pb):
             return check__bind_var(check__tvar_name(pb), pa, subst)
         else:
-            _cdy_t592: object = pa
-            if isinstance(_cdy_t592, core__TVar):
-                name = _cdy_t592.name
-                _cdy_t594: object = pb
-                if isinstance(_cdy_t594, core__TVar):
-                    other = _cdy_t594.name
-                    _cdy_t593 = (name == other)
+            _cdy_t596: object = pa
+            if isinstance(_cdy_t596, core__TVar):
+                name = _cdy_t596.name
+                _cdy_t598: object = pb
+                if isinstance(_cdy_t598, core__TVar):
+                    other = _cdy_t598.name
+                    _cdy_t597 = (name == other)
                 else:
-                    _cdy_t593 = False
-                return (_cdy_t593, subst)
-            elif isinstance(_cdy_t592, core__TCon):
-                m = _cdy_t592.module
-                _cdy_name_976 = _cdy_t592.name
-                args = _cdy_t592.args
-                _cdy_t595: object = pb
-                if isinstance(_cdy_t595, core__TCon):
-                    bm = _cdy_t595.module
-                    _cdy_other_979 = _cdy_t595.name
-                    bargs = _cdy_t595.args
+                    _cdy_t597 = False
+                return (_cdy_t597, subst)
+            elif isinstance(_cdy_t596, core__TCon):
+                m = _cdy_t596.module
+                _cdy_name_976 = _cdy_t596.name
+                args = _cdy_t596.args
+                _cdy_t599: object = pb
+                if isinstance(_cdy_t599, core__TCon):
+                    bm = _cdy_t599.module
+                    _cdy_other_979 = _cdy_t599.name
+                    bargs = _cdy_t599.args
                     if ((m == bm) and (_cdy_name_976 == _cdy_other_979) and (len(args) == len(bargs))):
                         return check__unify_all(args, bargs, subst)
                     else:
@@ -8775,17 +8816,17 @@ def check__unify(a: core__CType, b: core__CType, subst: _cdy_Mapping[str, core__
                 else:
                     return (False, subst)
             else:
-                assert isinstance(_cdy_t592, core__TFn)
-                params = _cdy_t592.params
-                ret = _cdy_t592.ret
-                _cdy_t596: object = pb
-                if isinstance(_cdy_t596, core__TFn):
-                    bparams = _cdy_t596.params
-                    bret = _cdy_t596.ret
+                assert isinstance(_cdy_t596, core__TFn)
+                params = _cdy_t596.params
+                ret = _cdy_t596.ret
+                _cdy_t600: object = pb
+                if isinstance(_cdy_t600, core__TFn):
+                    bparams = _cdy_t600.params
+                    bret = _cdy_t600.ret
                     if (len(params) == len(bparams)):
-                        _cdy_t597 = check__unify_all(params, bparams, subst)
-                        ok = _cdy_t597[0]
-                        s = _cdy_t597[1]
+                        _cdy_t601 = check__unify_all(params, bparams, subst)
+                        ok = _cdy_t601[0]
+                        s = _cdy_t601[1]
                         if ok:
                             a, b, subst = (ret, bret, s)
                             continue
@@ -8797,20 +8838,20 @@ def check__unify(a: core__CType, b: core__CType, subst: _cdy_Mapping[str, core__
                     return (False, subst)
 
 def check__mark_any(t: core__CType, subst: _cdy_Mapping[str, core__CType]) -> _cdy_Mapping[str, core__CType]:
-    _cdy_t598: object = check__prune(t, subst)
-    if isinstance(_cdy_t598, core__TVar):
-        name = _cdy_t598.name
+    _cdy_t602: object = check__prune(t, subst)
+    if isinstance(_cdy_t602, core__TVar):
+        name = _cdy_t602.name
         if check__is_flexible(name):
             return cdy_rt.primitives.map_set(subst, ('any' + name), core__ANY)
         else:
             return subst
-    elif isinstance(_cdy_t598, core__TCon):
-        args = _cdy_t598.args
+    elif isinstance(_cdy_t602, core__TCon):
+        args = _cdy_t602.args
         return cdy_rt.primitives.list_fold((lambda s, a: check__mark_any(a, s)), subst, args)
     else:
-        assert isinstance(_cdy_t598, core__TFn)
-        params = _cdy_t598.params
-        ret = _cdy_t598.ret
+        assert isinstance(_cdy_t602, core__TFn)
+        params = _cdy_t602.params
+        ret = _cdy_t602.ret
         return check__mark_any(ret, cdy_rt.primitives.list_fold((lambda s, p: check__mark_any(p, s)), subst, params))
 
 def check__unify_all(xs: tuple[core__CType, ...], ys: tuple[core__CType, ...], subst: _cdy_Mapping[str, core__CType]) -> tuple[bool, _cdy_Mapping[str, core__CType]]:
@@ -8818,9 +8859,9 @@ def check__unify_all(xs: tuple[core__CType, ...], ys: tuple[core__CType, ...], s
         if (len(xs) == 0):
             return (True, subst)
         else:
-            _cdy_t599 = check__unify(cdy_rt.primitives.at(xs, 0), cdy_rt.primitives.at(ys, 0), subst)
-            ok = _cdy_t599[0]
-            s = _cdy_t599[1]
+            _cdy_t603 = check__unify(cdy_rt.primitives.at(xs, 0), cdy_rt.primitives.at(ys, 0), subst)
+            ok = _cdy_t603[0]
+            s = _cdy_t603[1]
             if ok:
                 xs, ys, subst = (prelude__rest(xs), prelude__rest(ys), s)
                 continue
@@ -8828,13 +8869,13 @@ def check__unify_all(xs: tuple[core__CType, ...], ys: tuple[core__CType, ...], s
                 return (False, s)
 
 def check__bind_var(v: str, t: core__CType, subst: _cdy_Mapping[str, core__CType]) -> tuple[bool, _cdy_Mapping[str, core__CType]]:
-    _cdy_t601: object = t
-    if isinstance(_cdy_t601, core__TVar):
-        other = _cdy_t601.name
-        _cdy_t600 = (other == v)
+    _cdy_t605: object = t
+    if isinstance(_cdy_t605, core__TVar):
+        other = _cdy_t605.name
+        _cdy_t604 = (other == v)
     else:
-        _cdy_t600 = False
-    if _cdy_t600:
+        _cdy_t604 = False
+    if _cdy_t604:
         return (True, subst)
     elif check__occurs(v, t, subst):
         return (False, subst)
@@ -8851,16 +8892,16 @@ def check__bind_constrained(v: str, c: str, t: core__CType, subst: _cdy_Mapping[
 
 def check__bind_listed(v: str, c: str, t: core__CType, subst: _cdy_Mapping[str, core__CType]) -> tuple[bool, _cdy_Mapping[str, core__CType]]:
     takes = cdy_rt.primitives.map_get(core__CONSTRAINTS, c, 'String')
-    _cdy_t602: object = t
-    if isinstance(_cdy_t602, core__TCon):
-        m = _cdy_t602.module
-        name = _cdy_t602.name
+    _cdy_t606: object = t
+    if isinstance(_cdy_t606, core__TCon):
+        m = _cdy_t606.module
+        name = _cdy_t606.name
         if ((m == core__SYSTEM) and cdy_rt.primitives.list_contains(name, takes)):
             return (True, cdy_rt.primitives.map_set(subst, v, t))
         else:
             return (False, subst)
-    elif isinstance(_cdy_t602, core__TVar):
-        other = _cdy_t602.name
+    elif isinstance(_cdy_t606, core__TVar):
+        other = _cdy_t606.name
         oc = core__constraint_of(other)
         if (not check__is_flexible(other)):
             if ((oc != '') and core__within(oc, c)):
@@ -8885,9 +8926,9 @@ def check__bind_listed(v: str, c: str, t: core__CType, subst: _cdy_Mapping[str, 
         return (False, subst)
 
 def check__bind_equatable(v: str, t: core__CType, subst: _cdy_Mapping[str, core__CType]) -> tuple[bool, _cdy_Mapping[str, core__CType]]:
-    _cdy_t603: object = t
-    if isinstance(_cdy_t603, core__TVar):
-        other = _cdy_t603.name
+    _cdy_t607: object = t
+    if isinstance(_cdy_t607, core__TVar):
+        other = _cdy_t607.name
         oc = core__constraint_of(other)
         if (not check__is_flexible(other)):
             if ((oc != '') and core__within(oc, 'equatable')):
@@ -8902,26 +8943,26 @@ def check__bind_equatable(v: str, t: core__CType, subst: _cdy_Mapping[str, core_
         return (True, cdy_rt.primitives.map_set(subst, v, t))
 
 def check__is_any(t: core__CType) -> bool:
-    _cdy_t604: object = t
-    if isinstance(_cdy_t604, core__TCon):
-        m = _cdy_t604.module
-        name = _cdy_t604.name
+    _cdy_t608: object = t
+    if isinstance(_cdy_t608, core__TCon):
+        m = _cdy_t608.module
+        name = _cdy_t608.name
         return ((m == core__SYSTEM) and (name == 'Any'))
     else:
         return False
 
 def check__is_var(t: core__CType) -> bool:
-    _cdy_t605: object = t
-    if isinstance(_cdy_t605, core__TVar):
-        name = _cdy_t605.name
+    _cdy_t609: object = t
+    if isinstance(_cdy_t609, core__TVar):
+        name = _cdy_t609.name
         return check__is_flexible(name)
     else:
         return False
 
 def check__tvar_name(t: core__CType) -> str:
-    _cdy_t606: object = t
-    if isinstance(_cdy_t606, core__TVar):
-        name = _cdy_t606.name
+    _cdy_t610: object = t
+    if isinstance(_cdy_t610, core__TVar):
+        name = _cdy_t610.name
         return name
     else:
         return ''
@@ -8930,30 +8971,50 @@ def check__accepts(want: core__CType, actual: core__CType, subst: _cdy_Mapping[s
     return check__unify(want, actual, subst)
 
 def check__expect(want: core__CType, actual: core__CType, what: str, ctx: check__Ctx, st: check__St) -> check__St:
-    _cdy_t607 = check__accepts(want, actual, st.subst)
-    ok = _cdy_t607[0]
-    s = _cdy_t607[1]
+    _cdy_t611 = check__accepts(want, actual, st.subst)
+    ok = _cdy_t611[0]
+    s = _cdy_t611[1]
     if ok:
         return st._replace(subst=s)
     else:
         lead = ('' if (what == '') else (what + ': '))
-        return check__report((lead + 'expected ' + check__show(want, st.subst) + ', got ' + check__show(actual, st.subst)), ctx, st)
+        return check__given_up(want, actual, check__report((lead + 'expected ' + check__show(want, st.subst) + ', got ' + check__show(actual, st.subst)), ctx, st))
 
 def check__expect_is(want: core__CType, actual: core__CType, what: str, ctx: check__Ctx, st: check__St) -> check__St:
-    _cdy_t608 = check__accepts(want, actual, st.subst)
-    ok = _cdy_t608[0]
-    s = _cdy_t608[1]
+    _cdy_t612 = check__accepts(want, actual, st.subst)
+    ok = _cdy_t612[0]
+    s = _cdy_t612[1]
     if ok:
         return st._replace(subst=s)
     else:
-        return check__report((what + ' is ' + check__show(actual, st.subst) + ', not ' + check__show(want, st.subst)), ctx, st)
+        return check__given_up(want, actual, check__report((what + ' is ' + check__show(actual, st.subst) + ', not ' + check__show(want, st.subst)), ctx, st))
+
+def check__given_up(want: core__CType, actual: core__CType, st: check__St) -> check__St:
+    return st._replace(subst=check__to_any(actual, check__to_any(want, st.subst)))
+
+def check__to_any(t: core__CType, subst: _cdy_Mapping[str, core__CType]) -> _cdy_Mapping[str, core__CType]:
+    _cdy_t613: object = check__prune(t, subst)
+    if isinstance(_cdy_t613, core__TVar):
+        name = _cdy_t613.name
+        if check__is_flexible(name):
+            return cdy_rt.primitives.map_set(subst, name, core__ANY)
+        else:
+            return subst
+    elif isinstance(_cdy_t613, core__TCon):
+        args = _cdy_t613.args
+        return cdy_rt.primitives.list_fold((lambda s, a: check__to_any(a, s)), subst, args)
+    else:
+        assert isinstance(_cdy_t613, core__TFn)
+        params = _cdy_t613.params
+        ret = _cdy_t613.ret
+        return check__to_any(ret, cdy_rt.primitives.list_fold((lambda s, p: check__to_any(p, s)), subst, params))
 
 def check__join_types(a: core__CType, b: core__CType, what: str, ctx: check__Ctx, st: check__St) -> check__Res:
     pa = check__prune(a, st.subst)
     pb = check__prune(b, st.subst)
-    _cdy_t609 = check__unify(pa, pb, st.subst)
-    ok = _cdy_t609[0]
-    s = _cdy_t609[1]
+    _cdy_t614 = check__unify(pa, pb, st.subst)
+    ok = _cdy_t614[0]
+    s = _cdy_t614[1]
     if ok:
         return check__Res(pa, st._replace(subst=s))
     else:
@@ -8967,9 +9028,9 @@ def check__instantiate(t: core__CType, st: check__St) -> check__Res:
     if (len(names) == 0):
         return check__Res(t, st)
     else:
-        _cdy_t610 = check__fresh_types(len(names), st, ())
-        ftypes = _cdy_t610[0]
-        st1 = _cdy_t610[1]
+        _cdy_t615 = check__fresh_types(len(names), st, ())
+        ftypes = _cdy_t615[0]
+        st1 = _cdy_t615[1]
         vars_ = cdy_rt.primitives.list_map((lambda i: check__keep_constraint(cdy_rt.primitives.at(names, i), cdy_rt.primitives.at(ftypes, i))), cdy_rt.primitives.list_range(0, len(names)))
         return check__Res(check__put_vars(t, check__zip_map(names, vars_, {})), st1)
 
@@ -8981,20 +9042,20 @@ def check__keep_constraint(name: str, fresh_var: core__CType) -> core__CType:
         return core__TVar((check__tvar_name(fresh_var) + ':' + c))
 
 def check__rigid_vars(t: core__CType, acc: tuple[str, ...]) -> tuple[str, ...]:
-    _cdy_t611: object = t
-    if isinstance(_cdy_t611, core__TVar):
-        name = _cdy_t611.name
+    _cdy_t616: object = t
+    if isinstance(_cdy_t616, core__TVar):
+        name = _cdy_t616.name
         if (check__is_flexible(name) or cdy_rt.primitives.list_contains(name, acc)):
             return acc
         else:
             return (acc + (name,))
-    elif isinstance(_cdy_t611, core__TCon):
-        args = _cdy_t611.args
+    elif isinstance(_cdy_t616, core__TCon):
+        args = _cdy_t616.args
         return cdy_rt.primitives.list_fold((lambda a, x: check__rigid_vars(x, a)), acc, args)
     else:
-        assert isinstance(_cdy_t611, core__TFn)
-        params = _cdy_t611.params
-        ret = _cdy_t611.ret
+        assert isinstance(_cdy_t616, core__TFn)
+        params = _cdy_t616.params
+        ret = _cdy_t616.ret
         return check__rigid_vars(ret, cdy_rt.primitives.list_fold((lambda a, x: check__rigid_vars(x, a)), acc, params))
 
 class check__Order(_cdy_NamedTuple):
@@ -9009,73 +9070,73 @@ class check__Order(_cdy_NamedTuple):
 cdy_rt.primitives.register_type(check__Order, 'Order', (), (('Map', 'String', 'String'), ('Map', 'String', 'core.Expr')))
 
 def check__order_of(tops: tuple[core__Top, ...]) -> check__Order:
-    def _cdy_t613(o: check__Order, top: core__Top) -> check__Order:
-        _cdy_t612: object = top
-        if isinstance(_cdy_t612, core__TDef):
-            m = _cdy_t612.module
-            name = _cdy_t612.name
+    def _cdy_t618(o: check__Order, top: core__Top) -> check__Order:
+        _cdy_t617: object = top
+        if isinstance(_cdy_t617, core__TDef):
+            m = _cdy_t617.module
+            name = _cdy_t617.name
             return o._replace(kinds=cdy_rt.primitives.map_set(o.kinds, core__global_key(m, name), 'def'))
-        elif isinstance(_cdy_t612, core__TDefn):
-            _cdy_m_1089 = _cdy_t612.module
-            _cdy_name_1090 = _cdy_t612.name
-            body = _cdy_t612.body
-            key = core__global_key(_cdy_m_1089, _cdy_name_1090)
+        elif isinstance(_cdy_t617, core__TDefn):
+            _cdy_m_1102 = _cdy_t617.module
+            _cdy_name_1103 = _cdy_t617.name
+            body = _cdy_t617.body
+            key = core__global_key(_cdy_m_1102, _cdy_name_1103)
             return check__Order(cdy_rt.primitives.map_set(o.kinds, key, 'defn'), cdy_rt.primitives.map_set(o.bodies, key, body))
         else:
             return cdy_rt.primitives.list_fold((lambda o2, n: o2._replace(kinds=cdy_rt.primitives.map_set(o2.kinds, n, 'deft'))), o, check__defined_by(top))
-    return cdy_rt.primitives.list_fold(_cdy_t613, check__Order({}, {}), tops)
+    return cdy_rt.primitives.list_fold(_cdy_t618, check__Order({}, {}), tops)
 
 def check__defined_by(top: core__Top) -> tuple[str, ...]:
-    _cdy_t614: object = top
-    if isinstance(_cdy_t614, core__TDeft):
-        m = _cdy_t614.module
-        name = _cdy_t614.name
+    _cdy_t619: object = top
+    if isinstance(_cdy_t619, core__TDeft):
+        m = _cdy_t619.module
+        name = _cdy_t619.name
         return (core__global_key(m, name),)
-    elif isinstance(_cdy_t614, core__TDeftSum):
-        _cdy_m_1098 = _cdy_t614.module
-        variants = _cdy_t614.variants
-        return cdy_rt.primitives.list_map((lambda v: core__global_key(_cdy_m_1098, v.name)), variants)
-    elif isinstance(_cdy_t614, core__TDef):
-        _cdy_m_1101 = _cdy_t614.module
-        _cdy_name_1102 = _cdy_t614.name
-        return (core__global_key(_cdy_m_1101, _cdy_name_1102),)
-    elif isinstance(_cdy_t614, core__TDefn):
-        _cdy_m_1103 = _cdy_t614.module
-        _cdy_name_1104 = _cdy_t614.name
-        return (core__global_key(_cdy_m_1103, _cdy_name_1104),)
-    elif isinstance(_cdy_t614, core__TInterface):
-        _cdy_m_1105 = _cdy_t614.module
-        ops = _cdy_t614.ops
-        return cdy_rt.primitives.list_map((lambda op: core__global_key(_cdy_m_1105, check__op_name(op))), ops)
+    elif isinstance(_cdy_t619, core__TDeftSum):
+        _cdy_m_1111 = _cdy_t619.module
+        variants = _cdy_t619.variants
+        return cdy_rt.primitives.list_map((lambda v: core__global_key(_cdy_m_1111, v.name)), variants)
+    elif isinstance(_cdy_t619, core__TDef):
+        _cdy_m_1114 = _cdy_t619.module
+        _cdy_name_1115 = _cdy_t619.name
+        return (core__global_key(_cdy_m_1114, _cdy_name_1115),)
+    elif isinstance(_cdy_t619, core__TDefn):
+        _cdy_m_1116 = _cdy_t619.module
+        _cdy_name_1117 = _cdy_t619.name
+        return (core__global_key(_cdy_m_1116, _cdy_name_1117),)
+    elif isinstance(_cdy_t619, core__TInterface):
+        _cdy_m_1118 = _cdy_t619.module
+        ops = _cdy_t619.ops
+        return cdy_rt.primitives.list_map((lambda op: core__global_key(_cdy_m_1118, check__op_name(op))), ops)
     else:
         return ()
 
 def check__check_order(tops: tuple[core__Top, ...], order: check__Order, start: _cdy_Mapping[str, bool]) -> tuple[str, ...]:
-    def _cdy_t618(defined: _cdy_Mapping[str, bool], top: core__Top) -> tuple[_cdy_Mapping[str, bool], tuple[str, ...]]:
-        _cdy_t617 = cdy_rt.primitives.list_fold((lambda d, n: cdy_rt.primitives.map_set(d, n, True)), defined, check__defined_by(top))
-        _cdy_t616: object = top
-        if isinstance(_cdy_t616, core__TDef):
-            init = _cdy_t616.init
-            _cdy_t615 = check__order_errors(init, order, defined)
-        elif isinstance(_cdy_t616, core__TExpr):
-            e = _cdy_t616.expr
-            _cdy_t615 = check__order_errors(e, order, defined)
+    def _cdy_t623(defined: _cdy_Mapping[str, bool], top: core__Top) -> tuple[_cdy_Mapping[str, bool], tuple[str, ...]]:
+        _cdy_t622 = cdy_rt.primitives.list_fold((lambda d, n: cdy_rt.primitives.map_set(d, n, True)), defined, check__defined_by(top))
+        _cdy_t621: object = top
+        if isinstance(_cdy_t621, core__TDef):
+            init = _cdy_t621.init
+            _cdy_t620 = check__order_errors(init, order, defined)
+        elif isinstance(_cdy_t621, core__TExpr):
+            e = _cdy_t621.expr
+            _cdy_t620 = check__order_errors(e, order, defined)
         else:
-            _cdy_t615 = ()
-        return (_cdy_t617, _cdy_t615)
-    _cdy_t619 = cdy_rt.primitives.list_map_acc(_cdy_t618, start, tops)
-    _defined = _cdy_t619[0]
-    errors = _cdy_t619[1]
+            _cdy_t620 = ()
+        return (_cdy_t622, _cdy_t620)
+    _cdy_t624 = cdy_rt.primitives.list_map_acc(_cdy_t623, start, tops)
+    _defined = _cdy_t624[0]
+    errors = _cdy_t624[1]
     return cdy_rt.primitives.list_concat(errors)
 
 def check__order_errors(e: core__Expr, order: check__Order, defined: _cdy_Mapping[str, bool]) -> tuple[str, ...]:
-    def _cdy_t621(u: tuple[str, form__Pos]) -> tuple[str, ...]:
-        _cdy_t620 = u
-        name = _cdy_t620[0]
-        pos = _cdy_t620[1]
+    def _cdy_t626(u: tuple[str, form__Pos]) -> tuple[str, ...]:
+        _cdy_t625 = u
+        name = _cdy_t625[0]
+        pos = _cdy_t625[1]
         reached = check__reach((name,), order, cdy_rt.primitives.map_from(((name, True),)))
         return cdy_rt.primitives.list_map((lambda n: (form__pos_text(pos) + check__used_early(n, name, order))), cdy_rt.primitives.list_filter((lambda n: (cdy_rt.primitives.map_has(order.kinds, n) and (not cdy_rt.primitives.map_has(defined, n)))), cdy_rt.primitives.map_keys(reached)))
-    return cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map(_cdy_t621, check__uses(e, ())))
+    return cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map(_cdy_t626, check__uses(e, ())))
 
 def check__used_early(n: str, name: str, order: check__Order) -> str:
     through = ('' if (n == name) else (', through ' + check__shown_name(name)))
@@ -9095,13 +9156,13 @@ def check__reach(todo: tuple[str, ...], order: check__Order, seen: _cdy_Mapping[
 
 def check__reached_from(name: str, order: check__Order, seen: _cdy_Mapping[str, bool]) -> tuple[str, ...]:
     if cdy_rt.primitives.map_has(order.bodies, name):
-        _cdy_t624 = (lambda n: (not cdy_rt.primitives.map_has(seen, n)))
-        def _cdy_t623(u: tuple[str, form__Pos]) -> str:
-            _cdy_t622 = u
-            n = _cdy_t622[0]
-            _pos = _cdy_t622[1]
+        _cdy_t629 = (lambda n: (not cdy_rt.primitives.map_has(seen, n)))
+        def _cdy_t628(u: tuple[str, form__Pos]) -> str:
+            _cdy_t627 = u
+            n = _cdy_t627[0]
+            _pos = _cdy_t627[1]
             return n
-        return cdy_rt.primitives.list_filter(_cdy_t624, cdy_rt.primitives.list_map(_cdy_t623, check__uses(cdy_rt.primitives.map_get(order.bodies, name, 'String'), ())))
+        return cdy_rt.primitives.list_filter(_cdy_t629, cdy_rt.primitives.list_map(_cdy_t628, check__uses(cdy_rt.primitives.map_get(order.bodies, name, 'String'), ())))
     else:
         return ()
 
@@ -9109,52 +9170,52 @@ def check__mark_seen(seen: _cdy_Mapping[str, bool], found: tuple[str, ...]) -> _
     return cdy_rt.primitives.list_fold((lambda m, n: cdy_rt.primitives.map_set(m, n, True)), seen, found)
 
 def check__uses(e: core__Expr, acc: tuple[tuple[str, form__Pos], ...]) -> tuple[tuple[str, form__Pos], ...]:
-    _cdy_t625: object = e
-    if isinstance(_cdy_t625, core__Global):
-        m = _cdy_t625.module
-        name = _cdy_t625.name
-        pos = _cdy_t625.pos
+    _cdy_t630: object = e
+    if isinstance(_cdy_t630, core__Global):
+        m = _cdy_t630.module
+        name = _cdy_t630.name
+        pos = _cdy_t630.pos
         return (acc + ((core__global_key(m, name), pos),))
-    elif isinstance(_cdy_t625, core__Call):
-        callee = _cdy_t625.callee
-        args = _cdy_t625.args
+    elif isinstance(_cdy_t630, core__Call):
+        callee = _cdy_t630.callee
+        args = _cdy_t630.args
         return check__uses_all(args, check__uses(callee, acc))
-    elif isinstance(_cdy_t625, core__If):
-        test = _cdy_t625.test
-        then = _cdy_t625.then
-        other = _cdy_t625.other
+    elif isinstance(_cdy_t630, core__If):
+        test = _cdy_t630.test
+        then = _cdy_t630.then
+        other = _cdy_t630.other
         return check__uses(other, check__uses(then, check__uses(test, acc)))
-    elif isinstance(_cdy_t625, core__Do):
-        body = _cdy_t625.body
+    elif isinstance(_cdy_t630, core__Do):
+        body = _cdy_t630.body
         return check__uses_all(body, acc)
-    elif isinstance(_cdy_t625, core__Lambda):
-        _cdy_body_1158 = _cdy_t625.body
-        return check__uses(_cdy_body_1158, acc)
-    elif isinstance(_cdy_t625, core__Tuple):
-        items = _cdy_t625.items
+    elif isinstance(_cdy_t630, core__Lambda):
+        _cdy_body_1171 = _cdy_t630.body
+        return check__uses(_cdy_body_1171, acc)
+    elif isinstance(_cdy_t630, core__Tuple):
+        items = _cdy_t630.items
         return check__uses_all(items, acc)
-    elif isinstance(_cdy_t625, core__ListOf):
-        _cdy_items_1160 = _cdy_t625.items
-        return check__uses_all(_cdy_items_1160, acc)
-    elif isinstance(_cdy_t625, core__Field):
-        obj = _cdy_t625.obj
+    elif isinstance(_cdy_t630, core__ListOf):
+        _cdy_items_1173 = _cdy_t630.items
+        return check__uses_all(_cdy_items_1173, acc)
+    elif isinstance(_cdy_t630, core__Field):
+        obj = _cdy_t630.obj
         return check__uses(obj, acc)
-    elif isinstance(_cdy_t625, core__Assoc):
-        _cdy_obj_1162 = _cdy_t625.obj
-        fields = _cdy_t625.fields
-        def _cdy_t627(f: tuple[str, core__Expr]) -> core__Expr:
-            _cdy_t626 = f
-            _name = _cdy_t626[0]
-            v = _cdy_t626[1]
+    elif isinstance(_cdy_t630, core__Assoc):
+        _cdy_obj_1175 = _cdy_t630.obj
+        fields = _cdy_t630.fields
+        def _cdy_t632(f: tuple[str, core__Expr]) -> core__Expr:
+            _cdy_t631 = f
+            _name = _cdy_t631[0]
+            v = _cdy_t631[1]
             return v
-        return check__uses_all(cdy_rt.primitives.list_map(_cdy_t627, fields), check__uses(_cdy_obj_1162, acc))
-    elif isinstance(_cdy_t625, core__MatchE):
-        subject = _cdy_t625.subject
-        clauses = _cdy_t625.clauses
-        default = _cdy_t625.default
+        return check__uses_all(cdy_rt.primitives.list_map(_cdy_t632, fields), check__uses(_cdy_obj_1175, acc))
+    elif isinstance(_cdy_t630, core__MatchE):
+        subject = _cdy_t630.subject
+        clauses = _cdy_t630.clauses
+        default = _cdy_t630.default
         return check__uses_all(default, check__uses_all(cdy_rt.primitives.list_map((lambda c: c.body), clauses), check__uses(subject, acc)))
-    elif isinstance(_cdy_t625, core__The):
-        x = _cdy_t625.expr
+    elif isinstance(_cdy_t630, core__The):
+        x = _cdy_t630.expr
         return check__uses(x, acc)
     else:
         return acc
@@ -9166,27 +9227,27 @@ def check__report(msg: str, ctx: check__Ctx, st: check__St) -> check__St:
     return st._replace(errors=(st.errors + ((form__pos_text(ctx.here) + msg),)))
 
 def check__show(t: core__CType, subst: _cdy_Mapping[str, core__CType]) -> str:
-    _cdy_t628: object = check__resolve_type(t, subst)
-    if isinstance(_cdy_t628, core__TCon):
-        name = _cdy_t628.name
-        args = _cdy_t628.args
+    _cdy_t633: object = check__resolve_type(t, subst)
+    if isinstance(_cdy_t633, core__TCon):
+        name = _cdy_t633.name
+        args = _cdy_t633.args
         if (len(args) == 0):
             return name
         else:
             return ('(' + name + ' ' + cdy_rt.primitives.join(cdy_rt.primitives.list_map((lambda a: check__show(a, subst)), args), ' ') + ')')
-    elif isinstance(_cdy_t628, core__TFn):
-        params = _cdy_t628.params
-        ret = _cdy_t628.ret
+    elif isinstance(_cdy_t633, core__TFn):
+        params = _cdy_t633.params
+        ret = _cdy_t633.ret
         return ('(Fn (' + cdy_rt.primitives.join(cdy_rt.primitives.list_map((lambda p: check__show(p, subst)), params), ' ') + ') ' + check__show(ret, subst) + ')')
     else:
-        assert isinstance(_cdy_t628, core__TVar)
-        _cdy_name_1187 = _cdy_t628.name
-        if (not check__is_flexible(_cdy_name_1187)):
-            return core__tvar_base(_cdy_name_1187)
-        elif (core__constraint_of(_cdy_name_1187) != ''):
-            return core__constraint_of(_cdy_name_1187)
+        assert isinstance(_cdy_t633, core__TVar)
+        _cdy_name_1200 = _cdy_t633.name
+        if (not check__is_flexible(_cdy_name_1200)):
+            return core__tvar_base(_cdy_name_1200)
+        elif (core__constraint_of(_cdy_name_1200) != ''):
+            return core__constraint_of(_cdy_name_1200)
         else:
-            return ('t' + cdy_rt.primitives.substring(_cdy_name_1187, 1, len(_cdy_name_1187)))
+            return ('t' + cdy_rt.primitives.substring(_cdy_name_1200, 1, len(_cdy_name_1200)))
 
 def check__shown_key(key: str) -> str:
     parts = cdy_rt.primitives.split(key, '.')
@@ -9247,12 +9308,12 @@ cdy_rt.primitives.register_type(elaborate__Order, 'Order', (), (('List', 'core.T
 elaborate__NO_TOPS: tuple[core__Top, ...] = ()
 
 def elaborate__place(top: core__Top, info: elaborate__Info, o: elaborate__Order) -> elaborate__Order:
-    _cdy_t629: object = top
-    if isinstance(_cdy_t629, core__TInstance):
+    _cdy_t634: object = top
+    if isinstance(_cdy_t634, core__TInstance):
         return elaborate__flush(o._replace(out=(o.out + elaborate__inst_methods(top, info)), waiting=(o.waiting + (top,))), info)
-    elif isinstance(_cdy_t629, core__TInterface):
+    elif isinstance(_cdy_t634, core__TInterface):
         return o
-    elif isinstance(_cdy_t629, core__TWhere):
+    elif isinstance(_cdy_t634, core__TWhere):
         return o
     else:
         return o._replace(out=(o.out + (elaborate__elab_top(top, info),)))
@@ -9266,76 +9327,76 @@ def elaborate__flush(o: elaborate__Order, info: elaborate__Info) -> elaborate__O
         return elaborate__flush(elaborate__Order((o.out + elaborate__inst_dict(top, info)), cdy_rt.primitives.list_filter((lambda w: (not (elaborate__inst_key_of(w) == elaborate__inst_key_of(top)))), o.waiting), cdy_rt.primitives.map_set(o.made, elaborate__inst_key_of(top), True)), info)
 
 def elaborate__inst_key_of(top: core__Top) -> str:
-    _cdy_t630: object = top
-    if isinstance(_cdy_t630, core__TInstance):
-        iface = _cdy_t630.iface
-        t = _cdy_t630.t
+    _cdy_t635: object = top
+    if isinstance(_cdy_t635, core__TInstance):
+        iface = _cdy_t635.iface
+        t = _cdy_t635.t
         return check__instance_of(iface, t)
     else:
         return ''
 
 def elaborate__can_make(top: core__Top, made: _cdy_Mapping[str, bool], info: elaborate__Info) -> bool:
-    _cdy_t631: object = top
-    if isinstance(_cdy_t631, core__TInstance):
-        iface = _cdy_t631.iface
-        t = _cdy_t631.t
+    _cdy_t636: object = top
+    if isinstance(_cdy_t636, core__TInstance):
+        iface = _cdy_t636.iface
+        t = _cdy_t636.t
         return cdy_rt.primitives.list_all((lambda r: cdy_rt.primitives.map_has(made, check__instance_of(r.iface, t))), cdy_rt.primitives.map_get(info.ifaces, iface, 'String').requires)
     else:
         return False
 
 def elaborate__is_iface_top(top: core__Top) -> bool:
-    _cdy_t632: object = top
-    if isinstance(_cdy_t632, core__TInterface):
+    _cdy_t637: object = top
+    if isinstance(_cdy_t637, core__TInterface):
         return True
-    elif isinstance(_cdy_t632, core__TInstance):
+    elif isinstance(_cdy_t637, core__TInstance):
         return True
-    elif isinstance(_cdy_t632, core__TWhere):
+    elif isinstance(_cdy_t637, core__TWhere):
         return True
     else:
         return False
 
 def elaborate__info_of(tops: tuple[core__Top, ...]) -> elaborate__Info:
-    _cdy_t639 = check__top_ifaces(tops)
-    def _cdy_t634(acc: _cdy_Mapping[str, str], top: core__Top) -> _cdy_Mapping[str, str]:
-        _cdy_t633: object = top
-        if isinstance(_cdy_t633, core__TInterface):
-            m = _cdy_t633.module
-            name = _cdy_t633.name
+    _cdy_t644 = check__top_ifaces(tops)
+    def _cdy_t639(acc: _cdy_Mapping[str, str], top: core__Top) -> _cdy_Mapping[str, str]:
+        _cdy_t638: object = top
+        if isinstance(_cdy_t638, core__TInterface):
+            m = _cdy_t638.module
+            name = _cdy_t638.name
             return cdy_rt.primitives.map_set(acc, core__global_key(m, name), m)
         else:
             return acc
-    _cdy_t640 = cdy_rt.primitives.list_fold(_cdy_t634, elaborate__NO_STRINGS, tops)
-    _cdy_t641 = check__top_wheres(tops)
-    _cdy_t642 = check__op_types(tops, check__top_types(tops))
-    def _cdy_t636(acc: _cdy_Mapping[str, tuple[str, str]], top: core__Top) -> _cdy_Mapping[str, tuple[str, str]]:
-        _cdy_t635: object = top
-        if isinstance(_cdy_t635, core__TInterface):
-            m = _cdy_t635.module
-            name = _cdy_t635.name
-            ops = _cdy_t635.ops
+    _cdy_t645 = cdy_rt.primitives.list_fold(_cdy_t639, elaborate__NO_STRINGS, tops)
+    _cdy_t646 = check__top_wheres(tops)
+    _cdy_t647 = check__op_types(tops, check__top_types(tops))
+    def _cdy_t641(acc: _cdy_Mapping[str, tuple[str, str]], top: core__Top) -> _cdy_Mapping[str, tuple[str, str]]:
+        _cdy_t640: object = top
+        if isinstance(_cdy_t640, core__TInterface):
+            m = _cdy_t640.module
+            name = _cdy_t640.name
+            ops = _cdy_t640.ops
             return cdy_rt.primitives.list_fold((lambda a, op: cdy_rt.primitives.map_set(a, core__global_key(m, check__op_name(op)), (core__global_key(m, name), check__op_name(op)))), acc, ops)
         else:
             return acc
-    _cdy_t643 = cdy_rt.primitives.list_fold(_cdy_t636, elaborate__NO_OPS, tops)
-    def _cdy_t638(acc: _cdy_Mapping[str, tuple[str, str]], top: core__Top) -> _cdy_Mapping[str, tuple[str, str]]:
-        _cdy_t637: object = top
-        if isinstance(_cdy_t637, core__TInstance):
-            m = _cdy_t637.module
-            iface = _cdy_t637.iface
-            t = _cdy_t637.t
+    _cdy_t648 = cdy_rt.primitives.list_fold(_cdy_t641, elaborate__NO_OPS, tops)
+    def _cdy_t643(acc: _cdy_Mapping[str, tuple[str, str]], top: core__Top) -> _cdy_Mapping[str, tuple[str, str]]:
+        _cdy_t642: object = top
+        if isinstance(_cdy_t642, core__TInstance):
+            m = _cdy_t642.module
+            iface = _cdy_t642.iface
+            t = _cdy_t642.t
             return cdy_rt.primitives.map_set(acc, check__instance_of(iface, t), (m, elaborate__inst_name(m, iface, t)))
         else:
             return acc
-    return elaborate__Info(_cdy_t639, _cdy_t640, _cdy_t641, _cdy_t642, _cdy_t643, cdy_rt.primitives.list_fold(_cdy_t638, elaborate__NO_OPS, tops))
+    return elaborate__Info(_cdy_t644, _cdy_t645, _cdy_t646, _cdy_t647, _cdy_t648, cdy_rt.primitives.list_fold(_cdy_t643, elaborate__NO_OPS, tops))
 elaborate__NO_STRINGS: _cdy_Mapping[str, str] = {}
 elaborate__NO_OPS: _cdy_Mapping[str, tuple[str, str]] = {}
 elaborate__NO_DICTS: _cdy_Mapping[str, core__Expr] = {}
 
 def elaborate__inst_name(m: str, iface: str, t: core__CType) -> str:
-    _cdy_t644: object = t
-    if isinstance(_cdy_t644, core__TCon):
-        tm = _cdy_t644.module
-        tn = _cdy_t644.name
+    _cdy_t649: object = t
+    if isinstance(_cdy_t649, core__TCon):
+        tm = _cdy_t649.module
+        tn = _cdy_t649.name
         if (tm == m):
             return ('inst__' + check__key_name(iface) + '__' + tn)
         else:
@@ -9344,20 +9405,20 @@ def elaborate__inst_name(m: str, iface: str, t: core__CType) -> str:
         return check__key_name(iface)
 
 def elaborate__iface_record(top: core__Top, info: elaborate__Info) -> tuple[core__Top, ...]:
-    _cdy_t645: object = top
-    if isinstance(_cdy_t645, core__TInterface):
-        m = _cdy_t645.module
-        name = _cdy_t645.name
-        tvar = _cdy_t645.tvar
-        requires = _cdy_t645.requires
-        ops = _cdy_t645.ops
-        _cdy_t648 = (tvar,)
-        def _cdy_t647(op: tuple[str, core__CType]) -> tuple[str, core__CType]:
-            _cdy_t646 = op
-            n = _cdy_t646[0]
-            t = _cdy_t646[1]
+    _cdy_t650: object = top
+    if isinstance(_cdy_t650, core__TInterface):
+        m = _cdy_t650.module
+        name = _cdy_t650.name
+        tvar = _cdy_t650.tvar
+        requires = _cdy_t650.requires
+        ops = _cdy_t650.ops
+        _cdy_t653 = (tvar,)
+        def _cdy_t652(op: tuple[str, core__CType]) -> tuple[str, core__CType]:
+            _cdy_t651 = op
+            n = _cdy_t651[0]
+            t = _cdy_t651[1]
             return (n, elaborate__other_vars_any(t, tvar))
-        return (core__TDeft(m, name, _cdy_t648, (cdy_rt.primitives.list_map(_cdy_t647, ops) + cdy_rt.primitives.list_map((lambda r: (elaborate__requires_field(r.iface), elaborate__dict_type(r.iface, core__TVar(tvar), info))), requires))),)
+        return (core__TDeft(m, name, _cdy_t653, (cdy_rt.primitives.list_map(_cdy_t652, ops) + cdy_rt.primitives.list_map((lambda r: (elaborate__requires_field(r.iface), elaborate__dict_type(r.iface, core__TVar(tvar), info))), requires))),)
     else:
         return ()
 
@@ -9365,63 +9426,63 @@ def elaborate__requires_field(iface: str) -> str:
     return ('requires-' + check__key_name(iface))
 
 def elaborate__other_vars_any(t: core__CType, tvar: str) -> core__CType:
-    def _cdy_t649(acc: _cdy_Mapping[str, core__CType], v: str) -> _cdy_Mapping[str, core__CType]:
+    def _cdy_t654(acc: _cdy_Mapping[str, core__CType], v: str) -> _cdy_Mapping[str, core__CType]:
         if (v == tvar):
             return acc
         else:
             return cdy_rt.primitives.map_set(acc, v, core__ANY)
-    return check__put_vars(t, cdy_rt.primitives.list_fold(_cdy_t649, elaborate__NO_TYPES, core__type_var_names(t)))
+    return check__put_vars(t, cdy_rt.primitives.list_fold(_cdy_t654, elaborate__NO_TYPES, core__type_var_names(t)))
 elaborate__NO_TYPES: _cdy_Mapping[str, core__CType] = {}
 
 def elaborate__dict_type(iface: str, t: core__CType, info: elaborate__Info) -> core__CType:
     return core__TCon(cdy_rt.primitives.map_get(info.modules, iface, 'String'), check__key_name(iface), (t,))
 
 def elaborate__inst_methods(top: core__Top, info: elaborate__Info) -> tuple[core__Top, ...]:
-    _cdy_t650: object = top
-    if isinstance(_cdy_t650, core__TInstance):
-        m = _cdy_t650.module
-        iface = _cdy_t650.iface
-        t = _cdy_t650.t
-        defs = _cdy_t650.defs
+    _cdy_t655: object = top
+    if isinstance(_cdy_t655, core__TInstance):
+        m = _cdy_t655.module
+        iface = _cdy_t655.iface
+        t = _cdy_t655.t
+        defs = _cdy_t655.defs
         inst = elaborate__inst_name(m, iface, t)
-        def _cdy_t652(d: core__Top) -> core__Top:
-            _cdy_t651: object = d
-            if isinstance(_cdy_t651, core__TDef):
-                op = _cdy_t651.name
-                init = _cdy_t651.init
-                dt = _cdy_t651.t
-                pos = _cdy_t651.pos
+        def _cdy_t657(d: core__Top) -> core__Top:
+            _cdy_t656: object = d
+            if isinstance(_cdy_t656, core__TDef):
+                op = _cdy_t656.name
+                init = _cdy_t656.init
+                dt = _cdy_t656.t
+                pos = _cdy_t656.pos
                 return core__TDef(m, (inst + '__' + op), elaborate__elab(init, elaborate__NO_DICTS, info), dt, pos)
-            elif isinstance(_cdy_t651, core__TDefn):
-                _cdy_op_82 = _cdy_t651.name
-                params = _cdy_t651.params
-                body = _cdy_t651.body
-                _cdy_dt_85 = _cdy_t651.t
-                _cdy_pos_86 = _cdy_t651.pos
+            elif isinstance(_cdy_t656, core__TDefn):
+                _cdy_op_82 = _cdy_t656.name
+                params = _cdy_t656.params
+                body = _cdy_t656.body
+                _cdy_dt_85 = _cdy_t656.t
+                _cdy_pos_86 = _cdy_t656.pos
                 return core__TDefn(m, (inst + '__' + _cdy_op_82), params, elaborate__elab(body, elaborate__NO_DICTS, info), _cdy_dt_85, _cdy_pos_86)
             else:
                 return d
-        return cdy_rt.primitives.list_map(_cdy_t652, defs)
+        return cdy_rt.primitives.list_map(_cdy_t657, defs)
     else:
         return ()
 
 def elaborate__inst_dict(top: core__Top, info: elaborate__Info) -> tuple[core__Top, ...]:
-    _cdy_t653: object = top
-    if isinstance(_cdy_t653, core__TInstance):
-        m = _cdy_t653.module
-        iface = _cdy_t653.iface
-        t = _cdy_t653.t
-        pos = _cdy_t653.pos
+    _cdy_t658: object = top
+    if isinstance(_cdy_t658, core__TInstance):
+        m = _cdy_t658.module
+        iface = _cdy_t658.iface
+        t = _cdy_t658.t
+        pos = _cdy_t658.pos
         inst = elaborate__inst_name(m, iface, t)
         i = cdy_rt.primitives.map_get(info.ifaces, iface, 'String')
         vars_ = cdy_rt.primitives.map_set(elaborate__NO_TYPES, i.tvar, t)
         rec = elaborate__dict_type(iface, elaborate__all_any(t), info)
-        def _cdy_t655(op: tuple[str, core__CType]) -> core__Expr:
-            _cdy_t654 = op
-            n = _cdy_t654[0]
-            ot = _cdy_t654[1]
+        def _cdy_t660(op: tuple[str, core__CType]) -> core__Expr:
+            _cdy_t659 = op
+            n = _cdy_t659[0]
+            ot = _cdy_t659[1]
             return core__Global(m, (inst + '__' + n), pos, check__put_vars(ot, vars_))
-        op_args = cdy_rt.primitives.list_map(_cdy_t655, i.ops)
+        op_args = cdy_rt.primitives.list_map(_cdy_t660, i.ops)
         req_args = cdy_rt.primitives.list_map((lambda r: elaborate__dict_for(r.iface, t, elaborate__NO_DICTS, pos, info)), i.requires)
         args = (op_args + req_args)
         ctor = core__Global(cdy_rt.primitives.map_get(info.modules, iface, 'String'), check__key_name(iface), pos, core__TFn(cdy_rt.primitives.list_map(elaborate__expr_type, args), rec))
@@ -9433,67 +9494,67 @@ def elaborate__all_any(t: core__CType) -> core__CType:
     return check__put_vars(t, cdy_rt.primitives.list_fold((lambda acc, v: cdy_rt.primitives.map_set(acc, v, core__ANY)), elaborate__NO_TYPES, core__type_var_names(t)))
 
 def elaborate__expr_type(e: core__Expr) -> core__CType:
-    _cdy_t656: object = e
-    if isinstance(_cdy_t656, core__Lit):
-        t = _cdy_t656.t
+    _cdy_t661: object = e
+    if isinstance(_cdy_t661, core__Lit):
+        t = _cdy_t661.t
         return t
-    elif isinstance(_cdy_t656, core__Local):
-        _cdy_t_110 = _cdy_t656.t
+    elif isinstance(_cdy_t661, core__Local):
+        _cdy_t_110 = _cdy_t661.t
         return _cdy_t_110
-    elif isinstance(_cdy_t656, core__Global):
-        _cdy_t_111 = _cdy_t656.t
+    elif isinstance(_cdy_t661, core__Global):
+        _cdy_t_111 = _cdy_t661.t
         return _cdy_t_111
-    elif isinstance(_cdy_t656, core__Prim):
-        _cdy_t_112 = _cdy_t656.t
+    elif isinstance(_cdy_t661, core__Prim):
+        _cdy_t_112 = _cdy_t661.t
         return _cdy_t_112
-    elif isinstance(_cdy_t656, core__Call):
-        _cdy_t_113 = _cdy_t656.t
+    elif isinstance(_cdy_t661, core__Call):
+        _cdy_t_113 = _cdy_t661.t
         return _cdy_t_113
-    elif isinstance(_cdy_t656, core__If):
-        _cdy_t_114 = _cdy_t656.t
+    elif isinstance(_cdy_t661, core__If):
+        _cdy_t_114 = _cdy_t661.t
         return _cdy_t_114
-    elif isinstance(_cdy_t656, core__Do):
-        _cdy_t_115 = _cdy_t656.t
+    elif isinstance(_cdy_t661, core__Do):
+        _cdy_t_115 = _cdy_t661.t
         return _cdy_t_115
-    elif isinstance(_cdy_t656, core__Lambda):
-        _cdy_t_116 = _cdy_t656.t
+    elif isinstance(_cdy_t661, core__Lambda):
+        _cdy_t_116 = _cdy_t661.t
         return _cdy_t_116
-    elif isinstance(_cdy_t656, core__Tuple):
-        _cdy_t_117 = _cdy_t656.t
+    elif isinstance(_cdy_t661, core__Tuple):
+        _cdy_t_117 = _cdy_t661.t
         return _cdy_t_117
-    elif isinstance(_cdy_t656, core__ListOf):
-        _cdy_t_118 = _cdy_t656.t
+    elif isinstance(_cdy_t661, core__ListOf):
+        _cdy_t_118 = _cdy_t661.t
         return _cdy_t_118
-    elif isinstance(_cdy_t656, core__Field):
-        _cdy_t_119 = _cdy_t656.t
+    elif isinstance(_cdy_t661, core__Field):
+        _cdy_t_119 = _cdy_t661.t
         return _cdy_t_119
-    elif isinstance(_cdy_t656, core__Assoc):
-        _cdy_t_120 = _cdy_t656.t
+    elif isinstance(_cdy_t661, core__Assoc):
+        _cdy_t_120 = _cdy_t661.t
         return _cdy_t_120
-    elif isinstance(_cdy_t656, core__MatchE):
-        _cdy_t_121 = _cdy_t656.t
+    elif isinstance(_cdy_t661, core__MatchE):
+        _cdy_t_121 = _cdy_t661.t
         return _cdy_t_121
-    elif isinstance(_cdy_t656, core__The):
-        _cdy_t_122 = _cdy_t656.t
+    elif isinstance(_cdy_t661, core__The):
+        _cdy_t_122 = _cdy_t661.t
         return _cdy_t_122
     else:
-        assert isinstance(_cdy_t656, core__Temp)
-        _cdy_t_123 = _cdy_t656.t
+        assert isinstance(_cdy_t661, core__Temp)
+        _cdy_t_123 = _cdy_t661.t
         return _cdy_t_123
 
 def elaborate__dict_for(iface: str, t: core__CType, dicts: _cdy_Mapping[str, core__Expr], pos: form__Pos, info: elaborate__Info) -> core__Expr:
-    _cdy_t657: object = t
-    if isinstance(_cdy_t657, core__TCon):
+    _cdy_t662: object = t
+    if isinstance(_cdy_t662, core__TCon):
         key = check__instance_of(iface, t)
         if cdy_rt.primitives.map_has(info.instances, key):
-            _cdy_t658 = cdy_rt.primitives.map_get(info.instances, key, 'String')
-            m = _cdy_t658[0]
-            name = _cdy_t658[1]
+            _cdy_t663 = cdy_rt.primitives.map_get(info.instances, key, 'String')
+            m = _cdy_t663[0]
+            name = _cdy_t663[1]
             return core__Global(m, name, pos, elaborate__dict_type(iface, elaborate__all_any(t), info))
         else:
             return cdy_rt.primitives.fail(('internal error: elaborate: no instance ' + key))
-    elif isinstance(_cdy_t657, core__TVar):
-        v = _cdy_t657.name
+    elif isinstance(_cdy_t662, core__TVar):
+        v = _cdy_t662.name
         _cdy_key_133 = (iface + ' ' + v)
         if cdy_rt.primitives.map_has(dicts, _cdy_key_133):
             return cdy_rt.primitives.map_get(dicts, _cdy_key_133, 'String')
@@ -9505,38 +9566,38 @@ elaborate__DICT_IDS: int = 1000000000
 elaborate__ARG_IDS: int = 1000001000
 
 def elaborate__elab_top(top: core__Top, info: elaborate__Info) -> core__Top:
-    _cdy_t659: object = top
-    if isinstance(_cdy_t659, core__TDef):
-        m = _cdy_t659.module
-        name = _cdy_t659.name
-        init = _cdy_t659.init
-        t = _cdy_t659.t
-        pos = _cdy_t659.pos
+    _cdy_t664: object = top
+    if isinstance(_cdy_t664, core__TDef):
+        m = _cdy_t664.module
+        name = _cdy_t664.name
+        init = _cdy_t664.init
+        t = _cdy_t664.t
+        pos = _cdy_t664.pos
         if cdy_rt.primitives.map_has(info.wheres, core__global_key(m, name)):
             return cdy_rt.primitives.fail((form__pos_text(pos) + 'def ' + name + ": a value can't have a where; make it a defn"))
         elif elaborate__needs_elab(init, info):
             return core__TDef(m, name, elaborate__elab(init, elaborate__NO_DICTS, info), t, pos)
         else:
             return top
-    elif isinstance(_cdy_t659, core__TDefn):
-        _cdy_m_141 = _cdy_t659.module
-        _cdy_name_142 = _cdy_t659.name
-        params = _cdy_t659.params
-        body = _cdy_t659.body
-        _cdy_t_145 = _cdy_t659.t
-        _cdy_pos_146 = _cdy_t659.pos
+    elif isinstance(_cdy_t664, core__TDefn):
+        _cdy_m_141 = _cdy_t664.module
+        _cdy_name_142 = _cdy_t664.name
+        params = _cdy_t664.params
+        body = _cdy_t664.body
+        _cdy_t_145 = _cdy_t664.t
+        _cdy_pos_146 = _cdy_t664.pos
         key = core__global_key(_cdy_m_141, _cdy_name_142)
         if elaborate__is_constrained(key, info):
             preds = (cdy_rt.primitives.map_get(info.wheres, key, 'String') if cdy_rt.primitives.map_has(info.wheres, key) else check__NO_PREDS)
-            def _cdy_t660(i: int) -> core__Expr:
+            def _cdy_t665(i: int) -> core__Expr:
                 p = cdy_rt.primitives.at(preds, i)
                 return core__Local(('dict-' + check__key_name(p.iface) + '-' + check__tvar_name(p.t)), cdy_rt.primitives.int_add(elaborate__DICT_IDS, i), _cdy_pos_146, elaborate__dict_type(p.iface, p.t, info))
-            locals_ = cdy_rt.primitives.list_map(_cdy_t660, cdy_rt.primitives.list_range(0, len(preds)))
+            locals_ = cdy_rt.primitives.list_map(_cdy_t665, cdy_rt.primitives.list_range(0, len(preds)))
             nvars = elaborate__numeric_vars(_cdy_t_145)
-            def _cdy_t661(i: int) -> core__Expr:
+            def _cdy_t666(i: int) -> core__Expr:
                 v = cdy_rt.primitives.at(nvars, i)
                 return core__Local(('dict-' + elaborate__number_iface(v) + '-' + core__tvar_base(v)), cdy_rt.primitives.int_add(elaborate__DICT_IDS, cdy_rt.primitives.int_add(100, i)), _cdy_pos_146, elaborate__number_dict_type(core__constraint_of(v), core__TVar(v)))
-            nlocals = cdy_rt.primitives.list_map(_cdy_t661, cdy_rt.primitives.list_range(0, len(nvars)))
+            nlocals = cdy_rt.primitives.list_map(_cdy_t666, cdy_rt.primitives.list_range(0, len(nvars)))
             given = cdy_rt.primitives.list_fold((lambda acc, i: elaborate__given_dicts(cdy_rt.primitives.at(preds, i), cdy_rt.primitives.at(locals_, i), acc, _cdy_pos_146, info)), elaborate__NO_DICTS, cdy_rt.primitives.list_range(0, len(preds)))
             dicts = cdy_rt.primitives.list_fold((lambda acc, i: cdy_rt.primitives.map_set(acc, ('num ' + cdy_rt.primitives.at(nvars, i)), cdy_rt.primitives.at(nlocals, i))), given, cdy_rt.primitives.list_range(0, len(nvars)))
             return core__TDefn(_cdy_m_141, _cdy_name_142, (locals_ + nlocals + params), elaborate__elab(body, dicts, info), elaborate__with_dicts(_cdy_t_145, cdy_rt.primitives.list_map(elaborate__expr_type, (locals_ + nlocals))), _cdy_pos_146)
@@ -9544,8 +9605,8 @@ def elaborate__elab_top(top: core__Top, info: elaborate__Info) -> core__Top:
             return core__TDefn(_cdy_m_141, _cdy_name_142, params, elaborate__elab(body, elaborate__NO_DICTS, info), _cdy_t_145, _cdy_pos_146)
         else:
             return top
-    elif isinstance(_cdy_t659, core__TExpr):
-        e = _cdy_t659.expr
+    elif isinstance(_cdy_t664, core__TExpr):
+        e = _cdy_t664.expr
         if elaborate__needs_elab(e, info):
             return core__TExpr(elaborate__elab(e, elaborate__NO_DICTS, info))
         else:
@@ -9554,58 +9615,58 @@ def elaborate__elab_top(top: core__Top, info: elaborate__Info) -> core__Top:
         return top
 
 def elaborate__needs_elab(e: core__Expr, info: elaborate__Info) -> bool:
-    _cdy_t662: object = e
-    if isinstance(_cdy_t662, core__Global):
-        m = _cdy_t662.module
-        name = _cdy_t662.name
+    _cdy_t667: object = e
+    if isinstance(_cdy_t667, core__Global):
+        m = _cdy_t667.module
+        name = _cdy_t667.name
         key = core__global_key(m, name)
         return (cdy_rt.primitives.map_has(info.ops, key) or elaborate__is_constrained(key, info))
-    elif isinstance(_cdy_t662, core__Call):
-        callee = _cdy_t662.callee
-        args = _cdy_t662.args
+    elif isinstance(_cdy_t667, core__Call):
+        callee = _cdy_t667.callee
+        args = _cdy_t667.args
         return (elaborate__needs_elab(callee, info) or cdy_rt.primitives.list_any((lambda _cdy_x_170: elaborate__needs_elab(_cdy_x_170, info)), args))
-    elif isinstance(_cdy_t662, core__If):
-        test = _cdy_t662.test
-        then = _cdy_t662.then
-        other = _cdy_t662.other
+    elif isinstance(_cdy_t667, core__If):
+        test = _cdy_t667.test
+        then = _cdy_t667.then
+        other = _cdy_t667.other
         return (elaborate__needs_elab(test, info) or elaborate__needs_elab(then, info) or elaborate__needs_elab(other, info))
-    elif isinstance(_cdy_t662, core__Do):
-        body = _cdy_t662.body
+    elif isinstance(_cdy_t667, core__Do):
+        body = _cdy_t667.body
         return cdy_rt.primitives.list_any((lambda _cdy_x_175: elaborate__needs_elab(_cdy_x_175, info)), body)
-    elif isinstance(_cdy_t662, core__Lambda):
-        _cdy_body_176 = _cdy_t662.body
+    elif isinstance(_cdy_t667, core__Lambda):
+        _cdy_body_176 = _cdy_t667.body
         return elaborate__needs_elab(_cdy_body_176, info)
-    elif isinstance(_cdy_t662, core__Tuple):
-        items = _cdy_t662.items
+    elif isinstance(_cdy_t667, core__Tuple):
+        items = _cdy_t667.items
         return cdy_rt.primitives.list_any((lambda _cdy_x_178: elaborate__needs_elab(_cdy_x_178, info)), items)
-    elif isinstance(_cdy_t662, core__ListOf):
-        _cdy_items_179 = _cdy_t662.items
+    elif isinstance(_cdy_t667, core__ListOf):
+        _cdy_items_179 = _cdy_t667.items
         return cdy_rt.primitives.list_any((lambda _cdy_x_180: elaborate__needs_elab(_cdy_x_180, info)), _cdy_items_179)
-    elif isinstance(_cdy_t662, core__Field):
-        obj = _cdy_t662.obj
+    elif isinstance(_cdy_t667, core__Field):
+        obj = _cdy_t667.obj
         return elaborate__needs_elab(obj, info)
-    elif isinstance(_cdy_t662, core__Assoc):
-        _cdy_obj_182 = _cdy_t662.obj
-        fields = _cdy_t662.fields
-        _cdy_t665 = elaborate__needs_elab(_cdy_obj_182, info)
-        if (not _cdy_t665):
-            def _cdy_t664(f: tuple[str, core__Expr]) -> bool:
-                _cdy_t663 = f
-                _n = _cdy_t663[0]
-                v = _cdy_t663[1]
+    elif isinstance(_cdy_t667, core__Assoc):
+        _cdy_obj_182 = _cdy_t667.obj
+        fields = _cdy_t667.fields
+        _cdy_t670 = elaborate__needs_elab(_cdy_obj_182, info)
+        if (not _cdy_t670):
+            def _cdy_t669(f: tuple[str, core__Expr]) -> bool:
+                _cdy_t668 = f
+                _n = _cdy_t668[0]
+                v = _cdy_t668[1]
                 return elaborate__needs_elab(v, info)
-            _cdy_t665 = cdy_rt.primitives.list_any(_cdy_t664, fields)
-        return _cdy_t665
-    elif isinstance(_cdy_t662, core__MatchE):
-        subject = _cdy_t662.subject
-        clauses = _cdy_t662.clauses
-        default = _cdy_t662.default
+            _cdy_t670 = cdy_rt.primitives.list_any(_cdy_t669, fields)
+        return _cdy_t670
+    elif isinstance(_cdy_t667, core__MatchE):
+        subject = _cdy_t667.subject
+        clauses = _cdy_t667.clauses
+        default = _cdy_t667.default
         return (elaborate__needs_elab(subject, info) or cdy_rt.primitives.list_any((lambda c: elaborate__needs_elab(c.body, info)), clauses) or cdy_rt.primitives.list_any((lambda _cdy_x_191: elaborate__needs_elab(_cdy_x_191, info)), default))
-    elif isinstance(_cdy_t662, core__The):
-        x = _cdy_t662.expr
+    elif isinstance(_cdy_t667, core__The):
+        x = _cdy_t667.expr
         return elaborate__needs_elab(x, info)
-    elif isinstance(_cdy_t662, core__Prim):
-        _cdy_name_193 = _cdy_t662.name
+    elif isinstance(_cdy_t667, core__Prim):
+        _cdy_name_193 = _cdy_t667.name
         return cdy_rt.primitives.list_contains(_cdy_name_193, ('zero', 'one'))
     else:
         return False
@@ -9613,159 +9674,159 @@ def elaborate__needs_elab(e: core__Expr, info: elaborate__Info) -> bool:
 def elaborate__given_dicts(p: core__Pred, d: core__Expr, acc: _cdy_Mapping[str, core__Expr], pos: form__Pos, info: elaborate__Info) -> _cdy_Mapping[str, core__Expr]:
     key = (p.iface + ' ' + check__tvar_name(p.t))
     rs = cdy_rt.primitives.map_get(info.ifaces, p.iface, 'String').requires
-    def _cdy_t666(a: _cdy_Mapping[str, core__Expr], r: core__Pred) -> _cdy_Mapping[str, core__Expr]:
+    def _cdy_t671(a: _cdy_Mapping[str, core__Expr], r: core__Pred) -> _cdy_Mapping[str, core__Expr]:
         rp = core__Pred(r.iface, p.t)
         return elaborate__given_dicts(rp, core__Field(d, elaborate__requires_field(r.iface), pos, elaborate__dict_type(r.iface, p.t, info)), a, pos, info)
-    return cdy_rt.primitives.list_fold(_cdy_t666, (acc if cdy_rt.primitives.map_has(acc, key) else cdy_rt.primitives.map_set(acc, key, d)), rs)
+    return cdy_rt.primitives.list_fold(_cdy_t671, (acc if cdy_rt.primitives.map_has(acc, key) else cdy_rt.primitives.map_set(acc, key, d)), rs)
 
 def elaborate__with_dicts(t: core__CType, dicts: tuple[core__CType, ...]) -> core__CType:
-    _cdy_t667: object = t
-    if isinstance(_cdy_t667, core__TFn):
-        ps = _cdy_t667.params
-        r = _cdy_t667.ret
+    _cdy_t672: object = t
+    if isinstance(_cdy_t672, core__TFn):
+        ps = _cdy_t672.params
+        r = _cdy_t672.ret
         return core__TFn((dicts + ps), r)
     else:
         return t
 
 def elaborate__elab(e: core__Expr, dicts: _cdy_Mapping[str, core__Expr], info: elaborate__Info) -> core__Expr:
     go: _cdy_Callable[[core__Expr], core__Expr] = (lambda _cdy_x_211: elaborate__elab(_cdy_x_211, dicts, info))
-    _cdy_t668: object = e
-    if isinstance(_cdy_t668, core__Global):
-        m = _cdy_t668.module
-        name = _cdy_t668.name
-        pos = _cdy_t668.pos
-        t = _cdy_t668.t
+    _cdy_t673: object = e
+    if isinstance(_cdy_t673, core__Global):
+        m = _cdy_t673.module
+        name = _cdy_t673.name
+        pos = _cdy_t673.pos
+        t = _cdy_t673.t
         key = core__global_key(m, name)
         if cdy_rt.primitives.map_has(info.ops, key):
             return elaborate__op_use(key, pos, t, dicts, info)
         elif elaborate__is_constrained(key, info):
-            _cdy_t669: object = t
-            if isinstance(_cdy_t669, core__TFn):
-                ps = _cdy_t669.params
-                r = _cdy_t669.ret
+            _cdy_t674: object = t
+            if isinstance(_cdy_t674, core__TFn):
+                ps = _cdy_t674.params
+                r = _cdy_t674.ret
                 params = cdy_rt.primitives.list_map((lambda i: core__Local(('arg' + str(i)), cdy_rt.primitives.int_add(elaborate__ARG_IDS, i), pos, cdy_rt.primitives.at(ps, i))), cdy_rt.primitives.list_range(0, len(ps)))
                 return core__Lambda(params, elaborate__constrained_call(key, m, name, pos, t, params, dicts, info), pos, t)
             else:
                 return e
         else:
             return e
-    elif isinstance(_cdy_t668, core__Prim):
-        _cdy_name_222 = _cdy_t668.name
-        _cdy_pos_223 = _cdy_t668.pos
-        _cdy_t_224 = _cdy_t668.t
+    elif isinstance(_cdy_t673, core__Prim):
+        _cdy_name_222 = _cdy_t673.name
+        _cdy_pos_223 = _cdy_t673.pos
+        _cdy_t_224 = _cdy_t673.t
         if cdy_rt.primitives.list_contains(_cdy_name_222, ('zero', 'one')):
             return elaborate__number_value(_cdy_name_222, _cdy_pos_223, _cdy_t_224, dicts)
         else:
             d = elaborate__generic_op_dict(_cdy_name_222, _cdy_t_224, dicts)
-            _cdy_t670 = d
-            if isinstance(_cdy_t670, prelude__Some):
-                dict_: core__Expr = _cdy_t670.v
+            _cdy_t675 = d
+            if isinstance(_cdy_t675, prelude__Some):
+                dict_: core__Expr = _cdy_t675.v
                 return core__Field(dict_, cdy_rt.primitives.map_get(elaborate__NUMBER_OPS, _cdy_name_222, 'String'), _cdy_pos_223, _cdy_t_224)
-            elif isinstance(_cdy_t670, prelude__None):
+            elif isinstance(_cdy_t675, prelude__None):
                 return e
-    elif isinstance(_cdy_t668, core__Call):
-        callee = _cdy_t668.callee
-        args = _cdy_t668.args
-        _cdy_pos_229 = _cdy_t668.pos
-        _cdy_t_230 = _cdy_t668.t
-        _cdy_t671: object = callee
-        if isinstance(_cdy_t671, core__Global):
-            _cdy_m_231 = _cdy_t671.module
-            _cdy_name_232 = _cdy_t671.name
-            cpos = _cdy_t671.pos
-            ct = _cdy_t671.t
+    elif isinstance(_cdy_t673, core__Call):
+        callee = _cdy_t673.callee
+        args = _cdy_t673.args
+        _cdy_pos_229 = _cdy_t673.pos
+        _cdy_t_230 = _cdy_t673.t
+        _cdy_t676: object = callee
+        if isinstance(_cdy_t676, core__Global):
+            _cdy_m_231 = _cdy_t676.module
+            _cdy_name_232 = _cdy_t676.name
+            cpos = _cdy_t676.pos
+            ct = _cdy_t676.t
             if (elaborate__is_constrained(core__global_key(_cdy_m_231, _cdy_name_232), info) and (not cdy_rt.primitives.map_has(info.ops, core__global_key(_cdy_m_231, _cdy_name_232)))):
                 return elaborate__constrained_call(core__global_key(_cdy_m_231, _cdy_name_232), _cdy_m_231, _cdy_name_232, cpos, ct, cdy_rt.primitives.list_map(go, args), dicts, info)
             else:
                 return core__Call(go(callee), cdy_rt.primitives.list_map(go, args), _cdy_pos_229, _cdy_t_230)
-        elif isinstance(_cdy_t671, core__Prim):
-            _cdy_name_235 = _cdy_t671.name
-            _cdy_cpos_236 = _cdy_t671.pos
-            _cdy_ct_237 = _cdy_t671.t
-            _cdy_t672 = elaborate__generic_op_dict(_cdy_name_235, _cdy_ct_237, dicts)
-            if isinstance(_cdy_t672, prelude__Some):
-                _cdy_dict__238: core__Expr = _cdy_t672.v
+        elif isinstance(_cdy_t676, core__Prim):
+            _cdy_name_235 = _cdy_t676.name
+            _cdy_cpos_236 = _cdy_t676.pos
+            _cdy_ct_237 = _cdy_t676.t
+            _cdy_t677 = elaborate__generic_op_dict(_cdy_name_235, _cdy_ct_237, dicts)
+            if isinstance(_cdy_t677, prelude__Some):
+                _cdy_dict__238: core__Expr = _cdy_t677.v
                 f = core__Field(_cdy_dict__238, cdy_rt.primitives.map_get(elaborate__NUMBER_OPS, _cdy_name_235, 'String'), _cdy_cpos_236, elaborate__binary_type(_cdy_ct_237))
                 xs = cdy_rt.primitives.list_map(go, args)
                 return cdy_rt.primitives.list_fold((lambda acc, _cdy_x_242: core__Call(f, (acc, _cdy_x_242), _cdy_pos_229, _cdy_t_230)), cdy_rt.primitives.at(xs, 0), prelude__rest(xs))
-            elif isinstance(_cdy_t672, prelude__None):
+            elif isinstance(_cdy_t677, prelude__None):
                 return core__Call(go(callee), cdy_rt.primitives.list_map(go, args), _cdy_pos_229, _cdy_t_230)
         else:
             return core__Call(go(callee), cdy_rt.primitives.list_map(go, args), _cdy_pos_229, _cdy_t_230)
-    elif isinstance(_cdy_t668, core__If):
-        test = _cdy_t668.test
-        then = _cdy_t668.then
-        other = _cdy_t668.other
-        _cdy_pos_246 = _cdy_t668.pos
-        _cdy_t_247 = _cdy_t668.t
+    elif isinstance(_cdy_t673, core__If):
+        test = _cdy_t673.test
+        then = _cdy_t673.then
+        other = _cdy_t673.other
+        _cdy_pos_246 = _cdy_t673.pos
+        _cdy_t_247 = _cdy_t673.t
         return core__If(go(test), go(then), go(other), _cdy_pos_246, _cdy_t_247)
-    elif isinstance(_cdy_t668, core__Do):
-        body = _cdy_t668.body
-        _cdy_pos_249 = _cdy_t668.pos
-        _cdy_t_250 = _cdy_t668.t
+    elif isinstance(_cdy_t673, core__Do):
+        body = _cdy_t673.body
+        _cdy_pos_249 = _cdy_t673.pos
+        _cdy_t_250 = _cdy_t673.t
         return core__Do(cdy_rt.primitives.list_map(go, body), _cdy_pos_249, _cdy_t_250)
-    elif isinstance(_cdy_t668, core__Lambda):
-        _cdy_params_251 = _cdy_t668.params
-        _cdy_body_252 = _cdy_t668.body
-        _cdy_pos_253 = _cdy_t668.pos
-        _cdy_t_254 = _cdy_t668.t
+    elif isinstance(_cdy_t673, core__Lambda):
+        _cdy_params_251 = _cdy_t673.params
+        _cdy_body_252 = _cdy_t673.body
+        _cdy_pos_253 = _cdy_t673.pos
+        _cdy_t_254 = _cdy_t673.t
         return core__Lambda(_cdy_params_251, go(_cdy_body_252), _cdy_pos_253, _cdy_t_254)
-    elif isinstance(_cdy_t668, core__Tuple):
-        items = _cdy_t668.items
-        _cdy_pos_256 = _cdy_t668.pos
-        _cdy_t_257 = _cdy_t668.t
+    elif isinstance(_cdy_t673, core__Tuple):
+        items = _cdy_t673.items
+        _cdy_pos_256 = _cdy_t673.pos
+        _cdy_t_257 = _cdy_t673.t
         return core__Tuple(cdy_rt.primitives.list_map(go, items), _cdy_pos_256, _cdy_t_257)
-    elif isinstance(_cdy_t668, core__ListOf):
-        _cdy_items_258 = _cdy_t668.items
-        _cdy_pos_259 = _cdy_t668.pos
-        _cdy_t_260 = _cdy_t668.t
+    elif isinstance(_cdy_t673, core__ListOf):
+        _cdy_items_258 = _cdy_t673.items
+        _cdy_pos_259 = _cdy_t673.pos
+        _cdy_t_260 = _cdy_t673.t
         return core__ListOf(cdy_rt.primitives.list_map(go, _cdy_items_258), _cdy_pos_259, _cdy_t_260)
-    elif isinstance(_cdy_t668, core__Field):
-        obj = _cdy_t668.obj
-        field = _cdy_t668.field
-        _cdy_pos_263 = _cdy_t668.pos
-        _cdy_t_264 = _cdy_t668.t
+    elif isinstance(_cdy_t673, core__Field):
+        obj = _cdy_t673.obj
+        field = _cdy_t673.field
+        _cdy_pos_263 = _cdy_t673.pos
+        _cdy_t_264 = _cdy_t673.t
         return core__Field(go(obj), field, _cdy_pos_263, _cdy_t_264)
-    elif isinstance(_cdy_t668, core__Assoc):
-        _cdy_obj_265 = _cdy_t668.obj
-        fields = _cdy_t668.fields
-        _cdy_pos_267 = _cdy_t668.pos
-        _cdy_t_268 = _cdy_t668.t
-        _cdy_t675 = go(_cdy_obj_265)
-        def _cdy_t674(_cdy_f_269: tuple[str, core__Expr]) -> tuple[str, core__Expr]:
-            _cdy_t673 = _cdy_f_269
-            n = _cdy_t673[0]
-            v = _cdy_t673[1]
+    elif isinstance(_cdy_t673, core__Assoc):
+        _cdy_obj_265 = _cdy_t673.obj
+        fields = _cdy_t673.fields
+        _cdy_pos_267 = _cdy_t673.pos
+        _cdy_t_268 = _cdy_t673.t
+        _cdy_t680 = go(_cdy_obj_265)
+        def _cdy_t679(_cdy_f_269: tuple[str, core__Expr]) -> tuple[str, core__Expr]:
+            _cdy_t678 = _cdy_f_269
+            n = _cdy_t678[0]
+            v = _cdy_t678[1]
             return (n, go(v))
-        return core__Assoc(_cdy_t675, cdy_rt.primitives.list_map(_cdy_t674, fields), _cdy_pos_267, _cdy_t_268)
-    elif isinstance(_cdy_t668, core__MatchE):
-        subject = _cdy_t668.subject
-        clauses = _cdy_t668.clauses
-        default = _cdy_t668.default
-        _cdy_pos_275 = _cdy_t668.pos
-        _cdy_t_276 = _cdy_t668.t
+        return core__Assoc(_cdy_t680, cdy_rt.primitives.list_map(_cdy_t679, fields), _cdy_pos_267, _cdy_t_268)
+    elif isinstance(_cdy_t673, core__MatchE):
+        subject = _cdy_t673.subject
+        clauses = _cdy_t673.clauses
+        default = _cdy_t673.default
+        _cdy_pos_275 = _cdy_t673.pos
+        _cdy_t_276 = _cdy_t673.t
         return core__MatchE(go(subject), cdy_rt.primitives.list_map((lambda c: core__Clause(c.pat, go(c.body))), clauses), cdy_rt.primitives.list_map(go, default), _cdy_pos_275, _cdy_t_276)
-    elif isinstance(_cdy_t668, core__The):
-        ty = _cdy_t668.type_
-        x = _cdy_t668.expr
-        _cdy_pos_280 = _cdy_t668.pos
-        _cdy_t_281 = _cdy_t668.t
+    elif isinstance(_cdy_t673, core__The):
+        ty = _cdy_t673.type_
+        x = _cdy_t673.expr
+        _cdy_pos_280 = _cdy_t673.pos
+        _cdy_t_281 = _cdy_t673.t
         return core__The(ty, go(x), _cdy_pos_280, _cdy_t_281)
     else:
         return e
 
 def elaborate__op_use(key: str, pos: form__Pos, t: core__CType, dicts: _cdy_Mapping[str, core__Expr], info: elaborate__Info) -> core__Expr:
-    _cdy_t676 = cdy_rt.primitives.map_get(info.ops, key, 'String')
-    iface = _cdy_t676[0]
-    op = _cdy_t676[1]
+    _cdy_t681 = cdy_rt.primitives.map_get(info.ops, key, 'String')
+    iface = _cdy_t681[0]
+    op = _cdy_t681[1]
     pred = cdy_rt.primitives.at(cdy_rt.primitives.map_get(info.wheres, key, 'String'), 0)
     vars_ = elaborate__match_type(cdy_rt.primitives.map_get(info.types, key, 'String'), t, elaborate__NO_TYPES)
     at_t = check__put_vars(pred.t, vars_)
     d = elaborate__dict_for(iface, at_t, dicts, pos, info)
-    _cdy_t677: object = d
-    if isinstance(_cdy_t677, core__Global):
-        m = _cdy_t677.module
-        name = _cdy_t677.name
+    _cdy_t682: object = d
+    if isinstance(_cdy_t682, core__Global):
+        m = _cdy_t682.module
+        name = _cdy_t682.name
         return core__Global(m, (name + '__' + op), pos, t)
     else:
         return core__Field(d, op, pos, t)
@@ -9776,13 +9837,13 @@ def elaborate__constrained_call(key: str, m: str, name: str, pos: form__Pos, t: 
     users = (cdy_rt.primitives.list_map((lambda p: elaborate__dict_for(p.iface, check__put_vars(p.t, vars_), dicts, pos, info)), cdy_rt.primitives.map_get(info.wheres, key, 'String')) if cdy_rt.primitives.map_has(info.wheres, key) else elaborate__NO_EXPRS)
     numbers = cdy_rt.primitives.list_map((lambda v: elaborate__number_dict(core__constraint_of(v), check__put_vars(core__TVar(v), vars_), dicts, pos)), elaborate__numeric_vars(scheme))
     ds = (users + numbers)
-    _cdy_t679: object = t
-    if isinstance(_cdy_t679, core__TFn):
-        r = _cdy_t679.ret
-        _cdy_t678 = r
+    _cdy_t684: object = t
+    if isinstance(_cdy_t684, core__TFn):
+        r = _cdy_t684.ret
+        _cdy_t683 = r
     else:
-        _cdy_t678 = core__ANY
-    ret = _cdy_t678
+        _cdy_t683 = core__ANY
+    ret = _cdy_t683
     return core__Call(core__Global(m, name, pos, elaborate__with_dicts(t, cdy_rt.primitives.list_map(elaborate__expr_type, ds))), (ds + args), pos, ret)
 elaborate__NUMBER_IFACES: _cdy_Mapping[str, str] = cdy_rt.primitives.map_from((('number', 'Number'), ('integer', 'Integer'), ('float', 'Floating')))
 elaborate__NUMBER_OPS: _cdy_Mapping[str, str] = cdy_rt.primitives.map_from((('+', 'add'), ('-', 'sub'), ('*', 'mul'), ('quot', 'quot'), ('mod', 'mod'), ('/', 'div')))
@@ -9814,9 +9875,9 @@ def elaborate__numeric_vars(t: core__CType) -> tuple[str, ...]:
     return cdy_rt.primitives.list_filter((lambda v: cdy_rt.primitives.map_has(elaborate__NUMBER_IFACES, core__constraint_of(v))), core__type_var_names(t))
 
 def elaborate__has_numeric_vars(top: core__Top) -> bool:
-    _cdy_t680: object = top
-    if isinstance(_cdy_t680, core__TDefn):
-        t = _cdy_t680.t
+    _cdy_t685: object = top
+    if isinstance(_cdy_t685, core__TDefn):
+        t = _cdy_t685.t
         return (len(elaborate__numeric_vars(t)) > 0)
     else:
         return False
@@ -9848,16 +9909,16 @@ def elaborate__number_lit(tname: str, n: int) -> form__Form:
 
 def elaborate__number_dict(c: str, t: core__CType, dicts: _cdy_Mapping[str, core__Expr], pos: form__Pos) -> core__Expr:
     iface = cdy_rt.primitives.map_get(elaborate__NUMBER_IFACES, c, 'String')
-    _cdy_t681: object = t
-    if isinstance(_cdy_t681, core__TCon):
-        m = _cdy_t681.module
-        n = _cdy_t681.name
+    _cdy_t686: object = t
+    if isinstance(_cdy_t686, core__TCon):
+        m = _cdy_t686.module
+        n = _cdy_t686.name
         if ((m == core__SYSTEM) and cdy_rt.primitives.list_contains(n, elaborate__number_types(c))):
             return core__Global('', ('inst__' + iface + '__' + n), pos, elaborate__number_dict_type(c, t))
         else:
             return core__Global('', ('inst__' + iface + '__Any'), pos, elaborate__number_dict_type(c, core__ANY))
-    elif isinstance(_cdy_t681, core__TVar):
-        v = _cdy_t681.name
+    elif isinstance(_cdy_t686, core__TVar):
+        v = _cdy_t686.name
         key = ('num ' + v)
         if cdy_rt.primitives.map_has(dicts, key):
             d = cdy_rt.primitives.map_get(dicts, key, 'String')
@@ -9881,12 +9942,12 @@ def elaborate__generic_op_dict(name: str, t: core__CType, dicts: _cdy_Mapping[st
     if (not cdy_rt.primitives.map_has(elaborate__NUMBER_OPS, name)):
         return prelude__None()
     else:
-        _cdy_t682: object = t
-        if isinstance(_cdy_t682, core__TFn):
-            ps = _cdy_t682.params
-            _cdy_t683: object = (cdy_rt.primitives.at(ps, 0) if (len(ps) > 0) else core__ANY)
-            if isinstance(_cdy_t683, core__TVar):
-                v = _cdy_t683.name
+        _cdy_t687: object = t
+        if isinstance(_cdy_t687, core__TFn):
+            ps = _cdy_t687.params
+            _cdy_t688: object = (cdy_rt.primitives.at(ps, 0) if (len(ps) > 0) else core__ANY)
+            if isinstance(_cdy_t688, core__TVar):
+                v = _cdy_t688.name
                 if cdy_rt.primitives.map_has(dicts, ('num ' + v)):
                     return prelude__Some(cdy_rt.primitives.map_get(dicts, ('num ' + v), 'String'))
                 else:
@@ -9898,12 +9959,12 @@ def elaborate__generic_op_dict(name: str, t: core__CType, dicts: _cdy_Mapping[st
 
 def elaborate__number_value(name: str, pos: form__Pos, t: core__CType, dicts: _cdy_Mapping[str, core__Expr]) -> core__Expr:
     n = (0 if (name == 'zero') else 1)
-    _cdy_t684: object = t
-    if isinstance(_cdy_t684, core__TCon):
-        tn = _cdy_t684.name
+    _cdy_t689: object = t
+    if isinstance(_cdy_t689, core__TCon):
+        tn = _cdy_t689.name
         return core__Lit(elaborate__number_lit(tn, n), t)
-    elif isinstance(_cdy_t684, core__TVar):
-        v = _cdy_t684.name
+    elif isinstance(_cdy_t689, core__TVar):
+        v = _cdy_t689.name
         if cdy_rt.primitives.map_has(dicts, ('num ' + v)):
             return core__Field(cdy_rt.primitives.map_get(dicts, ('num ' + v), 'String'), name, pos, t)
         else:
@@ -9912,27 +9973,27 @@ def elaborate__number_value(name: str, pos: form__Pos, t: core__CType, dicts: _c
         return core__Lit(elaborate__number_lit('Int', n), t)
 
 def elaborate__binary_type(t: core__CType) -> core__CType:
-    _cdy_t685: object = t
-    if isinstance(_cdy_t685, core__TFn):
-        ps = _cdy_t685.params
-        r = _cdy_t685.ret
+    _cdy_t690: object = t
+    if isinstance(_cdy_t690, core__TFn):
+        ps = _cdy_t690.params
+        r = _cdy_t690.ret
         return core__TFn((cdy_rt.primitives.at(ps, 0), cdy_rt.primitives.at(ps, 0)), r)
     else:
         return t
 
 def elaborate__match_type(scheme: core__CType, t: core__CType, vars_: _cdy_Mapping[str, core__CType]) -> _cdy_Mapping[str, core__CType]:
-    _cdy_t686: object = scheme
-    if isinstance(_cdy_t686, core__TVar):
-        v = _cdy_t686.name
+    _cdy_t691: object = scheme
+    if isinstance(_cdy_t691, core__TVar):
+        v = _cdy_t691.name
         if cdy_rt.primitives.map_has(vars_, v):
             return vars_
         else:
             return cdy_rt.primitives.map_set(vars_, v, t)
-    elif isinstance(_cdy_t686, core__TCon):
-        args = _cdy_t686.args
-        _cdy_t687: object = t
-        if isinstance(_cdy_t687, core__TCon):
-            targs = _cdy_t687.args
+    elif isinstance(_cdy_t691, core__TCon):
+        args = _cdy_t691.args
+        _cdy_t692: object = t
+        if isinstance(_cdy_t692, core__TCon):
+            targs = _cdy_t692.args
             if (len(args) == len(targs)):
                 return cdy_rt.primitives.list_fold((lambda acc, i: elaborate__match_type(cdy_rt.primitives.at(args, i), cdy_rt.primitives.at(targs, i), acc)), vars_, cdy_rt.primitives.list_range(0, len(args)))
             else:
@@ -9940,13 +10001,13 @@ def elaborate__match_type(scheme: core__CType, t: core__CType, vars_: _cdy_Mappi
         else:
             return vars_
     else:
-        assert isinstance(_cdy_t686, core__TFn)
-        ps = _cdy_t686.params
-        r = _cdy_t686.ret
-        _cdy_t688: object = t
-        if isinstance(_cdy_t688, core__TFn):
-            tps = _cdy_t688.params
-            tr = _cdy_t688.ret
+        assert isinstance(_cdy_t691, core__TFn)
+        ps = _cdy_t691.params
+        r = _cdy_t691.ret
+        _cdy_t693: object = t
+        if isinstance(_cdy_t693, core__TFn):
+            tps = _cdy_t693.params
+            tr = _cdy_t693.ret
             if (len(ps) == len(tps)):
                 return elaborate__match_type(r, tr, cdy_rt.primitives.list_fold((lambda acc, i: elaborate__match_type(cdy_rt.primitives.at(ps, i), cdy_rt.primitives.at(tps, i), acc)), vars_, cdy_rt.primitives.list_range(0, len(ps))))
             else:
@@ -10157,9 +10218,9 @@ cdy_rt.primitives.register_type(interp__Ctx, 'Ctx', (), (('Map', 'String', 'inte
 def interp__interpret(tops: tuple[core__Top, ...], top: str, args: tuple[str, ...], builtins: _cdy_Mapping[str, _cdy_Callable[[_cdy_Callable[[interp__Value, tuple[interp__Value, ...]], interp__Value], tuple[interp__Value, ...]], interp__Value]]) -> int:
     cx = interp__load_tops(tops, builtins)
     if core__has_main(tops, top):
-        _cdy_t689: object = interp__apply(cx, interp__global(cx, top, 'main'), (interp__VList(cdy_rt.primitives.list_map((lambda a: interp__VStr(a)), args)),))
-        if isinstance(_cdy_t689, interp__VInt):
-            n = _cdy_t689.n
+        _cdy_t694: object = interp__apply(cx, interp__global(cx, top, 'main'), (interp__VList(cdy_rt.primitives.list_map((lambda a: interp__VStr(a)), args)),))
+        if isinstance(_cdy_t694, interp__VInt):
+            n = _cdy_t694.n
             return n
         else:
             return cdy_rt.primitives.fail('internal error: interp: main gave no Int')
@@ -10173,30 +10234,30 @@ def interp__call_global(cx: interp__Ctx, key: str, args: tuple[interp__Value, ..
     return interp__apply(cx, cdy_rt.primitives.map_get(cx.globals_, key, 'String'), args)
 
 def interp__run_top(cx: interp__Ctx, t: core__Top) -> interp__Ctx:
-    _cdy_t690: object = t
-    if isinstance(_cdy_t690, core__TDeft):
-        module = _cdy_t690.module
-        name = _cdy_t690.name
-        fields = _cdy_t690.fields
+    _cdy_t695: object = t
+    if isinstance(_cdy_t695, core__TDeft):
+        module = _cdy_t695.module
+        name = _cdy_t695.name
+        fields = _cdy_t695.fields
         return interp__define(cx, module, name, interp__constructor(module, name, fields))
-    elif isinstance(_cdy_t690, core__TDeftSum):
-        _cdy_module_17 = _cdy_t690.module
-        variants = _cdy_t690.variants
+    elif isinstance(_cdy_t695, core__TDeftSum):
+        _cdy_module_17 = _cdy_t695.module
+        variants = _cdy_t695.variants
         return cdy_rt.primitives.list_fold((lambda c, v: interp__define(c, _cdy_module_17, v.name, interp__constructor(_cdy_module_17, v.name, v.fields))), cx, variants)
-    elif isinstance(_cdy_t690, core__TDef):
-        _cdy_module_21 = _cdy_t690.module
-        _cdy_name_22 = _cdy_t690.name
-        init = _cdy_t690.init
+    elif isinstance(_cdy_t695, core__TDef):
+        _cdy_module_21 = _cdy_t695.module
+        _cdy_name_22 = _cdy_t695.name
+        init = _cdy_t695.init
         return interp__define(cx, _cdy_module_21, _cdy_name_22, interp__eval(cx, {}, init))
-    elif isinstance(_cdy_t690, core__TDefn):
-        _cdy_module_24 = _cdy_t690.module
-        _cdy_name_25 = _cdy_t690.name
-        params = _cdy_t690.params
-        body = _cdy_t690.body
-        ty = _cdy_t690.t
+    elif isinstance(_cdy_t695, core__TDefn):
+        _cdy_module_24 = _cdy_t695.module
+        _cdy_name_25 = _cdy_t695.name
+        params = _cdy_t695.params
+        body = _cdy_t695.body
+        ty = _cdy_t695.t
         return interp__define(cx, _cdy_module_24, _cdy_name_25, interp__VFn(params, body, {}, core__global_key(_cdy_module_24, _cdy_name_25), core__is_variadic(ty)))
-    elif isinstance(_cdy_t690, core__TExpr):
-        expr = _cdy_t690.expr
+    elif isinstance(_cdy_t695, core__TExpr):
+        expr = _cdy_t695.expr
         interp__eval(cx, {}, expr)
         return cx
     else:
@@ -10206,12 +10267,12 @@ def interp__define(cx: interp__Ctx, module: str, name: str, v: interp__Value) ->
     return cx._replace(globals_=cdy_rt.primitives.map_set(cx.globals_, core__global_key(module, name), v))
 
 def interp__constructor(module: str, name: str, fields: tuple[tuple[str, core__CType], ...]) -> interp__Value:
-    def _cdy_t692(f: tuple[str, core__CType]) -> str:
-        _cdy_t691 = f
-        field = _cdy_t691[0]
-        _t = _cdy_t691[1]
+    def _cdy_t697(f: tuple[str, core__CType]) -> str:
+        _cdy_t696 = f
+        field = _cdy_t696[0]
+        _t = _cdy_t696[1]
         return field
-    return interp__VCtor(module, name, cdy_rt.primitives.list_map(_cdy_t692, fields))
+    return interp__VCtor(module, name, cdy_rt.primitives.list_map(_cdy_t697, fields))
 
 def interp__global(cx: interp__Ctx, module: str, name: str) -> interp__Value:
     key = core__global_key(module, name)
@@ -10221,70 +10282,70 @@ def interp__global(cx: interp__Ctx, module: str, name: str) -> interp__Value:
         return cdy_rt.primitives.fail(('internal error: interp: ' + key + " isn't defined yet"))
 
 def interp__eval(cx: interp__Ctx, env: _cdy_Mapping[int, interp__Value], e: core__Expr) -> interp__Value:
-    _cdy_t693: object = e
-    if isinstance(_cdy_t693, core__Lit):
-        form = _cdy_t693.form
+    _cdy_t698: object = e
+    if isinstance(_cdy_t698, core__Lit):
+        form = _cdy_t698.form
         return interp__literal(form)
-    elif isinstance(_cdy_t693, core__Local):
-        id_ = _cdy_t693.id_
+    elif isinstance(_cdy_t698, core__Local):
+        id_ = _cdy_t698.id_
         return cdy_rt.primitives.map_get(env, id_, 'Int')
-    elif isinstance(_cdy_t693, core__Global):
-        module = _cdy_t693.module
-        name = _cdy_t693.name
+    elif isinstance(_cdy_t698, core__Global):
+        module = _cdy_t698.module
+        name = _cdy_t698.name
         return interp__global(cx, module, name)
-    elif isinstance(_cdy_t693, core__Prim):
-        _cdy_name_51 = _cdy_t693.name
+    elif isinstance(_cdy_t698, core__Prim):
+        _cdy_name_51 = _cdy_t698.name
         return interp__prim_value(_cdy_name_51)
-    elif isinstance(_cdy_t693, core__Call):
-        callee = _cdy_t693.callee
-        args = _cdy_t693.args
+    elif isinstance(_cdy_t698, core__Call):
+        callee = _cdy_t698.callee
+        args = _cdy_t698.args
         return interp__eval_call(cx, env, callee, args)
-    elif isinstance(_cdy_t693, core__If):
-        test = _cdy_t693.test
-        then = _cdy_t693.then
-        other = _cdy_t693.other
+    elif isinstance(_cdy_t698, core__If):
+        test = _cdy_t698.test
+        then = _cdy_t698.then
+        other = _cdy_t698.other
         if interp__truth(interp__eval(cx, env, test)):
             return interp__eval(cx, env, then)
         else:
             return interp__eval(cx, env, other)
-    elif isinstance(_cdy_t693, core__Do):
-        body = _cdy_t693.body
+    elif isinstance(_cdy_t698, core__Do):
+        body = _cdy_t698.body
         vals = cdy_rt.primitives.list_map((lambda _cdy_x_58: interp__eval(cx, env, _cdy_x_58)), body)
         return cdy_rt.primitives.at(vals, cdy_rt.primitives.int_sub(len(vals), 1))
-    elif isinstance(_cdy_t693, core__Lambda):
-        params = _cdy_t693.params
-        _cdy_body_61 = _cdy_t693.body
-        t = _cdy_t693.t
+    elif isinstance(_cdy_t698, core__Lambda):
+        params = _cdy_t698.params
+        _cdy_body_61 = _cdy_t698.body
+        t = _cdy_t698.t
         return interp__VFn(params, _cdy_body_61, env, '', core__is_variadic(t))
-    elif isinstance(_cdy_t693, core__The):
-        x = _cdy_t693.expr
+    elif isinstance(_cdy_t698, core__The):
+        x = _cdy_t698.expr
         return interp__eval(cx, env, x)
-    elif isinstance(_cdy_t693, core__Tuple):
-        items = _cdy_t693.items
+    elif isinstance(_cdy_t698, core__Tuple):
+        items = _cdy_t698.items
         return interp__VTup(cdy_rt.primitives.list_map((lambda _cdy_x_65: interp__eval(cx, env, _cdy_x_65)), items))
-    elif isinstance(_cdy_t693, core__ListOf):
-        _cdy_items_66 = _cdy_t693.items
+    elif isinstance(_cdy_t698, core__ListOf):
+        _cdy_items_66 = _cdy_t698.items
         return interp__VList(cdy_rt.primitives.list_map((lambda _cdy_x_67: interp__eval(cx, env, _cdy_x_67)), _cdy_items_66))
-    elif isinstance(_cdy_t693, core__Field):
-        obj = _cdy_t693.obj
-        field = _cdy_t693.field
+    elif isinstance(_cdy_t698, core__Field):
+        obj = _cdy_t698.obj
+        field = _cdy_t698.field
         return interp__field_of(interp__eval(cx, env, obj), field)
-    elif isinstance(_cdy_t693, core__Assoc):
-        _cdy_obj_70 = _cdy_t693.obj
-        fields = _cdy_t693.fields
-        def _cdy_t695(v: interp__Value, f: tuple[str, core__Expr]) -> interp__Value:
-            _cdy_t694 = f
-            _cdy_name_74 = _cdy_t694[0]
-            _cdy_x_75 = _cdy_t694[1]
+    elif isinstance(_cdy_t698, core__Assoc):
+        _cdy_obj_70 = _cdy_t698.obj
+        fields = _cdy_t698.fields
+        def _cdy_t700(v: interp__Value, f: tuple[str, core__Expr]) -> interp__Value:
+            _cdy_t699 = f
+            _cdy_name_74 = _cdy_t699[0]
+            _cdy_x_75 = _cdy_t699[1]
             return interp__with_field(v, _cdy_name_74, interp__eval(cx, env, _cdy_x_75))
-        return cdy_rt.primitives.list_fold(_cdy_t695, interp__eval(cx, env, _cdy_obj_70), fields)
-    elif isinstance(_cdy_t693, core__MatchE):
-        subject = _cdy_t693.subject
-        clauses = _cdy_t693.clauses
-        default = _cdy_t693.default
+        return cdy_rt.primitives.list_fold(_cdy_t700, interp__eval(cx, env, _cdy_obj_70), fields)
+    elif isinstance(_cdy_t698, core__MatchE):
+        subject = _cdy_t698.subject
+        clauses = _cdy_t698.clauses
+        default = _cdy_t698.default
         return interp__eval_match(cx, env, interp__eval(cx, env, subject), clauses, default)
     else:
-        assert isinstance(_cdy_t693, core__Temp)
+        assert isinstance(_cdy_t698, core__Temp)
         return cdy_rt.primitives.fail('internal error: interp: a Temp, which only lower makes')
 
 def interp__eval_call(cx: interp__Ctx, env: _cdy_Mapping[int, interp__Value], callee: core__Expr, args: tuple[core__Expr, ...]) -> interp__Value:
@@ -10294,18 +10355,18 @@ def interp__eval_call(cx: interp__Ctx, env: _cdy_Mapping[int, interp__Value], ca
         return interp__VBool(interp__any_true(cx, env, args, 0))
     else:
         vals = cdy_rt.primitives.list_map((lambda a: interp__eval(cx, env, a)), args)
-        _cdy_t696: object = callee
-        if isinstance(_cdy_t696, core__Lambda):
-            params = _cdy_t696.params
-            body = _cdy_t696.body
+        _cdy_t701: object = callee
+        if isinstance(_cdy_t701, core__Lambda):
+            params = _cdy_t701.params
+            body = _cdy_t701.body
             return interp__eval(cx, interp__bind_params(env, params, vals, False), body)
         else:
             return interp__apply(cx, interp__eval(cx, env, callee), vals)
 
 def interp__is_prim(e: core__Expr, name: str) -> bool:
-    _cdy_t697: object = e
-    if isinstance(_cdy_t697, core__Prim):
-        n = _cdy_t697.name
+    _cdy_t702: object = e
+    if isinstance(_cdy_t702, core__Prim):
+        n = _cdy_t702.name
         return (n == name)
     else:
         return False
@@ -10354,53 +10415,140 @@ type interp__Tail = interp__Done | interp__Again
 
 def interp__apply(cx: interp__Ctx, f: interp__Value, args: tuple[interp__Value, ...]) -> interp__Value:
     while True:
-        _cdy_t698: object = f
-        if isinstance(_cdy_t698, interp__VFn):
-            params = _cdy_t698.params
-            body = _cdy_t698.body
-            env = _cdy_t698.env
-            rest = _cdy_t698.rest
-            _cdy_t699: object = interp__eval_tail(cx, interp__bind_params(env, params, args, rest), body)
-            if isinstance(_cdy_t699, interp__Done):
-                v = _cdy_t699.v
+        _cdy_t703: object = f
+        if isinstance(_cdy_t703, interp__VFn):
+            params = _cdy_t703.params
+            body = _cdy_t703.body
+            env = _cdy_t703.env
+            rest = _cdy_t703.rest
+            _cdy_t704: object = interp__eval_tail(cx, interp__bind_params(env, params, args, rest), body)
+            if isinstance(_cdy_t704, interp__Done):
+                v = _cdy_t704.v
                 return v
             else:
-                assert isinstance(_cdy_t699, interp__Again)
-                g = _cdy_t699.f
-                more = _cdy_t699.args
+                assert isinstance(_cdy_t704, interp__Again)
+                g = _cdy_t704.f
+                more = _cdy_t704.args
                 f, args = (g, more)
                 continue
-        elif isinstance(_cdy_t698, interp__VCtor):
-            module = _cdy_t698.module
-            name = _cdy_t698.name
-            fields = _cdy_t698.fields
+        elif isinstance(_cdy_t703, interp__VCtor):
+            module = _cdy_t703.module
+            name = _cdy_t703.name
+            fields = _cdy_t703.fields
             return interp__VRec(module, name, cdy_rt.primitives.list_zip(fields, args))
-        elif isinstance(_cdy_t698, interp__VPrim):
-            key = _cdy_t698.key
+        elif isinstance(_cdy_t703, interp__VPrim):
+            key = _cdy_t703.key
             return interp__call_builtin(cx, key, args)
         else:
             return cdy_rt.primitives.fail("internal error: interp: a call of a value that isn't a function")
 
 def interp__bind_params(env: _cdy_Mapping[int, interp__Value], params: tuple[core__Expr, ...], args: tuple[interp__Value, ...], rest: bool) -> _cdy_Mapping[int, interp__Value]:
     fixed = (cdy_rt.primitives.int_sub(len(params), 1) if rest else len(params))
-    def _cdy_t701(m: _cdy_Mapping[int, interp__Value], pv: tuple[core__Expr, interp__Value]) -> _cdy_Mapping[int, interp__Value]:
-        _cdy_t700 = pv
-        p = _cdy_t700[0]
-        v = _cdy_t700[1]
+    def _cdy_t706(m: _cdy_Mapping[int, interp__Value], pv: tuple[core__Expr, interp__Value]) -> _cdy_Mapping[int, interp__Value]:
+        _cdy_t705 = pv
+        p = _cdy_t705[0]
+        v = _cdy_t705[1]
         return cdy_rt.primitives.map_set(m, interp__local_id(p), v)
-    bound = cdy_rt.primitives.list_fold(_cdy_t701, env, cdy_rt.primitives.list_zip(cdy_rt.primitives.list_take(fixed, params), args))
+    bound = cdy_rt.primitives.list_fold(_cdy_t706, env, cdy_rt.primitives.list_zip(cdy_rt.primitives.list_take(fixed, params), args))
     if rest:
         return cdy_rt.primitives.map_set(bound, interp__local_id(cdy_rt.primitives.at(params, fixed)), interp__VList(cdy_rt.primitives.list_drop(fixed, args)))
     else:
         return bound
 
 def interp__local_id(e: core__Expr) -> int:
-    _cdy_t702: object = e
-    if isinstance(_cdy_t702, core__Local):
-        id_ = _cdy_t702.id_
+    _cdy_t707: object = e
+    if isinstance(_cdy_t707, core__Local):
+        id_ = _cdy_t707.id_
         return id_
     else:
         return cdy_rt.primitives.fail("internal error: interp: a parameter that isn't a Local")
+
+def interp__uninterpreted(tops: tuple[core__Top, ...], table: _cdy_Mapping[str, _cdy_Callable[[_cdy_Callable[[interp__Value, tuple[interp__Value, ...]], interp__Value], tuple[interp__Value, ...]], interp__Value]]) -> tuple[str, ...]:
+    def _cdy_t709(u: tuple[str, form__Pos]) -> str:
+        _cdy_t708 = u
+        key = _cdy_t708[0]
+        pos = _cdy_t708[1]
+        name = cdy_rt.primitives.substring(key, len('translator.'), len(key))
+        return (form__pos_text(pos) + name + ": a translator built-in, which runs only on the translator's host, not on the interpreter")
+    def _cdy_t711(u: tuple[str, form__Pos]) -> bool:
+        _cdy_t710 = u
+        key = _cdy_t710[0]
+        _pos = _cdy_t710[1]
+        return (cdy_rt.primitives.starts_with(key, 'translator.') and (not cdy_rt.primitives.map_has(table, key)))
+    def _cdy_t713(top: core__Top) -> tuple[tuple[str, form__Pos], ...]:
+        _cdy_t712: object = top
+        if isinstance(_cdy_t712, core__TDef):
+            m = _cdy_t712.module
+            init = _cdy_t712.init
+            if (m == 'translator'):
+                return interp__NO_PRIM_USES
+            else:
+                return interp__prims_of(init, interp__NO_PRIM_USES)
+        elif isinstance(_cdy_t712, core__TDefn):
+            _cdy_m_136 = _cdy_t712.module
+            body = _cdy_t712.body
+            if (_cdy_m_136 == 'translator'):
+                return interp__NO_PRIM_USES
+            else:
+                return interp__prims_of(body, interp__NO_PRIM_USES)
+        elif isinstance(_cdy_t712, core__TExpr):
+            x = _cdy_t712.expr
+            return interp__prims_of(x, interp__NO_PRIM_USES)
+        else:
+            return interp__NO_PRIM_USES
+    return cdy_rt.primitives.list_map(_cdy_t709, cdy_rt.primitives.list_filter(_cdy_t711, cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map(_cdy_t713, tops))))
+interp__NO_PRIM_USES: tuple[tuple[str, form__Pos], ...] = ()
+
+def interp__prims_of(e: core__Expr, acc: tuple[tuple[str, form__Pos], ...]) -> tuple[tuple[str, form__Pos], ...]:
+    all_: _cdy_Callable[[tuple[core__Expr, ...], tuple[tuple[str, form__Pos], ...]], tuple[tuple[str, form__Pos], ...]] = (lambda es, a: cdy_rt.primitives.list_fold((lambda a2, _cdy_x_144: interp__prims_of(_cdy_x_144, a2)), a, es))
+    _cdy_t714: object = e
+    if isinstance(_cdy_t714, core__Prim):
+        name = _cdy_t714.name
+        pos = _cdy_t714.pos
+        return (acc + ((name, pos),))
+    elif isinstance(_cdy_t714, core__Call):
+        callee = _cdy_t714.callee
+        args = _cdy_t714.args
+        return all_(args, interp__prims_of(callee, acc))
+    elif isinstance(_cdy_t714, core__If):
+        test = _cdy_t714.test
+        then = _cdy_t714.then
+        other = _cdy_t714.other
+        return interp__prims_of(other, interp__prims_of(then, interp__prims_of(test, acc)))
+    elif isinstance(_cdy_t714, core__Do):
+        body = _cdy_t714.body
+        return all_(body, acc)
+    elif isinstance(_cdy_t714, core__Lambda):
+        _cdy_body_154 = _cdy_t714.body
+        return interp__prims_of(_cdy_body_154, acc)
+    elif isinstance(_cdy_t714, core__Tuple):
+        items = _cdy_t714.items
+        return all_(items, acc)
+    elif isinstance(_cdy_t714, core__ListOf):
+        _cdy_items_156 = _cdy_t714.items
+        return all_(_cdy_items_156, acc)
+    elif isinstance(_cdy_t714, core__Field):
+        obj = _cdy_t714.obj
+        return interp__prims_of(obj, acc)
+    elif isinstance(_cdy_t714, core__Assoc):
+        _cdy_obj_158 = _cdy_t714.obj
+        fields = _cdy_t714.fields
+        def _cdy_t716(f: tuple[str, core__Expr]) -> core__Expr:
+            _cdy_t715 = f
+            _name = _cdy_t715[0]
+            v = _cdy_t715[1]
+            return v
+        return all_(cdy_rt.primitives.list_map(_cdy_t716, fields), interp__prims_of(_cdy_obj_158, acc))
+    elif isinstance(_cdy_t714, core__MatchE):
+        subject = _cdy_t714.subject
+        clauses = _cdy_t714.clauses
+        default = _cdy_t714.default
+        return all_(default, all_(cdy_rt.primitives.list_map((lambda c: c.body), clauses), interp__prims_of(subject, acc)))
+    elif isinstance(_cdy_t714, core__The):
+        x = _cdy_t714.expr
+        return interp__prims_of(x, acc)
+    else:
+        return acc
 
 def interp__call_builtin(cx: interp__Ctx, key: str, args: tuple[interp__Value, ...]) -> interp__Value:
     if cdy_rt.primitives.map_has(cx.builtins, key):
@@ -10425,88 +10573,88 @@ def interp__prim_value(name: str) -> interp__Value:
         return interp__VPrim(name)
 
 def interp__truth(v: interp__Value) -> bool:
-    _cdy_t703: object = v
-    if isinstance(_cdy_t703, interp__VBool):
-        b = _cdy_t703.b
+    _cdy_t717: object = v
+    if isinstance(_cdy_t717, interp__VBool):
+        b = _cdy_t717.b
         return b
     else:
         return cdy_rt.primitives.fail("internal error: interp: a test that isn't a Bool")
 
 def interp__literal(form: form__Form) -> interp__Value:
-    _cdy_t704: object = form
-    if isinstance(_cdy_t704, form__IntLit):
-        n = _cdy_t704.val
+    _cdy_t718: object = form
+    if isinstance(_cdy_t718, form__IntLit):
+        n = _cdy_t718.val
         return interp__VInt(n)
-    elif isinstance(_cdy_t704, form__LongLit):
-        _cdy_n_134 = _cdy_t704.val
-        return interp__VLong(_cdy_n_134)
-    elif isinstance(_cdy_t704, form__ByteLit):
-        _cdy_n_135 = _cdy_t704.val
-        return interp__VByte(_cdy_n_135)
-    elif isinstance(_cdy_t704, form__FloatLit):
-        x = _cdy_t704.val
+    elif isinstance(_cdy_t718, form__LongLit):
+        _cdy_n_178 = _cdy_t718.val
+        return interp__VLong(_cdy_n_178)
+    elif isinstance(_cdy_t718, form__ByteLit):
+        _cdy_n_179 = _cdy_t718.val
+        return interp__VByte(_cdy_n_179)
+    elif isinstance(_cdy_t718, form__FloatLit):
+        x = _cdy_t718.val
         return interp__VFloat(x)
-    elif isinstance(_cdy_t704, form__DoubleLit):
-        _cdy_x_137 = _cdy_t704.val
-        return interp__VDouble(_cdy_x_137)
-    elif isinstance(_cdy_t704, form__BoolLit):
-        b = _cdy_t704.val
+    elif isinstance(_cdy_t718, form__DoubleLit):
+        _cdy_x_181 = _cdy_t718.val
+        return interp__VDouble(_cdy_x_181)
+    elif isinstance(_cdy_t718, form__BoolLit):
+        b = _cdy_t718.val
         return interp__VBool(b)
-    elif isinstance(_cdy_t704, form__CharLit):
-        c = _cdy_t704.val
+    elif isinstance(_cdy_t718, form__CharLit):
+        c = _cdy_t718.val
         return interp__VChar(c)
-    elif isinstance(_cdy_t704, form__Txt):
-        s = _cdy_t704.val
+    elif isinstance(_cdy_t718, form__Txt):
+        s = _cdy_t718.val
         return interp__VStr(s)
     else:
         return cdy_rt.primitives.fail("internal error: interp: a literal that isn't one")
 
 def interp__field_of(v: interp__Value, field: str) -> interp__Value:
-    _cdy_t705: object = v
-    if isinstance(_cdy_t705, interp__VRec):
-        fields = _cdy_t705.fields
-        def _cdy_t707(f: tuple[str, interp__Value]) -> bool:
-            _cdy_t706 = f
-            name = _cdy_t706[0]
-            _v = _cdy_t706[1]
+    _cdy_t719: object = v
+    if isinstance(_cdy_t719, interp__VRec):
+        fields = _cdy_t719.fields
+        def _cdy_t721(f: tuple[str, interp__Value]) -> bool:
+            _cdy_t720 = f
+            name = _cdy_t720[0]
+            _v = _cdy_t720[1]
             return (name == field)
-        i = cdy_rt.primitives.list_find_index(_cdy_t707, fields)
+        i = cdy_rt.primitives.list_find_index(_cdy_t721, fields)
         if (i < 0):
             return cdy_rt.primitives.fail(('internal error: interp: no field ' + field))
         else:
-            _cdy_t708 = cdy_rt.primitives.at(fields, i)
-            _name = _cdy_t708[0]
-            x = _cdy_t708[1]
+            _cdy_t722 = cdy_rt.primitives.at(fields, i)
+            _name = _cdy_t722[0]
+            x = _cdy_t722[1]
             return x
     else:
         return cdy_rt.primitives.fail(('internal error: interp: a field ' + field + " of a value that isn't a record"))
 
 def interp__with_field(v: interp__Value, field: str, x: interp__Value) -> interp__Value:
-    _cdy_t709: object = v
-    if isinstance(_cdy_t709, interp__VRec):
-        module = _cdy_t709.module
-        name = _cdy_t709.name
-        fields = _cdy_t709.fields
-        def _cdy_t711(f: tuple[str, interp__Value]) -> tuple[str, interp__Value]:
-            _cdy_t710 = f
-            n = _cdy_t710[0]
-            _v = _cdy_t710[1]
+    _cdy_t723: object = v
+    if isinstance(_cdy_t723, interp__VRec):
+        module = _cdy_t723.module
+        name = _cdy_t723.name
+        fields = _cdy_t723.fields
+        def _cdy_t725(f: tuple[str, interp__Value]) -> tuple[str, interp__Value]:
+            _cdy_t724 = f
+            n = _cdy_t724[0]
+            _v = _cdy_t724[1]
             if (n == field):
                 return (n, x)
             else:
                 return f
-        return interp__VRec(module, name, cdy_rt.primitives.list_map(_cdy_t711, fields))
+        return interp__VRec(module, name, cdy_rt.primitives.list_map(_cdy_t725, fields))
     else:
         return cdy_rt.primitives.fail(('internal error: interp: assoc ' + field + " on a value that isn't a record"))
 
 def interp__eval_match(cx: interp__Ctx, env: _cdy_Mapping[int, interp__Value], v: interp__Value, clauses: tuple[core__Clause, ...], default: tuple[core__Expr, ...]) -> interp__Value:
-    _cdy_t712 = interp__choose_clause(env, v, clauses, default)
-    inner = _cdy_t712[0]
-    body = _cdy_t712[1]
+    _cdy_t726 = interp__choose_clause(env, v, clauses, default)
+    inner = _cdy_t726[0]
+    body = _cdy_t726[1]
     return interp__eval(cx, inner, body)
 
 def interp__choose_clause(env: _cdy_Mapping[int, interp__Value], v: interp__Value, clauses: tuple[core__Clause, ...], default: tuple[core__Expr, ...]) -> tuple[_cdy_Mapping[int, interp__Value], core__Expr]:
-    i = cdy_rt.primitives.list_find_index((lambda _cdy_c_170: interp__pat_matches(_cdy_c_170.pat, v)), clauses)
+    i = cdy_rt.primitives.list_find_index((lambda _cdy_c_214: interp__pat_matches(_cdy_c_214.pat, v)), clauses)
     if (i >= 0):
         c = cdy_rt.primitives.at(clauses, i)
         return (interp__pat_bind(env, c.pat, v), c.body)
@@ -10516,32 +10664,32 @@ def interp__choose_clause(env: _cdy_Mapping[int, interp__Value], v: interp__Valu
         return cdy_rt.primitives.fail('internal error: interp: no clause matches')
 
 def interp__pat_matches(p: core__Pat, v: interp__Value) -> bool:
-    _cdy_t713: object = p
-    if isinstance(_cdy_t713, core__PTup):
-        items = _cdy_t713.items
-        _cdy_t714: object = v
-        if isinstance(_cdy_t714, interp__VTup):
-            xs = _cdy_t714.items
+    _cdy_t727: object = p
+    if isinstance(_cdy_t727, core__PTup):
+        items = _cdy_t727.items
+        _cdy_t728: object = v
+        if isinstance(_cdy_t728, interp__VTup):
+            xs = _cdy_t728.items
             return interp__all_match(items, xs)
         else:
             return False
-    elif isinstance(_cdy_t713, core__PLit):
-        lit = _cdy_t713.lit
-        _cdy_t715: object = lit
-        if isinstance(_cdy_t715, core__Lit):
-            form = _cdy_t715.form
+    elif isinstance(_cdy_t727, core__PLit):
+        lit = _cdy_t727.lit
+        _cdy_t729: object = lit
+        if isinstance(_cdy_t729, core__Lit):
+            form = _cdy_t729.form
             return interp__same_literal(interp__literal(form), v)
         else:
             return False
-    elif isinstance(_cdy_t713, core__PCon):
-        module = _cdy_t713.module
-        name = _cdy_t713.name
-        fields = _cdy_t713.fields
-        args = _cdy_t713.args
-        _cdy_t716: object = v
-        if isinstance(_cdy_t716, interp__VRec):
-            m = _cdy_t716.module
-            n = _cdy_t716.name
+    elif isinstance(_cdy_t727, core__PCon):
+        module = _cdy_t727.module
+        name = _cdy_t727.name
+        fields = _cdy_t727.fields
+        args = _cdy_t727.args
+        _cdy_t730: object = v
+        if isinstance(_cdy_t730, interp__VRec):
+            m = _cdy_t730.module
+            n = _cdy_t730.name
             return ((m == module) and (n == name) and interp__all_match(args, cdy_rt.primitives.list_map((lambda f: interp__field_of(v, f)), fields)))
         else:
             return False
@@ -10549,229 +10697,229 @@ def interp__pat_matches(p: core__Pat, v: interp__Value) -> bool:
         return True
 
 def interp__same_literal(lit: interp__Value, v: interp__Value) -> bool:
-    _cdy_t717: object = lit
-    if isinstance(_cdy_t717, interp__VInt):
-        a = _cdy_t717.n
-        _cdy_t718: object = v
-        if isinstance(_cdy_t718, interp__VInt):
-            b = _cdy_t718.n
+    _cdy_t731: object = lit
+    if isinstance(_cdy_t731, interp__VInt):
+        a = _cdy_t731.n
+        _cdy_t732: object = v
+        if isinstance(_cdy_t732, interp__VInt):
+            b = _cdy_t732.n
             return (a == b)
         else:
             return False
-    elif isinstance(_cdy_t717, interp__VLong):
-        _cdy_a_190 = _cdy_t717.n
-        _cdy_t719: object = v
-        if isinstance(_cdy_t719, interp__VLong):
-            _cdy_b_191 = _cdy_t719.n
-            return (_cdy_a_190 == _cdy_b_191)
+    elif isinstance(_cdy_t731, interp__VLong):
+        _cdy_a_234 = _cdy_t731.n
+        _cdy_t733: object = v
+        if isinstance(_cdy_t733, interp__VLong):
+            _cdy_b_235 = _cdy_t733.n
+            return (_cdy_a_234 == _cdy_b_235)
         else:
             return False
-    elif isinstance(_cdy_t717, interp__VByte):
-        _cdy_a_192 = _cdy_t717.n
-        _cdy_t720: object = v
-        if isinstance(_cdy_t720, interp__VByte):
-            _cdy_b_193 = _cdy_t720.n
-            return (_cdy_a_192 == _cdy_b_193)
+    elif isinstance(_cdy_t731, interp__VByte):
+        _cdy_a_236 = _cdy_t731.n
+        _cdy_t734: object = v
+        if isinstance(_cdy_t734, interp__VByte):
+            _cdy_b_237 = _cdy_t734.n
+            return (_cdy_a_236 == _cdy_b_237)
         else:
             return False
-    elif isinstance(_cdy_t717, interp__VFloat):
-        _cdy_a_194 = _cdy_t717.x
-        _cdy_t721: object = v
-        if isinstance(_cdy_t721, interp__VFloat):
-            _cdy_b_195 = _cdy_t721.x
-            return (_cdy_a_194 == _cdy_b_195)
+    elif isinstance(_cdy_t731, interp__VFloat):
+        _cdy_a_238 = _cdy_t731.x
+        _cdy_t735: object = v
+        if isinstance(_cdy_t735, interp__VFloat):
+            _cdy_b_239 = _cdy_t735.x
+            return (_cdy_a_238 == _cdy_b_239)
         else:
             return False
-    elif isinstance(_cdy_t717, interp__VDouble):
-        _cdy_a_196 = _cdy_t717.x
-        _cdy_t722: object = v
-        if isinstance(_cdy_t722, interp__VDouble):
-            _cdy_b_197 = _cdy_t722.x
-            return (_cdy_a_196 == _cdy_b_197)
+    elif isinstance(_cdy_t731, interp__VDouble):
+        _cdy_a_240 = _cdy_t731.x
+        _cdy_t736: object = v
+        if isinstance(_cdy_t736, interp__VDouble):
+            _cdy_b_241 = _cdy_t736.x
+            return (_cdy_a_240 == _cdy_b_241)
         else:
             return False
-    elif isinstance(_cdy_t717, interp__VBool):
-        _cdy_a_198 = _cdy_t717.b
-        _cdy_t723: object = v
-        if isinstance(_cdy_t723, interp__VBool):
-            _cdy_b_199 = _cdy_t723.b
-            return (_cdy_a_198 == _cdy_b_199)
+    elif isinstance(_cdy_t731, interp__VBool):
+        _cdy_a_242 = _cdy_t731.b
+        _cdy_t737: object = v
+        if isinstance(_cdy_t737, interp__VBool):
+            _cdy_b_243 = _cdy_t737.b
+            return (_cdy_a_242 == _cdy_b_243)
         else:
             return False
-    elif isinstance(_cdy_t717, interp__VChar):
-        _cdy_a_200 = _cdy_t717.c
-        _cdy_t724: object = v
-        if isinstance(_cdy_t724, interp__VChar):
-            _cdy_b_201 = _cdy_t724.c
-            return (_cdy_a_200 == _cdy_b_201)
+    elif isinstance(_cdy_t731, interp__VChar):
+        _cdy_a_244 = _cdy_t731.c
+        _cdy_t738: object = v
+        if isinstance(_cdy_t738, interp__VChar):
+            _cdy_b_245 = _cdy_t738.c
+            return (_cdy_a_244 == _cdy_b_245)
         else:
             return False
-    elif isinstance(_cdy_t717, interp__VStr):
-        _cdy_a_202 = _cdy_t717.s
-        _cdy_t725: object = v
-        if isinstance(_cdy_t725, interp__VStr):
-            _cdy_b_203 = _cdy_t725.s
-            return (_cdy_a_202 == _cdy_b_203)
+    elif isinstance(_cdy_t731, interp__VStr):
+        _cdy_a_246 = _cdy_t731.s
+        _cdy_t739: object = v
+        if isinstance(_cdy_t739, interp__VStr):
+            _cdy_b_247 = _cdy_t739.s
+            return (_cdy_a_246 == _cdy_b_247)
         else:
             return False
     else:
         return False
 
 def interp__all_match(ps: tuple[core__Pat, ...], vs: tuple[interp__Value, ...]) -> bool:
-    def _cdy_t727(pv: tuple[core__Pat, interp__Value]) -> bool:
-        _cdy_t726 = pv
-        p = _cdy_t726[0]
-        v = _cdy_t726[1]
+    def _cdy_t741(pv: tuple[core__Pat, interp__Value]) -> bool:
+        _cdy_t740 = pv
+        p = _cdy_t740[0]
+        v = _cdy_t740[1]
         return interp__pat_matches(p, v)
-    return cdy_rt.primitives.list_all(_cdy_t727, cdy_rt.primitives.list_zip(ps, vs))
+    return cdy_rt.primitives.list_all(_cdy_t741, cdy_rt.primitives.list_zip(ps, vs))
 
 def interp__pat_bind(env: _cdy_Mapping[int, interp__Value], p: core__Pat, v: interp__Value) -> _cdy_Mapping[int, interp__Value]:
-    _cdy_t728: object = p
-    if isinstance(_cdy_t728, core__PBind):
-        loc = _cdy_t728.local
+    _cdy_t742: object = p
+    if isinstance(_cdy_t742, core__PBind):
+        loc = _cdy_t742.local
         return cdy_rt.primitives.map_set(env, interp__local_id(loc), v)
-    elif isinstance(_cdy_t728, core__PTup):
-        items = _cdy_t728.items
-        _cdy_t729: object = v
-        if isinstance(_cdy_t729, interp__VTup):
-            xs = _cdy_t729.items
+    elif isinstance(_cdy_t742, core__PTup):
+        items = _cdy_t742.items
+        _cdy_t743: object = v
+        if isinstance(_cdy_t743, interp__VTup):
+            xs = _cdy_t743.items
             return interp__bind_all(env, items, xs)
         else:
             return env
-    elif isinstance(_cdy_t728, core__PCon):
-        fields = _cdy_t728.fields
-        args = _cdy_t728.args
+    elif isinstance(_cdy_t742, core__PCon):
+        fields = _cdy_t742.fields
+        args = _cdy_t742.args
         return interp__bind_all(env, args, cdy_rt.primitives.list_map((lambda f: interp__field_of(v, f)), fields))
     else:
         return env
 
 def interp__bind_all(env: _cdy_Mapping[int, interp__Value], ps: tuple[core__Pat, ...], vs: tuple[interp__Value, ...]) -> _cdy_Mapping[int, interp__Value]:
-    def _cdy_t731(m: _cdy_Mapping[int, interp__Value], pv: tuple[core__Pat, interp__Value]) -> _cdy_Mapping[int, interp__Value]:
-        _cdy_t730 = pv
-        p = _cdy_t730[0]
-        v = _cdy_t730[1]
+    def _cdy_t745(m: _cdy_Mapping[int, interp__Value], pv: tuple[core__Pat, interp__Value]) -> _cdy_Mapping[int, interp__Value]:
+        _cdy_t744 = pv
+        p = _cdy_t744[0]
+        v = _cdy_t744[1]
         return interp__pat_bind(m, p, v)
-    return cdy_rt.primitives.list_fold(_cdy_t731, env, cdy_rt.primitives.list_zip(ps, vs))
+    return cdy_rt.primitives.list_fold(_cdy_t745, env, cdy_rt.primitives.list_zip(ps, vs))
 
 def interp__eval_tail(cx: interp__Ctx, env: _cdy_Mapping[int, interp__Value], e: core__Expr) -> interp__Tail:
-    _cdy_t732: object = e
-    if isinstance(_cdy_t732, core__Call):
-        callee = _cdy_t732.callee
-        args = _cdy_t732.args
+    _cdy_t746: object = e
+    if isinstance(_cdy_t746, core__Call):
+        callee = _cdy_t746.callee
+        args = _cdy_t746.args
         if (interp__is_prim(callee, 'and') or interp__is_prim(callee, 'or')):
             return interp__Done(interp__eval(cx, env, e))
         else:
             vals = cdy_rt.primitives.list_map((lambda a: interp__eval(cx, env, a)), args)
-            _cdy_t733: object = callee
-            if isinstance(_cdy_t733, core__Lambda):
-                params = _cdy_t733.params
-                body = _cdy_t733.body
+            _cdy_t747: object = callee
+            if isinstance(_cdy_t747, core__Lambda):
+                params = _cdy_t747.params
+                body = _cdy_t747.body
                 return interp__eval_tail(cx, interp__bind_params(env, params, vals, False), body)
             else:
                 return interp__Again(interp__eval(cx, env, callee), vals)
-    elif isinstance(_cdy_t732, core__If):
-        test = _cdy_t732.test
-        then = _cdy_t732.then
-        other = _cdy_t732.other
+    elif isinstance(_cdy_t746, core__If):
+        test = _cdy_t746.test
+        then = _cdy_t746.then
+        other = _cdy_t746.other
         if interp__truth(interp__eval(cx, env, test)):
             return interp__eval_tail(cx, env, then)
         else:
             return interp__eval_tail(cx, env, other)
-    elif isinstance(_cdy_t732, core__Do):
-        _cdy_body_237 = _cdy_t732.body
-        last = cdy_rt.primitives.int_sub(len(_cdy_body_237), 1)
-        cdy_rt.primitives.list_map((lambda x: interp__eval(cx, env, x)), cdy_rt.primitives.list_take(last, _cdy_body_237))
-        return interp__eval_tail(cx, env, cdy_rt.primitives.at(_cdy_body_237, last))
-    elif isinstance(_cdy_t732, core__MatchE):
-        subject = _cdy_t732.subject
-        clauses = _cdy_t732.clauses
-        default = _cdy_t732.default
-        _cdy_t734 = interp__choose_clause(env, interp__eval(cx, env, subject), clauses, default)
-        inner = _cdy_t734[0]
-        _cdy_body_244 = _cdy_t734[1]
-        return interp__eval_tail(cx, inner, _cdy_body_244)
+    elif isinstance(_cdy_t746, core__Do):
+        _cdy_body_281 = _cdy_t746.body
+        last = cdy_rt.primitives.int_sub(len(_cdy_body_281), 1)
+        cdy_rt.primitives.list_map((lambda x: interp__eval(cx, env, x)), cdy_rt.primitives.list_take(last, _cdy_body_281))
+        return interp__eval_tail(cx, env, cdy_rt.primitives.at(_cdy_body_281, last))
+    elif isinstance(_cdy_t746, core__MatchE):
+        subject = _cdy_t746.subject
+        clauses = _cdy_t746.clauses
+        default = _cdy_t746.default
+        _cdy_t748 = interp__choose_clause(env, interp__eval(cx, env, subject), clauses, default)
+        inner = _cdy_t748[0]
+        _cdy_body_288 = _cdy_t748[1]
+        return interp__eval_tail(cx, inner, _cdy_body_288)
     else:
         return interp__Done(interp__eval(cx, env, e))
 
 def interp__int_of(v: interp__Value) -> int:
-    _cdy_t735: object = v
-    if isinstance(_cdy_t735, interp__VInt):
-        n = _cdy_t735.n
+    _cdy_t749: object = v
+    if isinstance(_cdy_t749, interp__VInt):
+        n = _cdy_t749.n
         return n
     else:
         return cdy_rt.primitives.fail('internal error: interp: expected an Int')
 
 def interp__long_of(v: interp__Value) -> int:
-    _cdy_t736: object = v
-    if isinstance(_cdy_t736, interp__VLong):
-        n = _cdy_t736.n
+    _cdy_t750: object = v
+    if isinstance(_cdy_t750, interp__VLong):
+        n = _cdy_t750.n
         return n
     else:
         return cdy_rt.primitives.fail('internal error: interp: expected a Long')
 
 def interp__byte_of(v: interp__Value) -> int:
-    _cdy_t737: object = v
-    if isinstance(_cdy_t737, interp__VByte):
-        n = _cdy_t737.n
+    _cdy_t751: object = v
+    if isinstance(_cdy_t751, interp__VByte):
+        n = _cdy_t751.n
         return n
     else:
         return cdy_rt.primitives.fail('internal error: interp: expected a Byte')
 
 def interp__float_of(v: interp__Value) -> float:
-    _cdy_t738: object = v
-    if isinstance(_cdy_t738, interp__VFloat):
-        x = _cdy_t738.x
+    _cdy_t752: object = v
+    if isinstance(_cdy_t752, interp__VFloat):
+        x = _cdy_t752.x
         return x
     else:
         return cdy_rt.primitives.fail('internal error: interp: expected a Float')
 
 def interp__double_of(v: interp__Value) -> float:
-    _cdy_t739: object = v
-    if isinstance(_cdy_t739, interp__VDouble):
-        x = _cdy_t739.x
+    _cdy_t753: object = v
+    if isinstance(_cdy_t753, interp__VDouble):
+        x = _cdy_t753.x
         return x
     else:
         return cdy_rt.primitives.fail('internal error: interp: expected a Double')
 
 def interp__str_of(v: interp__Value) -> str:
-    _cdy_t740: object = v
-    if isinstance(_cdy_t740, interp__VStr):
-        s = _cdy_t740.s
+    _cdy_t754: object = v
+    if isinstance(_cdy_t754, interp__VStr):
+        s = _cdy_t754.s
         return s
     else:
         return cdy_rt.primitives.fail('internal error: interp: expected a String')
 
 def interp__char_of(v: interp__Value) -> str:
-    _cdy_t741: object = v
-    if isinstance(_cdy_t741, interp__VChar):
-        c = _cdy_t741.c
+    _cdy_t755: object = v
+    if isinstance(_cdy_t755, interp__VChar):
+        c = _cdy_t755.c
         return c
     else:
         return cdy_rt.primitives.fail('internal error: interp: expected a Char')
 
 def interp__items_of(v: interp__Value) -> tuple[interp__Value, ...]:
-    _cdy_t742: object = v
-    if isinstance(_cdy_t742, interp__VList):
-        xs = _cdy_t742.items
+    _cdy_t756: object = v
+    if isinstance(_cdy_t756, interp__VList):
+        xs = _cdy_t756.items
         return xs
-    elif isinstance(_cdy_t742, interp__VTup):
-        _cdy_xs_261 = _cdy_t742.items
-        return _cdy_xs_261
+    elif isinstance(_cdy_t756, interp__VTup):
+        _cdy_xs_305 = _cdy_t756.items
+        return _cdy_xs_305
     else:
         return cdy_rt.primitives.fail('internal error: interp: expected a List or a Tup')
 
 def interp__map_of(v: interp__Value) -> _cdy_Mapping[interp__Value, interp__Value]:
-    _cdy_t743: object = v
-    if isinstance(_cdy_t743, interp__VMap):
-        m = _cdy_t743.m
+    _cdy_t757: object = v
+    if isinstance(_cdy_t757, interp__VMap):
+        m = _cdy_t757.m
         return m
     else:
         return cdy_rt.primitives.fail('internal error: interp: expected a Map')
 
 def interp__list_of(v: interp__Value) -> tuple[interp__Value, ...]:
-    _cdy_t744: object = v
-    if isinstance(_cdy_t744, interp__VList):
-        xs = _cdy_t744.items
+    _cdy_t758: object = v
+    if isinstance(_cdy_t758, interp__VList):
+        xs = _cdy_t758.items
         return xs
     else:
         return cdy_rt.primitives.fail('internal error: interp: expected a List')
@@ -10788,42 +10936,42 @@ def interp_builtins__check_interp_builtins(builtins: _cdy_Mapping[str, core__Bui
         cdy_rt.primitives.fail(('internal error: interp: a built-in nothing declares: ' + stray))
 
 def interp_builtins__is_interpreted(b: core__Builtin) -> bool:
-    _cdy_t745: object = b
-    if isinstance(_cdy_t745, core__Typed):
-        t = _cdy_t745.type_
-        m = _cdy_t745.module
+    _cdy_t759: object = b
+    if isinstance(_cdy_t759, core__Typed):
+        t = _cdy_t759.type_
+        m = _cdy_t759.module
         return ((m != 'translator') and interp_builtins__is_function(t))
     else:
         return False
 
 def interp_builtins__is_function(t: core__CType) -> bool:
-    _cdy_t746: object = t
-    if isinstance(_cdy_t746, core__TFn):
+    _cdy_t760: object = t
+    if isinstance(_cdy_t760, core__TFn):
         return True
     else:
         return False
 
 def interp_builtins__fold_num(op: str, args: tuple[interp__Value, ...]) -> interp__Value:
-    def _cdy_t748(a: interp__Value, b: interp__Value) -> interp__Value:
-        _cdy_t747: object = a
-        if isinstance(_cdy_t747, interp__VInt):
-            x = _cdy_t747.n
+    def _cdy_t762(a: interp__Value, b: interp__Value) -> interp__Value:
+        _cdy_t761: object = a
+        if isinstance(_cdy_t761, interp__VInt):
+            x = _cdy_t761.n
             return interp__VInt(interp_builtins__int_op(op, x, interp__int_of(b)))
-        elif isinstance(_cdy_t747, interp__VLong):
-            _cdy_x_18 = _cdy_t747.n
+        elif isinstance(_cdy_t761, interp__VLong):
+            _cdy_x_18 = _cdy_t761.n
             return interp__VLong(interp_builtins__long_op(op, _cdy_x_18, interp__long_of(b)))
-        elif isinstance(_cdy_t747, interp__VByte):
-            _cdy_x_19 = _cdy_t747.n
+        elif isinstance(_cdy_t761, interp__VByte):
+            _cdy_x_19 = _cdy_t761.n
             return interp__VByte(interp_builtins__byte_op(op, _cdy_x_19, interp__byte_of(b)))
-        elif isinstance(_cdy_t747, interp__VFloat):
-            _cdy_x_20 = _cdy_t747.x
+        elif isinstance(_cdy_t761, interp__VFloat):
+            _cdy_x_20 = _cdy_t761.x
             return interp__VFloat(interp_builtins__float_op(op, _cdy_x_20, interp__float_of(b)))
-        elif isinstance(_cdy_t747, interp__VDouble):
-            _cdy_x_21 = _cdy_t747.x
+        elif isinstance(_cdy_t761, interp__VDouble):
+            _cdy_x_21 = _cdy_t761.x
             return interp__VDouble(interp_builtins__double_op(op, _cdy_x_21, interp__double_of(b)))
         else:
             return cdy_rt.primitives.fail("internal error: interp: arithmetic on a value that isn't a number")
-    return cdy_rt.primitives.list_fold(_cdy_t748, cdy_rt.primitives.at(args, 0), cdy_rt.primitives.list_drop(1, args))
+    return cdy_rt.primitives.list_fold(_cdy_t762, cdy_rt.primitives.at(args, 0), cdy_rt.primitives.list_drop(1, args))
 
 def interp_builtins__int_op(op: str, x: int, y: int) -> int:
     if (op == '+'):
@@ -10892,21 +11040,21 @@ def interp_builtins__double_op(op: str, x: float, y: float) -> float:
         return cdy_rt.primitives.fail(('internal error: interp: ' + op + ' on floats'))
 
 def interp_builtins__convert(v: interp__Value, to_integer: _cdy_Callable[[int], interp__Value], to_float: _cdy_Callable[[float], interp__Value]) -> interp__Value:
-    _cdy_t749: object = v
-    if isinstance(_cdy_t749, interp__VInt):
-        n = _cdy_t749.n
+    _cdy_t763: object = v
+    if isinstance(_cdy_t763, interp__VInt):
+        n = _cdy_t763.n
         return to_integer(cdy_rt.primitives.num_to_long(n))
-    elif isinstance(_cdy_t749, interp__VLong):
-        _cdy_n_41 = _cdy_t749.n
+    elif isinstance(_cdy_t763, interp__VLong):
+        _cdy_n_41 = _cdy_t763.n
         return to_integer(_cdy_n_41)
-    elif isinstance(_cdy_t749, interp__VByte):
-        _cdy_n_42 = _cdy_t749.n
+    elif isinstance(_cdy_t763, interp__VByte):
+        _cdy_n_42 = _cdy_t763.n
         return to_integer(cdy_rt.primitives.num_to_long(_cdy_n_42))
-    elif isinstance(_cdy_t749, interp__VFloat):
-        x = _cdy_t749.x
+    elif isinstance(_cdy_t763, interp__VFloat):
+        x = _cdy_t763.x
         return to_float(cdy_rt.primitives.num_to_double(x))
-    elif isinstance(_cdy_t749, interp__VDouble):
-        _cdy_x_44 = _cdy_t749.x
+    elif isinstance(_cdy_t763, interp__VDouble):
+        _cdy_x_44 = _cdy_t763.x
         return to_float(_cdy_x_44)
     else:
         return cdy_rt.primitives.fail("internal error: interp: a conversion of a value that isn't a number")
@@ -10915,27 +11063,27 @@ def interp_builtins__chain(ok: _cdy_Callable[[interp__Value, interp__Value], boo
     return cdy_rt.primitives.list_all((lambda i: ok(cdy_rt.primitives.at(args, i), cdy_rt.primitives.at(args, cdy_rt.primitives.int_add(i, 1)))), cdy_rt.primitives.list_range(0, cdy_rt.primitives.int_sub(len(args), 1)))
 
 def interp_builtins__ordered(op: str, a: interp__Value, b: interp__Value) -> bool:
-    _cdy_t750: object = a
-    if isinstance(_cdy_t750, interp__VInt):
-        x = _cdy_t750.n
+    _cdy_t764: object = a
+    if isinstance(_cdy_t764, interp__VInt):
+        x = _cdy_t764.n
         return interp_builtins__cmp(op, x, interp__int_of(b))
-    elif isinstance(_cdy_t750, interp__VLong):
-        _cdy_x_52 = _cdy_t750.n
+    elif isinstance(_cdy_t764, interp__VLong):
+        _cdy_x_52 = _cdy_t764.n
         return interp_builtins__cmp(op, _cdy_x_52, interp__long_of(b))
-    elif isinstance(_cdy_t750, interp__VByte):
-        _cdy_x_53 = _cdy_t750.n
+    elif isinstance(_cdy_t764, interp__VByte):
+        _cdy_x_53 = _cdy_t764.n
         return interp_builtins__cmp(op, _cdy_x_53, interp__byte_of(b))
-    elif isinstance(_cdy_t750, interp__VFloat):
-        _cdy_x_54 = _cdy_t750.x
+    elif isinstance(_cdy_t764, interp__VFloat):
+        _cdy_x_54 = _cdy_t764.x
         return interp_builtins__cmp(op, _cdy_x_54, interp__float_of(b))
-    elif isinstance(_cdy_t750, interp__VDouble):
-        _cdy_x_55 = _cdy_t750.x
+    elif isinstance(_cdy_t764, interp__VDouble):
+        _cdy_x_55 = _cdy_t764.x
         return interp_builtins__cmp(op, _cdy_x_55, interp__double_of(b))
-    elif isinstance(_cdy_t750, interp__VStr):
-        _cdy_x_56 = _cdy_t750.s
+    elif isinstance(_cdy_t764, interp__VStr):
+        _cdy_x_56 = _cdy_t764.s
         return interp_builtins__cmp(op, _cdy_x_56, interp__str_of(b))
-    elif isinstance(_cdy_t750, interp__VChar):
-        _cdy_x_57 = _cdy_t750.c
+    elif isinstance(_cdy_t764, interp__VChar):
+        _cdy_x_57 = _cdy_t764.c
         return interp_builtins__cmp(op, _cdy_x_57, interp__char_of(b))
     else:
         return cdy_rt.primitives.fail("internal error: interp: a comparison of values that aren't comparable")
@@ -10957,20 +11105,20 @@ def interp_builtins__map_at(m: _cdy_Mapping[interp__Value, interp__Value], key: 
         return cdy_rt.primitives.fail(('map.at: no key ' + interp_builtins__show_value(key)))
 
 def interp_builtins__equal(a: interp__Value, b: interp__Value) -> bool:
-    _cdy_t751: object = a
-    if isinstance(_cdy_t751, interp__VDouble):
-        x = _cdy_t751.x
-        _cdy_t752: object = b
-        if isinstance(_cdy_t752, interp__VDouble):
-            y = _cdy_t752.x
+    _cdy_t765: object = a
+    if isinstance(_cdy_t765, interp__VDouble):
+        x = _cdy_t765.x
+        _cdy_t766: object = b
+        if isinstance(_cdy_t766, interp__VDouble):
+            y = _cdy_t766.x
             return (x == y)
         else:
             return False
-    elif isinstance(_cdy_t751, interp__VFloat):
-        _cdy_x_67 = _cdy_t751.x
-        _cdy_t753: object = b
-        if isinstance(_cdy_t753, interp__VFloat):
-            _cdy_y_68 = _cdy_t753.x
+    elif isinstance(_cdy_t765, interp__VFloat):
+        _cdy_x_67 = _cdy_t765.x
+        _cdy_t767: object = b
+        if isinstance(_cdy_t767, interp__VFloat):
+            _cdy_y_68 = _cdy_t767.x
             return (_cdy_x_67 == _cdy_y_68)
         else:
             return False
@@ -10978,78 +11126,78 @@ def interp_builtins__equal(a: interp__Value, b: interp__Value) -> bool:
         return (a == b)
 
 def interp_builtins__append(a: interp__Value, b: interp__Value) -> interp__Value:
-    _cdy_t754: object = a
-    if isinstance(_cdy_t754, interp__VStr):
-        x = _cdy_t754.s
+    _cdy_t768: object = a
+    if isinstance(_cdy_t768, interp__VStr):
+        x = _cdy_t768.s
         return interp__VStr((x + interp__str_of(b)))
-    elif isinstance(_cdy_t754, interp__VList):
-        _cdy_x_72 = _cdy_t754.items
+    elif isinstance(_cdy_t768, interp__VList):
+        _cdy_x_72 = _cdy_t768.items
         return interp__VList((_cdy_x_72 + interp__list_of(b)))
     else:
         return cdy_rt.primitives.fail("internal error: interp: ++ on a value that isn't a string or a list")
 
 def interp_builtins__show_value(v: interp__Value) -> str:
-    _cdy_t755: object = v
-    if isinstance(_cdy_t755, interp__VInt):
-        n = _cdy_t755.n
+    _cdy_t769: object = v
+    if isinstance(_cdy_t769, interp__VInt):
+        n = _cdy_t769.n
         return str(n)
-    elif isinstance(_cdy_t755, interp__VLong):
-        _cdy_n_75 = _cdy_t755.n
+    elif isinstance(_cdy_t769, interp__VLong):
+        _cdy_n_75 = _cdy_t769.n
         return cdy_rt.primitives.show(_cdy_n_75, 'Long')
-    elif isinstance(_cdy_t755, interp__VByte):
-        _cdy_n_76 = _cdy_t755.n
+    elif isinstance(_cdy_t769, interp__VByte):
+        _cdy_n_76 = _cdy_t769.n
         return cdy_rt.primitives.show(_cdy_n_76, 'Byte')
-    elif isinstance(_cdy_t755, interp__VFloat):
-        x = _cdy_t755.x
+    elif isinstance(_cdy_t769, interp__VFloat):
+        x = _cdy_t769.x
         return cdy_rt.primitives.show(x, 'Float')
-    elif isinstance(_cdy_t755, interp__VDouble):
-        _cdy_x_78 = _cdy_t755.x
+    elif isinstance(_cdy_t769, interp__VDouble):
+        _cdy_x_78 = _cdy_t769.x
         return cdy_rt.primitives.show(_cdy_x_78, 'Double')
-    elif isinstance(_cdy_t755, interp__VBool):
-        b = _cdy_t755.b
+    elif isinstance(_cdy_t769, interp__VBool):
+        b = _cdy_t769.b
         if b:
             return 'true'
         else:
             return 'false'
-    elif isinstance(_cdy_t755, interp__VChar):
-        c = _cdy_t755.c
+    elif isinstance(_cdy_t769, interp__VChar):
+        c = _cdy_t769.c
         return ('\\' + c)
-    elif isinstance(_cdy_t755, interp__VStr):
-        s = _cdy_t755.s
+    elif isinstance(_cdy_t769, interp__VStr):
+        s = _cdy_t769.s
         return interp_builtins__show_string(s)
-    elif isinstance(_cdy_t755, interp__VUnit):
+    elif isinstance(_cdy_t769, interp__VUnit):
         return 'nil'
-    elif isinstance(_cdy_t755, interp__VList):
-        xs = _cdy_t755.items
+    elif isinstance(_cdy_t769, interp__VList):
+        xs = _cdy_t769.items
         return interp_builtins__show_items('List', cdy_rt.primitives.list_map(interp_builtins__show_value, xs))
-    elif isinstance(_cdy_t755, interp__VTup):
-        _cdy_xs_83 = _cdy_t755.items
+    elif isinstance(_cdy_t769, interp__VTup):
+        _cdy_xs_83 = _cdy_t769.items
         return interp_builtins__show_items('Tup', cdy_rt.primitives.list_map(interp_builtins__show_value, _cdy_xs_83))
-    elif isinstance(_cdy_t755, interp__VMap):
-        m = _cdy_t755.m
+    elif isinstance(_cdy_t769, interp__VMap):
+        m = _cdy_t769.m
         return interp_builtins__show_items('Map', cdy_rt.primitives.list_map((lambda k: ('(Tup ' + interp_builtins__show_value(k) + ' ' + interp_builtins__show_value(cdy_rt.primitives.map_get(m, k, 'interp.Value')) + ')')), cdy_rt.primitives.map_keys(m)))
-    elif isinstance(_cdy_t755, interp__VRec):
-        name = _cdy_t755.name
-        fields = _cdy_t755.fields
+    elif isinstance(_cdy_t769, interp__VRec):
+        name = _cdy_t769.name
+        fields = _cdy_t769.fields
         if (len(fields) == 0):
             return name
         else:
-            def _cdy_t757(f: tuple[str, interp__Value]) -> str:
-                _cdy_t756 = f
-                _n = _cdy_t756[0]
-                _cdy_x_90 = _cdy_t756[1]
+            def _cdy_t771(f: tuple[str, interp__Value]) -> str:
+                _cdy_t770 = f
+                _n = _cdy_t770[0]
+                _cdy_x_90 = _cdy_t770[1]
                 return interp_builtins__show_value(_cdy_x_90)
-            return interp_builtins__show_items(name, cdy_rt.primitives.list_map(_cdy_t757, fields))
+            return interp_builtins__show_items(name, cdy_rt.primitives.list_map(_cdy_t771, fields))
     else:
         return cdy_rt.primitives.fail("show: a function can't be shown")
 
 def interp_builtins__text_value(v: interp__Value) -> str:
-    _cdy_t758: object = v
-    if isinstance(_cdy_t758, interp__VStr):
-        s = _cdy_t758.s
+    _cdy_t772: object = v
+    if isinstance(_cdy_t772, interp__VStr):
+        s = _cdy_t772.s
         return s
-    elif isinstance(_cdy_t758, interp__VChar):
-        c = _cdy_t758.c
+    elif isinstance(_cdy_t772, interp__VChar):
+        c = _cdy_t772.c
         return c
     else:
         return interp_builtins__show_value(v)
@@ -11130,79 +11278,79 @@ def interp_builtins__pair_of(v: interp__Value) -> tuple[interp__Value, interp__V
 
 def interp_builtins__strs(xs: tuple[str, ...]) -> interp__Value:
     return interp__VList(cdy_rt.primitives.list_map((lambda s: interp__VStr(s)), xs))
-_cdy_t768 = ('+', (lambda _c, a: interp_builtins__fold_num('+', a)))
-_cdy_t769 = ('-', (lambda _c, a: interp_builtins__fold_num('-', a)))
-_cdy_t770 = ('*', (lambda _c, a: interp_builtins__fold_num('*', a)))
-_cdy_t771 = ('/', (lambda _c, a: interp_builtins__fold_num('/', a)))
-_cdy_t772 = ('quot', (lambda _c, a: interp_builtins__fold_num('quot', a)))
-_cdy_t773 = ('mod', (lambda _c, a: interp_builtins__fold_num('mod', a)))
-_cdy_t774 = ('to-int', (lambda _c, a: interp_builtins__convert(cdy_rt.primitives.at(a, 0), (lambda n: interp__VInt(cdy_rt.primitives.num_to_int(n))), (lambda x: interp__VInt(cdy_rt.primitives.num_to_int(x))))))
-_cdy_t775 = ('to-long', (lambda _c, a: interp_builtins__convert(cdy_rt.primitives.at(a, 0), (lambda n: interp__VLong(n)), (lambda x: interp__VLong(cdy_rt.primitives.num_to_long(x))))))
-_cdy_t776 = ('to-byte', (lambda _c, a: interp_builtins__convert(cdy_rt.primitives.at(a, 0), (lambda n: interp__VByte(cdy_rt.primitives.num_to_byte(n))), (lambda x: interp__VByte(cdy_rt.primitives.num_to_byte(x))))))
-_cdy_t777 = ('to-float', (lambda _c, a: interp_builtins__convert(cdy_rt.primitives.at(a, 0), (lambda n: interp__VFloat(cdy_rt.primitives.num_to_float(n))), (lambda x: interp__VFloat(cdy_rt.primitives.num_to_float(x))))))
-_cdy_t778 = ('to-double', (lambda _c, a: interp_builtins__convert(cdy_rt.primitives.at(a, 0), (lambda n: interp__VDouble(cdy_rt.primitives.num_to_double(n))), (lambda x: interp__VDouble(x)))))
-_cdy_t779 = ('++', (lambda _c, a: cdy_rt.primitives.list_fold(interp_builtins__append, cdy_rt.primitives.at(a, 0), cdy_rt.primitives.list_drop(1, a))))
-_cdy_t780 = ('=', (lambda _c, a: interp__VBool(interp_builtins__chain(interp_builtins__equal, a))))
-_cdy_t781 = ('!=', (lambda _c, a: interp__VBool(interp_builtins__chain((lambda x, y: (not interp_builtins__equal(x, y))), a))))
-_cdy_t782 = ('<', (lambda _c, a: interp__VBool(interp_builtins__chain((lambda x, y: interp_builtins__ordered('<', x, y)), a))))
-_cdy_t783 = ('>', (lambda _c, a: interp__VBool(interp_builtins__chain((lambda x, y: interp_builtins__ordered('>', x, y)), a))))
-_cdy_t784 = ('<=', (lambda _c, a: interp__VBool(interp_builtins__chain((lambda x, y: interp_builtins__ordered('<=', x, y)), a))))
-_cdy_t785 = ('>=', (lambda _c, a: interp__VBool(interp_builtins__chain((lambda x, y: interp_builtins__ordered('>=', x, y)), a))))
-_cdy_t786 = ('and', (lambda _c, a: interp__VBool(cdy_rt.primitives.list_all(interp__truth, a))))
-_cdy_t787 = ('or', (lambda _c, a: interp__VBool(cdy_rt.primitives.list_any(interp__truth, a))))
-_cdy_t788 = ('not', (lambda _c, a: interp__VBool((not interp__truth(cdy_rt.primitives.at(a, 0))))))
-def _cdy_t759(_c: _cdy_Callable[[interp__Value, tuple[interp__Value, ...]], interp__Value], a: tuple[interp__Value, ...]) -> interp__Value:
+_cdy_t782 = ('+', (lambda _c, a: interp_builtins__fold_num('+', a)))
+_cdy_t783 = ('-', (lambda _c, a: interp_builtins__fold_num('-', a)))
+_cdy_t784 = ('*', (lambda _c, a: interp_builtins__fold_num('*', a)))
+_cdy_t785 = ('/', (lambda _c, a: interp_builtins__fold_num('/', a)))
+_cdy_t786 = ('quot', (lambda _c, a: interp_builtins__fold_num('quot', a)))
+_cdy_t787 = ('mod', (lambda _c, a: interp_builtins__fold_num('mod', a)))
+_cdy_t788 = ('to-int', (lambda _c, a: interp_builtins__convert(cdy_rt.primitives.at(a, 0), (lambda n: interp__VInt(cdy_rt.primitives.num_to_int(n))), (lambda x: interp__VInt(cdy_rt.primitives.num_to_int(x))))))
+_cdy_t789 = ('to-long', (lambda _c, a: interp_builtins__convert(cdy_rt.primitives.at(a, 0), (lambda n: interp__VLong(n)), (lambda x: interp__VLong(cdy_rt.primitives.num_to_long(x))))))
+_cdy_t790 = ('to-byte', (lambda _c, a: interp_builtins__convert(cdy_rt.primitives.at(a, 0), (lambda n: interp__VByte(cdy_rt.primitives.num_to_byte(n))), (lambda x: interp__VByte(cdy_rt.primitives.num_to_byte(x))))))
+_cdy_t791 = ('to-float', (lambda _c, a: interp_builtins__convert(cdy_rt.primitives.at(a, 0), (lambda n: interp__VFloat(cdy_rt.primitives.num_to_float(n))), (lambda x: interp__VFloat(cdy_rt.primitives.num_to_float(x))))))
+_cdy_t792 = ('to-double', (lambda _c, a: interp_builtins__convert(cdy_rt.primitives.at(a, 0), (lambda n: interp__VDouble(cdy_rt.primitives.num_to_double(n))), (lambda x: interp__VDouble(x)))))
+_cdy_t793 = ('++', (lambda _c, a: cdy_rt.primitives.list_fold(interp_builtins__append, cdy_rt.primitives.at(a, 0), cdy_rt.primitives.list_drop(1, a))))
+_cdy_t794 = ('=', (lambda _c, a: interp__VBool(interp_builtins__chain(interp_builtins__equal, a))))
+_cdy_t795 = ('!=', (lambda _c, a: interp__VBool(interp_builtins__chain((lambda x, y: (not interp_builtins__equal(x, y))), a))))
+_cdy_t796 = ('<', (lambda _c, a: interp__VBool(interp_builtins__chain((lambda x, y: interp_builtins__ordered('<', x, y)), a))))
+_cdy_t797 = ('>', (lambda _c, a: interp__VBool(interp_builtins__chain((lambda x, y: interp_builtins__ordered('>', x, y)), a))))
+_cdy_t798 = ('<=', (lambda _c, a: interp__VBool(interp_builtins__chain((lambda x, y: interp_builtins__ordered('<=', x, y)), a))))
+_cdy_t799 = ('>=', (lambda _c, a: interp__VBool(interp_builtins__chain((lambda x, y: interp_builtins__ordered('>=', x, y)), a))))
+_cdy_t800 = ('and', (lambda _c, a: interp__VBool(cdy_rt.primitives.list_all(interp__truth, a))))
+_cdy_t801 = ('or', (lambda _c, a: interp__VBool(cdy_rt.primitives.list_any(interp__truth, a))))
+_cdy_t802 = ('not', (lambda _c, a: interp__VBool((not interp__truth(cdy_rt.primitives.at(a, 0))))))
+def _cdy_t773(_c: _cdy_Callable[[interp__Value, tuple[interp__Value, ...]], interp__Value], a: tuple[interp__Value, ...]) -> interp__Value:
     print(interp__str_of(cdy_rt.primitives.at(a, 0)))
     return interp__VUnit()
-_cdy_t789 = ('put-line', _cdy_t759)
-def _cdy_t760(_c: _cdy_Callable[[interp__Value, tuple[interp__Value, ...]], interp__Value], a: tuple[interp__Value, ...]) -> interp__Value:
+_cdy_t803 = ('put-line', _cdy_t773)
+def _cdy_t774(_c: _cdy_Callable[[interp__Value, tuple[interp__Value, ...]], interp__Value], a: tuple[interp__Value, ...]) -> interp__Value:
     cdy_rt.primitives.put_err(interp__str_of(cdy_rt.primitives.at(a, 0)))
     return interp__VUnit()
-_cdy_t790 = ('put-err', _cdy_t760)
-_cdy_t791 = ('text', (lambda _c, a: interp__VStr(interp_builtins__text_value(cdy_rt.primitives.at(a, 0)))))
-_cdy_t792 = ('show', (lambda _c, a: interp__VStr(interp_builtins__show_value(cdy_rt.primitives.at(a, 0)))))
-_cdy_t793 = ('slurp', (lambda _c, a: interp__VStr(cdy_rt.primitives.slurp(interp__str_of(cdy_rt.primitives.at(a, 0))))))
-def _cdy_t761(_c: _cdy_Callable[[interp__Value, tuple[interp__Value, ...]], interp__Value], a: tuple[interp__Value, ...]) -> interp__Value:
+_cdy_t804 = ('put-err', _cdy_t774)
+_cdy_t805 = ('text', (lambda _c, a: interp__VStr(interp_builtins__text_value(cdy_rt.primitives.at(a, 0)))))
+_cdy_t806 = ('show', (lambda _c, a: interp__VStr(interp_builtins__show_value(cdy_rt.primitives.at(a, 0)))))
+_cdy_t807 = ('slurp', (lambda _c, a: interp__VStr(cdy_rt.primitives.slurp(interp__str_of(cdy_rt.primitives.at(a, 0))))))
+def _cdy_t775(_c: _cdy_Callable[[interp__Value, tuple[interp__Value, ...]], interp__Value], a: tuple[interp__Value, ...]) -> interp__Value:
     cdy_rt.primitives.spit(interp__str_of(cdy_rt.primitives.at(a, 0)), interp__str_of(cdy_rt.primitives.at(a, 1)))
     return interp__VUnit()
-_cdy_t794 = ('spit', _cdy_t761)
-_cdy_t795 = ('file-exists', (lambda _c, a: interp__VBool(cdy_rt.primitives.file_exists(interp__str_of(cdy_rt.primitives.at(a, 0))))))
-def _cdy_t762(_c: _cdy_Callable[[interp__Value, tuple[interp__Value, ...]], interp__Value], a: tuple[interp__Value, ...]) -> interp__Value:
+_cdy_t808 = ('spit', _cdy_t775)
+_cdy_t809 = ('file-exists', (lambda _c, a: interp__VBool(cdy_rt.primitives.file_exists(interp__str_of(cdy_rt.primitives.at(a, 0))))))
+def _cdy_t776(_c: _cdy_Callable[[interp__Value, tuple[interp__Value, ...]], interp__Value], a: tuple[interp__Value, ...]) -> interp__Value:
     cdy_rt.primitives.make_dirs(interp__str_of(cdy_rt.primitives.at(a, 0)))
     return interp__VUnit()
-_cdy_t796 = ('make-dirs', _cdy_t762)
-_cdy_t797 = ('path-stem', (lambda _c, a: interp__VStr(cdy_rt.primitives.path_stem(interp__str_of(cdy_rt.primitives.at(a, 0))))))
-_cdy_t798 = ('path-dir', (lambda _c, a: interp__VStr(cdy_rt.primitives.path_dir(interp__str_of(cdy_rt.primitives.at(a, 0))))))
-_cdy_t799 = ('path-join', (lambda _c, a: interp__VStr(cdy_rt.primitives.path_join(interp__str_of(cdy_rt.primitives.at(a, 0)), interp__str_of(cdy_rt.primitives.at(a, 1))))))
-_cdy_t800 = ('path-resolve', (lambda _c, a: interp__VStr(cdy_rt.primitives.path_resolve(interp__str_of(cdy_rt.primitives.at(a, 0))))))
-_cdy_t801 = ('len', (lambda _c, a: interp__VInt(len(interp__list_of(cdy_rt.primitives.at(a, 0))))))
-_cdy_t802 = ('at', (lambda _c, a: interp_builtins__list_at(cdy_rt.primitives.at(a, 0), cdy_rt.primitives.at(a, 1))))
-_cdy_t803 = ('slice', (lambda _c, a: interp_builtins__list_slice(cdy_rt.primitives.at(a, 0), cdy_rt.primitives.at(a, 1), cdy_rt.primitives.at(a, 2))))
-_cdy_t804 = ('map', (lambda c, a: interp__VList(cdy_rt.primitives.list_map((lambda x: c(cdy_rt.primitives.at(a, 0), (x,))), interp__list_of(cdy_rt.primitives.at(a, 1))))))
-_cdy_t805 = ('filter', (lambda c, a: interp__VList(cdy_rt.primitives.list_filter((lambda x: interp_builtins__test(c, cdy_rt.primitives.at(a, 0), x)), interp__list_of(cdy_rt.primitives.at(a, 1))))))
-_cdy_t806 = ('fold', (lambda c, a: cdy_rt.primitives.list_fold((lambda acc, x: c(cdy_rt.primitives.at(a, 0), (acc, x))), cdy_rt.primitives.at(a, 1), interp__list_of(cdy_rt.primitives.at(a, 2)))))
-def _cdy_t764(c: _cdy_Callable[[interp__Value, tuple[interp__Value, ...]], interp__Value], a: tuple[interp__Value, ...]) -> interp__Value:
-    _cdy_t763 = cdy_rt.primitives.list_map_acc((lambda _cdy_s_240, x: interp_builtins__pair_of(c(cdy_rt.primitives.at(a, 0), (_cdy_s_240, x)))), cdy_rt.primitives.at(a, 1), interp__list_of(cdy_rt.primitives.at(a, 2)))
-    s = _cdy_t763[0]
-    ys = _cdy_t763[1]
+_cdy_t810 = ('make-dirs', _cdy_t776)
+_cdy_t811 = ('path-stem', (lambda _c, a: interp__VStr(cdy_rt.primitives.path_stem(interp__str_of(cdy_rt.primitives.at(a, 0))))))
+_cdy_t812 = ('path-dir', (lambda _c, a: interp__VStr(cdy_rt.primitives.path_dir(interp__str_of(cdy_rt.primitives.at(a, 0))))))
+_cdy_t813 = ('path-join', (lambda _c, a: interp__VStr(cdy_rt.primitives.path_join(interp__str_of(cdy_rt.primitives.at(a, 0)), interp__str_of(cdy_rt.primitives.at(a, 1))))))
+_cdy_t814 = ('path-resolve', (lambda _c, a: interp__VStr(cdy_rt.primitives.path_resolve(interp__str_of(cdy_rt.primitives.at(a, 0))))))
+_cdy_t815 = ('len', (lambda _c, a: interp__VInt(len(interp__list_of(cdy_rt.primitives.at(a, 0))))))
+_cdy_t816 = ('at', (lambda _c, a: interp_builtins__list_at(cdy_rt.primitives.at(a, 0), cdy_rt.primitives.at(a, 1))))
+_cdy_t817 = ('slice', (lambda _c, a: interp_builtins__list_slice(cdy_rt.primitives.at(a, 0), cdy_rt.primitives.at(a, 1), cdy_rt.primitives.at(a, 2))))
+_cdy_t818 = ('map', (lambda c, a: interp__VList(cdy_rt.primitives.list_map((lambda x: c(cdy_rt.primitives.at(a, 0), (x,))), interp__list_of(cdy_rt.primitives.at(a, 1))))))
+_cdy_t819 = ('filter', (lambda c, a: interp__VList(cdy_rt.primitives.list_filter((lambda x: interp_builtins__test(c, cdy_rt.primitives.at(a, 0), x)), interp__list_of(cdy_rt.primitives.at(a, 1))))))
+_cdy_t820 = ('fold', (lambda c, a: cdy_rt.primitives.list_fold((lambda acc, x: c(cdy_rt.primitives.at(a, 0), (acc, x))), cdy_rt.primitives.at(a, 1), interp__list_of(cdy_rt.primitives.at(a, 2)))))
+def _cdy_t778(c: _cdy_Callable[[interp__Value, tuple[interp__Value, ...]], interp__Value], a: tuple[interp__Value, ...]) -> interp__Value:
+    _cdy_t777 = cdy_rt.primitives.list_map_acc((lambda _cdy_s_240, x: interp_builtins__pair_of(c(cdy_rt.primitives.at(a, 0), (_cdy_s_240, x)))), cdy_rt.primitives.at(a, 1), interp__list_of(cdy_rt.primitives.at(a, 2)))
+    s = _cdy_t777[0]
+    ys = _cdy_t777[1]
     return interp__VTup((s, interp__VList(ys)))
-_cdy_t807 = ('map-acc', _cdy_t764)
-_cdy_t808 = ('any', (lambda c, a: interp__VBool(cdy_rt.primitives.list_any((lambda x: interp_builtins__test(c, cdy_rt.primitives.at(a, 0), x)), interp__list_of(cdy_rt.primitives.at(a, 1))))))
-_cdy_t809 = ('all', (lambda c, a: interp__VBool(cdy_rt.primitives.list_all((lambda x: interp_builtins__test(c, cdy_rt.primitives.at(a, 0), x)), interp__list_of(cdy_rt.primitives.at(a, 1))))))
-_cdy_t810 = ('find-index', (lambda c, a: interp__VInt(cdy_rt.primitives.list_find_index((lambda x: interp_builtins__test(c, cdy_rt.primitives.at(a, 0), x)), interp__list_of(cdy_rt.primitives.at(a, 1))))))
-_cdy_t811 = ('reverse', (lambda _c, a: interp__VList(cdy_rt.primitives.list_reverse(interp__list_of(cdy_rt.primitives.at(a, 0))))))
-_cdy_t812 = ('range', (lambda _c, a: interp__VList(cdy_rt.primitives.list_map((lambda n: interp__VInt(n)), cdy_rt.primitives.list_range(interp__int_of(cdy_rt.primitives.at(a, 0)), interp__int_of(cdy_rt.primitives.at(a, 1)))))))
-_cdy_t813 = ('take', (lambda _c, a: interp__VList(cdy_rt.primitives.list_take(interp__int_of(cdy_rt.primitives.at(a, 0)), interp__list_of(cdy_rt.primitives.at(a, 1))))))
-_cdy_t814 = ('drop', (lambda _c, a: interp__VList(cdy_rt.primitives.list_drop(interp__int_of(cdy_rt.primitives.at(a, 0)), interp__list_of(cdy_rt.primitives.at(a, 1))))))
-_cdy_t815 = ('concat', (lambda _c, a: interp__VList(cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map(interp__list_of, interp__list_of(cdy_rt.primitives.at(a, 0)))))))
-def _cdy_t767(_c: _cdy_Callable[[interp__Value, tuple[interp__Value, ...]], interp__Value], a: tuple[interp__Value, ...]) -> interp__Value:
-    def _cdy_t766(p: tuple[interp__Value, interp__Value]) -> interp__Value:
-        _cdy_t765 = p
-        x = _cdy_t765[0]
-        y = _cdy_t765[1]
+_cdy_t821 = ('map-acc', _cdy_t778)
+_cdy_t822 = ('any', (lambda c, a: interp__VBool(cdy_rt.primitives.list_any((lambda x: interp_builtins__test(c, cdy_rt.primitives.at(a, 0), x)), interp__list_of(cdy_rt.primitives.at(a, 1))))))
+_cdy_t823 = ('all', (lambda c, a: interp__VBool(cdy_rt.primitives.list_all((lambda x: interp_builtins__test(c, cdy_rt.primitives.at(a, 0), x)), interp__list_of(cdy_rt.primitives.at(a, 1))))))
+_cdy_t824 = ('find-index', (lambda c, a: interp__VInt(cdy_rt.primitives.list_find_index((lambda x: interp_builtins__test(c, cdy_rt.primitives.at(a, 0), x)), interp__list_of(cdy_rt.primitives.at(a, 1))))))
+_cdy_t825 = ('reverse', (lambda _c, a: interp__VList(cdy_rt.primitives.list_reverse(interp__list_of(cdy_rt.primitives.at(a, 0))))))
+_cdy_t826 = ('range', (lambda _c, a: interp__VList(cdy_rt.primitives.list_map((lambda n: interp__VInt(n)), cdy_rt.primitives.list_range(interp__int_of(cdy_rt.primitives.at(a, 0)), interp__int_of(cdy_rt.primitives.at(a, 1)))))))
+_cdy_t827 = ('take', (lambda _c, a: interp__VList(cdy_rt.primitives.list_take(interp__int_of(cdy_rt.primitives.at(a, 0)), interp__list_of(cdy_rt.primitives.at(a, 1))))))
+_cdy_t828 = ('drop', (lambda _c, a: interp__VList(cdy_rt.primitives.list_drop(interp__int_of(cdy_rt.primitives.at(a, 0)), interp__list_of(cdy_rt.primitives.at(a, 1))))))
+_cdy_t829 = ('concat', (lambda _c, a: interp__VList(cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map(interp__list_of, interp__list_of(cdy_rt.primitives.at(a, 0)))))))
+def _cdy_t781(_c: _cdy_Callable[[interp__Value, tuple[interp__Value, ...]], interp__Value], a: tuple[interp__Value, ...]) -> interp__Value:
+    def _cdy_t780(p: tuple[interp__Value, interp__Value]) -> interp__Value:
+        _cdy_t779 = p
+        x = _cdy_t779[0]
+        y = _cdy_t779[1]
         return interp__VTup((x, y))
-    return interp__VList(cdy_rt.primitives.list_map(_cdy_t766, cdy_rt.primitives.list_zip(interp__list_of(cdy_rt.primitives.at(a, 0)), interp__list_of(cdy_rt.primitives.at(a, 1)))))
-interp_builtins__BUILTINS: _cdy_Mapping[str, _cdy_Callable[[_cdy_Callable[[interp__Value, tuple[interp__Value, ...]], interp__Value], tuple[interp__Value, ...]], interp__Value]] = cdy_rt.primitives.map_from((_cdy_t768, _cdy_t769, _cdy_t770, _cdy_t771, _cdy_t772, _cdy_t773, _cdy_t774, _cdy_t775, _cdy_t776, _cdy_t777, _cdy_t778, _cdy_t779, _cdy_t780, _cdy_t781, _cdy_t782, _cdy_t783, _cdy_t784, _cdy_t785, _cdy_t786, _cdy_t787, _cdy_t788, _cdy_t789, _cdy_t790, _cdy_t791, _cdy_t792, _cdy_t793, _cdy_t794, _cdy_t795, _cdy_t796, _cdy_t797, _cdy_t798, _cdy_t799, _cdy_t800, _cdy_t801, _cdy_t802, _cdy_t803, _cdy_t804, _cdy_t805, _cdy_t806, _cdy_t807, _cdy_t808, _cdy_t809, _cdy_t810, _cdy_t811, _cdy_t812, _cdy_t813, _cdy_t814, _cdy_t815, ('zip', _cdy_t767), ('contains', (lambda _c, a: interp__VBool(cdy_rt.primitives.list_any((lambda y: (cdy_rt.primitives.at(a, 0) == y)), interp__list_of(cdy_rt.primitives.at(a, 1)))))), ('fail', (lambda _c, a: cdy_rt.primitives.fail(interp__str_of(cdy_rt.primitives.at(a, 0))))), ('math.sin', (lambda _c, a: interp__VDouble(math.sin(interp__double_of(cdy_rt.primitives.at(a, 0)))))), ('math.cos', (lambda _c, a: interp__VDouble(math.cos(interp__double_of(cdy_rt.primitives.at(a, 0)))))), ('math.tan', (lambda _c, a: interp__VDouble(math.tan(interp__double_of(cdy_rt.primitives.at(a, 0)))))), ('string.len', (lambda _c, a: interp__VInt(len(interp__str_of(cdy_rt.primitives.at(a, 0)))))), ('string.at', (lambda _c, a: interp_builtins__string_at(cdy_rt.primitives.at(a, 0), cdy_rt.primitives.at(a, 1)))), ('string.slice', (lambda _c, a: interp_builtins__string_slice(cdy_rt.primitives.at(a, 0), cdy_rt.primitives.at(a, 1), cdy_rt.primitives.at(a, 2)))), ('string.contains', (lambda _c, a: interp__VBool(cdy_rt.primitives.str_contains(interp__str_of(cdy_rt.primitives.at(a, 0)), interp__str_of(cdy_rt.primitives.at(a, 1)))))), ('string.starts-with', (lambda _c, a: interp__VBool(cdy_rt.primitives.starts_with(interp__str_of(cdy_rt.primitives.at(a, 0)), interp__str_of(cdy_rt.primitives.at(a, 1)))))), ('string.ends-with', (lambda _c, a: interp__VBool(cdy_rt.primitives.ends_with(interp__str_of(cdy_rt.primitives.at(a, 0)), interp__str_of(cdy_rt.primitives.at(a, 1)))))), ('string.split', (lambda _c, a: interp_builtins__strs(cdy_rt.primitives.split(interp__str_of(cdy_rt.primitives.at(a, 0)), interp__str_of(cdy_rt.primitives.at(a, 1)))))), ('string.join', (lambda _c, a: interp__VStr(cdy_rt.primitives.join(cdy_rt.primitives.list_map(interp__str_of, interp__list_of(cdy_rt.primitives.at(a, 0))), interp__str_of(cdy_rt.primitives.at(a, 1)))))), ('string.repeat', (lambda _c, a: interp__VStr(cdy_rt.primitives.repeat(interp__str_of(cdy_rt.primitives.at(a, 0)), interp__int_of(cdy_rt.primitives.at(a, 1)))))), ('string.replace', (lambda _c, a: interp__VStr(cdy_rt.primitives.replace(interp__str_of(cdy_rt.primitives.at(a, 0)), interp__str_of(cdy_rt.primitives.at(a, 1)), interp__str_of(cdy_rt.primitives.at(a, 2)))))), ('string.to-int', (lambda _c, a: interp__VInt(cdy_rt.primitives.to_int(interp__str_of(cdy_rt.primitives.at(a, 0)))))), ('string.to-long', (lambda _c, a: interp__VLong(cdy_rt.primitives.to_long(interp__str_of(cdy_rt.primitives.at(a, 0)))))), ('string.to-float', (lambda _c, a: interp__VDouble(cdy_rt.primitives.to_float(interp__str_of(cdy_rt.primitives.at(a, 0)))))), ('string.is-decimal', (lambda _c, a: interp__VBool(cdy_rt.primitives.is_decimal(interp__str_of(cdy_rt.primitives.at(a, 0)))))), ('string.code', (lambda _c, a: interp__VInt(cdy_rt.primitives.code(interp__str_of(cdy_rt.primitives.at(a, 0)))))), ('string.hex-char', (lambda _c, a: interp__VStr(cdy_rt.primitives.hex_char(interp__str_of(cdy_rt.primitives.at(a, 0)))))), ('string.is-space', (lambda _c, a: interp__VBool(cdy_rt.primitives.isspace(interp__str_of(cdy_rt.primitives.at(a, 0)))))), ('map.at', (lambda _c, a: interp_builtins__map_at(interp__map_of(cdy_rt.primitives.at(a, 0)), cdy_rt.primitives.at(a, 1)))), ('map.has', (lambda _c, a: interp__VBool(cdy_rt.primitives.map_has(interp__map_of(cdy_rt.primitives.at(a, 0)), cdy_rt.primitives.at(a, 1))))), ('map.set', (lambda _c, a: interp__VMap(cdy_rt.primitives.map_set(interp__map_of(cdy_rt.primitives.at(a, 0)), cdy_rt.primitives.at(a, 1), cdy_rt.primitives.at(a, 2))))), ('map.keys', (lambda _c, a: interp__VList(cdy_rt.primitives.map_keys(interp__map_of(cdy_rt.primitives.at(a, 0)))))), ('map.from', (lambda _c, a: interp__VMap(cdy_rt.primitives.map_from(cdy_rt.primitives.list_map(interp_builtins__pair_of, interp__list_of(cdy_rt.primitives.at(a, 0))))))), ('map.size', (lambda _c, a: interp__VInt(len(interp__map_of(cdy_rt.primitives.at(a, 0))))))))
+    return interp__VList(cdy_rt.primitives.list_map(_cdy_t780, cdy_rt.primitives.list_zip(interp__list_of(cdy_rt.primitives.at(a, 0)), interp__list_of(cdy_rt.primitives.at(a, 1)))))
+interp_builtins__BUILTINS: _cdy_Mapping[str, _cdy_Callable[[_cdy_Callable[[interp__Value, tuple[interp__Value, ...]], interp__Value], tuple[interp__Value, ...]], interp__Value]] = cdy_rt.primitives.map_from((_cdy_t782, _cdy_t783, _cdy_t784, _cdy_t785, _cdy_t786, _cdy_t787, _cdy_t788, _cdy_t789, _cdy_t790, _cdy_t791, _cdy_t792, _cdy_t793, _cdy_t794, _cdy_t795, _cdy_t796, _cdy_t797, _cdy_t798, _cdy_t799, _cdy_t800, _cdy_t801, _cdy_t802, _cdy_t803, _cdy_t804, _cdy_t805, _cdy_t806, _cdy_t807, _cdy_t808, _cdy_t809, _cdy_t810, _cdy_t811, _cdy_t812, _cdy_t813, _cdy_t814, _cdy_t815, _cdy_t816, _cdy_t817, _cdy_t818, _cdy_t819, _cdy_t820, _cdy_t821, _cdy_t822, _cdy_t823, _cdy_t824, _cdy_t825, _cdy_t826, _cdy_t827, _cdy_t828, _cdy_t829, ('zip', _cdy_t781), ('contains', (lambda _c, a: interp__VBool(cdy_rt.primitives.list_any((lambda y: (cdy_rt.primitives.at(a, 0) == y)), interp__list_of(cdy_rt.primitives.at(a, 1)))))), ('fail', (lambda _c, a: cdy_rt.primitives.fail(interp__str_of(cdy_rt.primitives.at(a, 0))))), ('math.sin', (lambda _c, a: interp__VDouble(math.sin(interp__double_of(cdy_rt.primitives.at(a, 0)))))), ('math.cos', (lambda _c, a: interp__VDouble(math.cos(interp__double_of(cdy_rt.primitives.at(a, 0)))))), ('math.tan', (lambda _c, a: interp__VDouble(math.tan(interp__double_of(cdy_rt.primitives.at(a, 0)))))), ('string.len', (lambda _c, a: interp__VInt(len(interp__str_of(cdy_rt.primitives.at(a, 0)))))), ('string.at', (lambda _c, a: interp_builtins__string_at(cdy_rt.primitives.at(a, 0), cdy_rt.primitives.at(a, 1)))), ('string.slice', (lambda _c, a: interp_builtins__string_slice(cdy_rt.primitives.at(a, 0), cdy_rt.primitives.at(a, 1), cdy_rt.primitives.at(a, 2)))), ('string.contains', (lambda _c, a: interp__VBool(cdy_rt.primitives.str_contains(interp__str_of(cdy_rt.primitives.at(a, 0)), interp__str_of(cdy_rt.primitives.at(a, 1)))))), ('string.starts-with', (lambda _c, a: interp__VBool(cdy_rt.primitives.starts_with(interp__str_of(cdy_rt.primitives.at(a, 0)), interp__str_of(cdy_rt.primitives.at(a, 1)))))), ('string.ends-with', (lambda _c, a: interp__VBool(cdy_rt.primitives.ends_with(interp__str_of(cdy_rt.primitives.at(a, 0)), interp__str_of(cdy_rt.primitives.at(a, 1)))))), ('string.split', (lambda _c, a: interp_builtins__strs(cdy_rt.primitives.split(interp__str_of(cdy_rt.primitives.at(a, 0)), interp__str_of(cdy_rt.primitives.at(a, 1)))))), ('string.join', (lambda _c, a: interp__VStr(cdy_rt.primitives.join(cdy_rt.primitives.list_map(interp__str_of, interp__list_of(cdy_rt.primitives.at(a, 0))), interp__str_of(cdy_rt.primitives.at(a, 1)))))), ('string.repeat', (lambda _c, a: interp__VStr(cdy_rt.primitives.repeat(interp__str_of(cdy_rt.primitives.at(a, 0)), interp__int_of(cdy_rt.primitives.at(a, 1)))))), ('string.replace', (lambda _c, a: interp__VStr(cdy_rt.primitives.replace(interp__str_of(cdy_rt.primitives.at(a, 0)), interp__str_of(cdy_rt.primitives.at(a, 1)), interp__str_of(cdy_rt.primitives.at(a, 2)))))), ('string.to-int', (lambda _c, a: interp__VInt(cdy_rt.primitives.to_int(interp__str_of(cdy_rt.primitives.at(a, 0)))))), ('string.to-long', (lambda _c, a: interp__VLong(cdy_rt.primitives.to_long(interp__str_of(cdy_rt.primitives.at(a, 0)))))), ('string.to-float', (lambda _c, a: interp__VDouble(cdy_rt.primitives.to_float(interp__str_of(cdy_rt.primitives.at(a, 0)))))), ('string.is-decimal', (lambda _c, a: interp__VBool(cdy_rt.primitives.is_decimal(interp__str_of(cdy_rt.primitives.at(a, 0)))))), ('string.code', (lambda _c, a: interp__VInt(cdy_rt.primitives.code(interp__str_of(cdy_rt.primitives.at(a, 0)))))), ('string.hex-char', (lambda _c, a: interp__VStr(cdy_rt.primitives.hex_char(interp__str_of(cdy_rt.primitives.at(a, 0)))))), ('string.is-space', (lambda _c, a: interp__VBool(cdy_rt.primitives.isspace(interp__str_of(cdy_rt.primitives.at(a, 0)))))), ('map.at', (lambda _c, a: interp_builtins__map_at(interp__map_of(cdy_rt.primitives.at(a, 0)), cdy_rt.primitives.at(a, 1)))), ('map.has', (lambda _c, a: interp__VBool(cdy_rt.primitives.map_has(interp__map_of(cdy_rt.primitives.at(a, 0)), cdy_rt.primitives.at(a, 1))))), ('map.set', (lambda _c, a: interp__VMap(cdy_rt.primitives.map_set(interp__map_of(cdy_rt.primitives.at(a, 0)), cdy_rt.primitives.at(a, 1), cdy_rt.primitives.at(a, 2))))), ('map.keys', (lambda _c, a: interp__VList(cdy_rt.primitives.map_keys(interp__map_of(cdy_rt.primitives.at(a, 0)))))), ('map.from', (lambda _c, a: interp__VMap(cdy_rt.primitives.map_from(cdy_rt.primitives.list_map(interp_builtins__pair_of, interp__list_of(cdy_rt.primitives.at(a, 0))))))), ('map.size', (lambda _c, a: interp__VInt(len(interp__map_of(cdy_rt.primitives.at(a, 0))))))))
 interp_builtins__MACRO_BUILTINS: _cdy_Mapping[str, _cdy_Callable[[_cdy_Callable[[interp__Value, tuple[interp__Value, ...]], interp__Value], tuple[interp__Value, ...]], interp__Value]] = cdy_rt.primitives.map_set(interp_builtins__BUILTINS, 'translator.fresh-name', (lambda _c, a: interp__VStr(cdy_rt.primitives.fresh_name(interp__str_of(cdy_rt.primitives.at(a, 0))))))
 
 def interp_macros__macro_runner(tops: tuple[core__Top, ...]) -> _cdy_Callable[[str], _cdy_Callable[[tuple[form__Form, ...]], form__Form]]:
@@ -11214,46 +11362,46 @@ def interp_macros__pos_value(module: str, p: form__Pos) -> interp__Value:
 
 def interp_macros__form_value(module: str, f: form__Form) -> interp__Value:
     at_pos: _cdy_Callable[[str, str, interp__Value], interp__Value] = (lambda _cdy_name_9, field, v: interp__VRec(module, _cdy_name_9, ((field, v), ('pos', interp_macros__pos_value(module, form__form_pos(f))))))
-    _cdy_t816: object = f
-    if isinstance(_cdy_t816, form__Sym):
-        name = _cdy_t816.name
+    _cdy_t830: object = f
+    if isinstance(_cdy_t830, form__Sym):
+        name = _cdy_t830.name
         return at_pos('Sym', 'name', interp__VStr(name))
-    elif isinstance(_cdy_t816, form__Lst):
-        items = _cdy_t816.items
+    elif isinstance(_cdy_t830, form__Lst):
+        items = _cdy_t830.items
         return at_pos('Lst', 'items', interp__VList(cdy_rt.primitives.list_map((lambda i: interp_macros__form_value(module, i)), items)))
-    elif isinstance(_cdy_t816, form__Txt):
-        s = _cdy_t816.val
+    elif isinstance(_cdy_t830, form__Txt):
+        s = _cdy_t830.val
         return at_pos('Txt', 'val', interp__VStr(s))
-    elif isinstance(_cdy_t816, form__IntLit):
-        n = _cdy_t816.val
+    elif isinstance(_cdy_t830, form__IntLit):
+        n = _cdy_t830.val
         return at_pos('IntLit', 'val', interp__VInt(n))
-    elif isinstance(_cdy_t816, form__LongLit):
-        _cdy_n_18 = _cdy_t816.val
+    elif isinstance(_cdy_t830, form__LongLit):
+        _cdy_n_18 = _cdy_t830.val
         return at_pos('LongLit', 'val', interp__VLong(_cdy_n_18))
-    elif isinstance(_cdy_t816, form__ByteLit):
-        _cdy_n_19 = _cdy_t816.val
+    elif isinstance(_cdy_t830, form__ByteLit):
+        _cdy_n_19 = _cdy_t830.val
         return at_pos('ByteLit', 'val', interp__VByte(_cdy_n_19))
-    elif isinstance(_cdy_t816, form__FloatLit):
-        x = _cdy_t816.val
+    elif isinstance(_cdy_t830, form__FloatLit):
+        x = _cdy_t830.val
         return at_pos('FloatLit', 'val', interp__VFloat(x))
-    elif isinstance(_cdy_t816, form__DoubleLit):
-        _cdy_x_21 = _cdy_t816.val
+    elif isinstance(_cdy_t830, form__DoubleLit):
+        _cdy_x_21 = _cdy_t830.val
         return at_pos('DoubleLit', 'val', interp__VDouble(_cdy_x_21))
-    elif isinstance(_cdy_t816, form__CharLit):
-        c = _cdy_t816.val
+    elif isinstance(_cdy_t830, form__CharLit):
+        c = _cdy_t830.val
         return at_pos('CharLit', 'val', interp__VChar(c))
     else:
-        assert isinstance(_cdy_t816, form__BoolLit)
-        b = _cdy_t816.val
+        assert isinstance(_cdy_t830, form__BoolLit)
+        b = _cdy_t830.val
         return at_pos('BoolLit', 'val', interp__VBool(b))
 
 def interp_macros__value_pos(v: interp__Value) -> form__Pos:
     return form__Pos(interp__str_of(interp__field_of(v, 'file')), interp__int_of(interp__field_of(v, 'line')), interp__int_of(interp__field_of(v, 'col')))
 
 def interp_macros__value_form(v: interp__Value) -> form__Form:
-    _cdy_t817: object = v
-    if isinstance(_cdy_t817, interp__VRec):
-        name = _cdy_t817.name
+    _cdy_t831: object = v
+    if isinstance(_cdy_t831, interp__VRec):
+        name = _cdy_t831.name
         pos = interp_macros__value_pos(interp__field_of(v, 'pos'))
         if (name == 'Sym'):
             return form__Sym(interp__str_of(interp__field_of(v, 'name')), pos)
@@ -11391,39 +11539,39 @@ cdy_rt.primitives.register_type(spec_runner__Example, 'Example', (), ('String', 
 spec_runner__PAIRS: tuple[tuple[str, str], ...] = (('candy run', 'run'), ('candy error', 'error'), ('candy panic', 'panic'))
 
 def spec_runner__pair_kind(info: str) -> str:
-    _cdy_t820 = (lambda k: (k != ''))
-    def _cdy_t819(p: tuple[str, str]) -> str:
-        _cdy_t818 = p
-        i = _cdy_t818[0]
-        k = _cdy_t818[1]
+    _cdy_t834 = (lambda k: (k != ''))
+    def _cdy_t833(p: tuple[str, str]) -> str:
+        _cdy_t832 = p
+        i = _cdy_t832[0]
+        k = _cdy_t832[1]
         if (i == info):
             return k
         else:
             return ''
-    return prelude__with_default('', prelude__find(_cdy_t820, cdy_rt.primitives.list_map(_cdy_t819, spec_runner__PAIRS)))
+    return prelude__with_default('', prelude__find(_cdy_t834, cdy_rt.primitives.list_map(_cdy_t833, spec_runner__PAIRS)))
 
 def spec_runner__examples(text: str, name: str) -> tuple[spec_runner__Example, ...]:
     all_ = spec_runner__blocks(text)
-    _cdy_t821 = cdy_rt.primitives.list_fold((lambda acc, b: spec_runner__example_step(acc, b, name)), (spec_runner__NO_EXAMPLES, spec_runner__NO_BLOCK), all_)
-    found = _cdy_t821[0]
-    pending = _cdy_t821[1]
-    _cdy_t822 = pending
-    if isinstance(_cdy_t822, prelude__Some):
-        p: spec_runner__Block = _cdy_t822.v
+    _cdy_t835 = cdy_rt.primitives.list_fold((lambda acc, b: spec_runner__example_step(acc, b, name)), (spec_runner__NO_EXAMPLES, spec_runner__NO_BLOCK), all_)
+    found = _cdy_t835[0]
+    pending = _cdy_t835[1]
+    _cdy_t836 = pending
+    if isinstance(_cdy_t836, prelude__Some):
+        p: spec_runner__Block = _cdy_t836.v
         return cdy_rt.primitives.fail((name + ':' + str(p.line) + ': ' + p.info + ' at the end, with no expect'))
-    elif isinstance(_cdy_t822, prelude__None):
+    elif isinstance(_cdy_t836, prelude__None):
         return found
 spec_runner__NO_EXAMPLES: tuple[spec_runner__Example, ...] = ()
 spec_runner__NO_BLOCK: prelude__Maybe[spec_runner__Block] = prelude__None()
 
 def spec_runner__example_step(acc: tuple[tuple[spec_runner__Example, ...], prelude__Maybe[spec_runner__Block]], b: spec_runner__Block, name: str) -> tuple[tuple[spec_runner__Example, ...], prelude__Maybe[spec_runner__Block]]:
-    _cdy_t823 = acc
-    found = _cdy_t823[0]
-    pending = _cdy_t823[1]
+    _cdy_t837 = acc
+    found = _cdy_t837[0]
+    pending = _cdy_t837[1]
     info = b.info
-    _cdy_t824 = pending
-    if isinstance(_cdy_t824, prelude__Some):
-        p: spec_runner__Block = _cdy_t824.v
+    _cdy_t838 = pending
+    if isinstance(_cdy_t838, prelude__Some):
+        p: spec_runner__Block = _cdy_t838.v
         kind = spec_runner__pair_kind(p.info)
         want = ('expect' if (kind == 'run') else ('expect-' + kind))
         if (info != want):
@@ -11431,7 +11579,7 @@ def spec_runner__example_step(acc: tuple[tuple[spec_runner__Example, ...], prelu
         else:
             expected = (b.text if (kind == 'run') else string__trim(b.text))
             return ((found + (spec_runner__Example(kind, p.text, expected, p.line),)), prelude__None())
-    elif isinstance(_cdy_t824, prelude__None):
+    elif isinstance(_cdy_t838, prelude__None):
         if (spec_runner__pair_kind(info) != ''):
             return (found, prelude__Some(b))
         elif cdy_rt.primitives.list_contains(info, ('expect', 'expect-error', 'expect-panic')):
@@ -11486,26 +11634,26 @@ def spec_runner__check_example(r: spec_runner__Runner, ex: spec_runner__Example)
     elif (kind == 'error'):
         return spec_runner__check_error(translator__catch_panic((lambda _: r.translate(source))), expected)
     else:
-        _cdy_t825 = translator__catch_panic((lambda _: r.translate(source)))
-        if isinstance(_cdy_t825, prelude__Ok):
+        _cdy_t839 = translator__catch_panic((lambda _: r.translate(source)))
+        if isinstance(_cdy_t839, prelude__Ok):
             return prelude__None()
-        elif isinstance(_cdy_t825, prelude__Err):
-            msg: str = _cdy_t825.err
+        elif isinstance(_cdy_t839, prelude__Err):
+            msg: str = _cdy_t839.err
             return prelude__Some(("the setup doesn't translate: " + msg))
 
 def spec_runner__run_on(r: spec_runner__Runner, source: str) -> tuple[prelude__Result[int, str], str]:
     return cdy_rt.primitives.capture_output((lambda _: translator__catch_panic((lambda _cdy___94: r.interpret(source)))))
 
 def spec_runner__check_run(done: tuple[prelude__Result[int, str], str], expected: str) -> prelude__Maybe[str]:
-    _cdy_t826 = done
-    result = _cdy_t826[0]
-    out = _cdy_t826[1]
-    _cdy_t827 = result
-    if isinstance(_cdy_t827, prelude__Err):
-        msg: str = _cdy_t827.err
+    _cdy_t840 = done
+    result = _cdy_t840[0]
+    out = _cdy_t840[1]
+    _cdy_t841 = result
+    if isinstance(_cdy_t841, prelude__Err):
+        msg: str = _cdy_t841.err
         return prelude__Some(('it panicked: candy: ' + msg))
-    elif isinstance(_cdy_t827, prelude__Ok):
-        status: int = _cdy_t827.v
+    elif isinstance(_cdy_t841, prelude__Ok):
+        status: int = _cdy_t841.v
         if (status != 0):
             return prelude__Some(('its status was ' + str(status)))
         elif (out != expected):
@@ -11514,45 +11662,45 @@ def spec_runner__check_run(done: tuple[prelude__Result[int, str], str], expected
             return prelude__None()
 
 def spec_runner__check_panic(done: tuple[prelude__Result[int, str], str], expected: str) -> prelude__Maybe[str]:
-    _cdy_t828 = done
-    result = _cdy_t828[0]
-    _out = _cdy_t828[1]
-    _cdy_t829 = result
-    if isinstance(_cdy_t829, prelude__Ok):
+    _cdy_t842 = done
+    result = _cdy_t842[0]
+    _out = _cdy_t842[1]
+    _cdy_t843 = result
+    if isinstance(_cdy_t843, prelude__Ok):
         return prelude__Some(("it didn't panic; expected: " + expected))
-    elif isinstance(_cdy_t829, prelude__Err):
-        msg: str = _cdy_t829.err
+    elif isinstance(_cdy_t843, prelude__Err):
+        msg: str = _cdy_t843.err
         if cdy_rt.primitives.str_contains(expected, ('candy: ' + msg)):
             return prelude__None()
         else:
             return prelude__Some(('it panicked with: candy: ' + msg + '\nexpected: ' + expected))
 
 def spec_runner__check_error(result: prelude__Result[str, str], expected: str) -> prelude__Maybe[str]:
-    _cdy_t830 = result
-    if isinstance(_cdy_t830, prelude__Ok):
+    _cdy_t844 = result
+    if isinstance(_cdy_t844, prelude__Ok):
         return prelude__Some(('it translated; expected: ' + expected))
-    elif isinstance(_cdy_t830, prelude__Err):
-        msg: str = _cdy_t830.err
+    elif isinstance(_cdy_t844, prelude__Err):
+        msg: str = _cdy_t844.err
         if cdy_rt.primitives.str_contains(expected, msg):
             return prelude__None()
         else:
             return prelude__Some(('its error was: ' + msg + '\nexpected: ' + expected))
 
 def spec_runner__check_text(r: spec_runner__Runner, text: str, name: str) -> tuple[int, tuple[str, ...]]:
-    _cdy_t831 = translator__catch_panic((lambda _: spec_runner__examples(text, name)))
-    if isinstance(_cdy_t831, prelude__Err):
-        msg: str = _cdy_t831.err
+    _cdy_t845 = translator__catch_panic((lambda _: spec_runner__examples(text, name)))
+    if isinstance(_cdy_t845, prelude__Err):
+        msg: str = _cdy_t845.err
         return (0, (msg,))
-    elif isinstance(_cdy_t831, prelude__Ok):
-        exs: tuple[spec_runner__Example, ...] = _cdy_t831.v
+    elif isinstance(_cdy_t845, prelude__Ok):
+        exs: tuple[spec_runner__Example, ...] = _cdy_t845.v
         return (len(exs), cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map((lambda ex: spec_runner__failure_lines(name, ex, spec_runner__check_example(r, ex))), exs)))
 
 def spec_runner__failure_lines(name: str, ex: spec_runner__Example, found: prelude__Maybe[str]) -> tuple[str, ...]:
-    _cdy_t832 = found
-    if isinstance(_cdy_t832, prelude__None):
+    _cdy_t846 = found
+    if isinstance(_cdy_t846, prelude__None):
         return ()
-    elif isinstance(_cdy_t832, prelude__Some):
-        what: str = _cdy_t832.v
+    elif isinstance(_cdy_t846, prelude__Some):
+        what: str = _cdy_t846.v
         indented = cdy_rt.primitives.join(cdy_rt.primitives.split(what, '\n'), '\n    ')
         return ((name + ':' + str(ex.line) + ': ' + ex.kind + ': ' + indented),)
 
@@ -11561,17 +11709,17 @@ def spec_runner__check_file(r: spec_runner__Runner, _cdy_path_122: str) -> tuple
 
 def spec_runner__run_files(r: spec_runner__Runner, paths: tuple[str, ...]) -> int:
     checked = cdy_rt.primitives.list_map((lambda p: spec_runner__check_file(r, p)), paths)
-    def _cdy_t834(n: int, c: tuple[int, tuple[str, ...]]) -> int:
-        _cdy_t833 = c
-        k = _cdy_t833[0]
+    def _cdy_t848(n: int, c: tuple[int, tuple[str, ...]]) -> int:
+        _cdy_t847 = c
+        k = _cdy_t847[0]
         return cdy_rt.primitives.int_add(n, k)
-    count = cdy_rt.primitives.list_fold(_cdy_t834, 0, checked)
-    def _cdy_t836(c: tuple[int, tuple[str, ...]]) -> tuple[str, ...]:
-        _cdy_t835 = c
-        _k = _cdy_t835[0]
-        fs = _cdy_t835[1]
+    count = cdy_rt.primitives.list_fold(_cdy_t848, 0, checked)
+    def _cdy_t850(c: tuple[int, tuple[str, ...]]) -> tuple[str, ...]:
+        _cdy_t849 = c
+        _k = _cdy_t849[0]
+        fs = _cdy_t849[1]
         return fs
-    failed = cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map(_cdy_t836, checked))
+    failed = cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map(_cdy_t850, checked))
     if (len(failed) > 0):
         print(cdy_rt.primitives.join(failed, '\n'))
     print(('spec: ' + str(len(paths)) + ' files, ' + str(count) + ' examples, ' + str(len(failed)) + ' failed'))
@@ -11620,7 +11768,7 @@ def macro_imports(form: core__Exports, translator: core__Exports) -> tuple[core_
     return (core__Import(form, form__NOWHERE, prelude__None()), core__Import(translator, form__NOWHERE, prelude__None()), core__Import(declaration_exports('string'), form__NOWHERE, prelude__Some(())))
 
 def load_macro_file(builtins: _cdy_Mapping[str, core__Builtin], base: MacroBase) -> _cdy_Callable[[str, expand__Expander, tuple[str, ...]], tuple[expand__MacroFile, expand__Expander]]:
-    def _cdy_t837(_cdy_path_20: str, ex: expand__Expander, loading: tuple[str, ...]) -> tuple[expand__MacroFile, expand__Expander]:
+    def _cdy_t851(_cdy_path_20: str, ex: expand__Expander, loading: tuple[str, ...]) -> tuple[expand__MacroFile, expand__Expander]:
         key = cdy_rt.primitives.path_resolve(_cdy_path_20)
         base_seen = keys_seen(base.modules, {})
         p = expand__run_module(key, read__read_source(_cdy_path_20, cdy_rt.primitives.slurp(_cdy_path_20)), cdy_rt.primitives.path_dir(_cdy_path_20), (), True, loading, expand__Reading((), base_seen, ex))
@@ -11640,13 +11788,13 @@ def load_macro_file(builtins: _cdy_Mapping[str, core__Builtin], base: MacroBase)
         all_ = add_loaded(mine, deps)
         run = load_macro_tops(builtins, (base.modules + all_), ())
         return (expand__MacroFile(key, expand__macro_list(p.defs, (lambda name: run(core__global_key(stem, name)))), all_, module_uses(ready)), ex2)
-    return _cdy_t837
+    return _cdy_t851
 
 def module_uses(ready: tuple[expand__Ready, ...]) -> tuple[tuple[str, str], ...]:
-    def _cdy_t838(r: expand__Ready) -> tuple[str, str]:
+    def _cdy_t852(r: expand__Ready) -> tuple[str, str]:
         m = r.module
         return (m.stem, m.path)
-    return cdy_rt.primitives.list_map(_cdy_t838, ready)
+    return cdy_rt.primitives.list_map(_cdy_t852, ready)
 
 def keys_seen(loaded: tuple[expand__Loaded, ...], start: _cdy_Mapping[str, bool]) -> _cdy_Mapping[str, bool]:
     return cdy_rt.primitives.list_fold((lambda m, l: cdy_rt.primitives.map_set(m, l.key, True)), start, loaded)
@@ -11656,24 +11804,28 @@ def macro_module(r: expand__Ready, base: MacroBase, by_key: _cdy_Mapping[str, co
     macros = r.macros
     return expand__Loaded(m.key, r.exports, core__analyse_module(r.forms, r.exports, (imported(m.imports, by_key) + implicit_imports(base, m.imports, by_key)), {}, builtins, macros, True, ''))
 
-def load_own_macros(builtins: _cdy_Mapping[str, core__Builtin], base: MacroBase) -> _cdy_Callable[[tuple[form__Form, ...], tuple[expand__MacroFile, ...]], _cdy_Callable[[str], _cdy_Callable[[tuple[form__Form, ...]], form__Form]]]:
-    def _cdy_t839(forms: tuple[form__Form, ...], files: tuple[expand__MacroFile, ...]) -> _cdy_Callable[[str], _cdy_Callable[[tuple[form__Form, ...]], form__Form]]:
+def load_own_macros(builtins: _cdy_Mapping[str, core__Builtin], base: MacroBase) -> _cdy_Callable[[tuple[form__Form, ...], tuple[expand__MacroFile, ...], tuple[str, ...]], _cdy_Callable[[str], _cdy_Callable[[tuple[form__Form, ...]], form__Form]]]:
+    def _cdy_t853(forms: tuple[form__Form, ...], files: tuple[expand__MacroFile, ...], run_time: tuple[str, ...]) -> _cdy_Callable[[str], _cdy_Callable[[tuple[form__Form, ...]], form__Form]]:
         deps = add_loaded(cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map((lambda f: f.modules), files)), ())
         prelude = cdy_rt.primitives.at(base.modules, 0).exports
         imports = ((core__Import(prelude, form__NOWHERE, prelude__None()),) + base.imports + file_imports(files))
-        return load_macro_tops(builtins, (base.modules + deps), core__analyse_module(forms, core__module_exports(forms, ''), imports, {}, builtins, {}, True, ''))
-    return _cdy_t839
+        return load_macro_tops(builtins, (base.modules + deps), core__analyse_module(forms, core__module_exports(forms, ''), imports, run_time_elsewhere(run_time), builtins, {}, True, ''))
+    return _cdy_t853
+
+def run_time_elsewhere(run_time: tuple[str, ...]) -> _cdy_Mapping[str, str]:
+    return cdy_rt.primitives.list_fold((lambda m, n: cdy_rt.primitives.map_set(m, n, core__RUN_TIME)), NO_ELSEWHERE, run_time)
+NO_ELSEWHERE: _cdy_Mapping[str, str] = {}
 
 def load_macro_tops(builtins: _cdy_Mapping[str, core__Builtin], loaded: tuple[expand__Loaded, ...], tops: tuple[core__Top, ...]) -> _cdy_Callable[[str], _cdy_Callable[[tuple[form__Form, ...]], form__Form]]:
     return interp_macros__macro_runner(elaborate__elaborate(check__type_check((cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map((lambda l: l.tops), loaded)) + tops), builtins)))
 
 def add_loaded(loaded: tuple[expand__Loaded, ...], start: tuple[expand__Loaded, ...]) -> tuple[expand__Loaded, ...]:
-    def _cdy_t840(acc: tuple[expand__Loaded, ...], l: expand__Loaded) -> tuple[expand__Loaded, ...]:
+    def _cdy_t854(acc: tuple[expand__Loaded, ...], l: expand__Loaded) -> tuple[expand__Loaded, ...]:
         if cdy_rt.primitives.list_any((lambda m: (m.key == l.key)), acc):
             return acc
         else:
             return (acc + (l,))
-    return cdy_rt.primitives.list_fold(_cdy_t840, start, loaded)
+    return cdy_rt.primitives.list_fold(_cdy_t854, start, loaded)
 
 def loaded_exports(loaded: tuple[expand__Loaded, ...], start: _cdy_Mapping[str, core__Exports]) -> _cdy_Mapping[str, core__Exports]:
     return cdy_rt.primitives.list_fold((lambda m, l: cdy_rt.primitives.map_set(m, l.key, l.exports)), start, loaded)
@@ -11683,10 +11835,10 @@ def implicit_imports(base: MacroBase, imps: tuple[include__Imp, ...], by_key: _c
     return cdy_rt.primitives.list_filter((lambda i: (not cdy_rt.primitives.list_contains(i.exports.stem, stems))), base.imports)
 
 def file_imports(files: tuple[expand__MacroFile, ...]) -> tuple[core__Import, ...]:
-    def _cdy_t841(f: expand__MacroFile) -> core__Import:
+    def _cdy_t855(f: expand__MacroFile) -> core__Import:
         modules = f.modules
         return core__Import(cdy_rt.primitives.at(modules, cdy_rt.primitives.int_sub(len(modules), 1)).exports, form__NOWHERE, prelude__None())
-    return cdy_rt.primitives.list_map(_cdy_t841, files)
+    return cdy_rt.primitives.list_map(_cdy_t855, files)
 
 def program_tops(ready: tuple[expand__Ready, ...], builtins: _cdy_Mapping[str, core__Builtin]) -> tuple[core__Top, ...]:
     return analyse_modules(ready, exports_by_key(ready), core__elsewhere_names(exports_of(ready)), builtins)
@@ -11698,56 +11850,83 @@ def exports_of(ready: tuple[expand__Ready, ...]) -> tuple[core__Exports, ...]:
     return cdy_rt.primitives.list_map((lambda r: r.exports), ready)
 
 def analyse_modules(ready: tuple[expand__Ready, ...], by_key: _cdy_Mapping[str, core__Exports], elsewhere: _cdy_Mapping[str, str], builtins: _cdy_Mapping[str, core__Builtin]) -> tuple[core__Top, ...]:
-    def _cdy_t842(r: expand__Ready) -> tuple[core__Top, ...]:
+    def _cdy_t856(r: expand__Ready) -> tuple[core__Top, ...]:
         macros = r.macros
         return core__analyse_module(r.forms, r.exports, imported(r.module.imports, by_key), elsewhere, builtins, macros, False, '')
-    return cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map(_cdy_t842, ready))
+    return cdy_rt.primitives.list_concat(cdy_rt.primitives.list_map(_cdy_t856, ready))
 
 def imported(imps: tuple[include__Imp, ...], by_key: _cdy_Mapping[str, core__Exports]) -> tuple[core__Import, ...]:
     return cdy_rt.primitives.list_map((lambda imp: core__Import(cdy_rt.primitives.map_get(by_key, imp.key, 'String'), imp.pos, imp.only)), imps)
 
-def load_macro_code(_cdy_path_103: str) -> None:
+def load_macro_code(_cdy_path_107: str) -> None:
     ex = expander(expand__library_builtins(None))
-    _file = ex.load_file(_cdy_path_103, ex, ())
+    _file = ex.load_file(_cdy_path_107, ex, ())
 
 def python_of(tops: tuple[core__Top, ...], top: str) -> str:
     stmts = lower__lower_program(tops, 0)
-    globals_ = emit__global_names(tops, emit__Env({}, {}, {}, emit__generic_variants(tops), cdy_rt.spelling.SPELLINGS, {}, emit__deft_field_types(tops), top))
-    env = emit__bind_locals(emit__bound_locals(stmts, ()), globals_)
-    return (emit__HEADER + emit__emit_imports(emit__PY_IMPORTS) + '\ncdy_rt.primitives.stop_on_panic()\n' + emit__emit_stmts(stmts, 0, env) + (emit__emit_main(env) if core__has_main(tops, top) else ''))
+    globals_ = py_emit__global_names(tops, py_emit__Env({}, {}, {}, py_emit__generic_variants(tops), cdy_rt.spelling.SPELLINGS, {}, py_emit__deft_field_types(tops), top))
+    env = py_emit__bind_locals(py_emit__bound_locals(stmts, ()), globals_)
+    return (py_emit__HEADER + py_emit__emit_imports(py_emit__PY_IMPORTS) + '\ncdy_rt.primitives.stop_on_panic()\n' + py_emit__emit_stmts(stmts, 0, env) + (py_emit__emit_main(env) if core__has_main(tops, top) else ''))
 
 def translate_text(text: str) -> str:
     builtins = expand__library_builtins(None)
-    _cdy_t843 = expand__read_text(text, expander(builtins))
-    ready = _cdy_t843[0]
-    _ex = _cdy_t843[1]
+    _cdy_t857 = expand__read_text(text, expander(builtins))
+    ready = _cdy_t857[0]
+    _ex = _cdy_t857[1]
     return translate_ready(ready, builtins)
 
-def translate_file(_cdy_path_115: str) -> str:
+def translate_file(_cdy_path_119: str) -> str:
     builtins = expand__library_builtins(None)
-    _cdy_t844 = expand__read_program(_cdy_path_115, expander(builtins))
-    ready = _cdy_t844[0]
-    _ex = _cdy_t844[1]
+    _cdy_t858 = expand__read_program(_cdy_path_119, expander(builtins))
+    ready = _cdy_t858[0]
+    _ex = _cdy_t858[1]
     return translate_ready(ready, builtins)
 
-def interpret_file(_cdy_path_119: str, args: tuple[str, ...]) -> int:
+def interpret_file(_cdy_path_123: str, args: tuple[str, ...]) -> int:
     builtins = expand__library_builtins(None)
-    _cdy_t845 = expand__read_program(_cdy_path_119, expander(builtins))
-    ready = _cdy_t845[0]
-    _ex = _cdy_t845[1]
+    _cdy_t859 = expand__read_program(_cdy_path_123, expander(builtins))
+    ready = _cdy_t859[0]
+    _ex = _cdy_t859[1]
     return interpret_ready(ready, args, builtins)
 
 def interpret_text(text: str, args: tuple[str, ...]) -> int:
     builtins = expand__library_builtins(None)
-    _cdy_t846 = expand__read_text(text, expander(builtins))
-    ready = _cdy_t846[0]
-    _ex = _cdy_t846[1]
+    _cdy_t860 = expand__read_text(text, expander(builtins))
+    ready = _cdy_t860[0]
+    _ex = _cdy_t860[1]
     return interpret_ready(ready, args, builtins)
 
 def interpret_ready(ready: tuple[expand__Ready, ...], args: tuple[str, ...], builtins: _cdy_Mapping[str, core__Builtin]) -> int:
     interp_builtins__check_interp_builtins(builtins)
-    return interp__interpret(elaborate__elaborate(check__type_check(program_tops(ready, builtins), builtins)), top_stem(ready), args, interp_builtins__BUILTINS)
-USAGE: str = 'usage: cdy_translator.py FILE.cdy [OUT.py] | --interpret FILE.cdy [ARG ...] | --spec FILE.md ...'
+    tops = elaborate__elaborate(check__type_check(program_tops(ready, builtins), builtins))
+    errors = interp__uninterpreted(tops, interp_builtins__MACRO_BUILTINS)
+    if (len(errors) > 0):
+        return cdy_rt.primitives.fail(cdy_rt.primitives.at(errors, 0))
+    else:
+        return interp__interpret(tops, top_stem(ready), args, interp_builtins__MACRO_BUILTINS)
+USAGE: str = 'usage: cdy_translator.py [--check] FILE.cdy [OUT.py] | --interpret FILE.cdy [ARG ...] | --spec FILE.md ...'
+
+def check_outputs(paths: tuple[str, ...]) -> str:
+    if (len(paths) == 0):
+        return ''
+    else:
+        return cdy_rt.primitives.target_check(paths)
+
+def translate_to(src: str, out: str, check: bool) -> int:
+    python = translate_file(src)
+    cdy_rt.primitives.make_dirs(cdy_rt.primitives.path_dir(out))
+    cdy_rt.primitives.spit(out, python)
+    cdy_rt.primitives.put_err(('candy: ' + src + ' -> ' + out))
+    if check:
+        report = check_outputs((out,))
+        if (report == ''):
+            return 0
+        else:
+            cdy_rt.primitives.put_err(report)
+            cdy_rt.primitives.put_err(('candy: ' + out + " fails the target's check"))
+            return 1
+    else:
+        return 0
 SPEC_RUNNER: spec_runner__Runner = spec_runner__Runner(translate_text, (lambda text: interpret_text(text, ())))
 
 def main(args: tuple[str, ...]) -> int:
@@ -11763,17 +11942,16 @@ def main(args: tuple[str, ...]) -> int:
             return 2
         else:
             return spec_runner__run_files(SPEC_RUNNER, cdy_rt.primitives.list_drop(1, args))
-    elif ((len(args) == 0) or (len(args) > 2)):
-        cdy_rt.primitives.put_err(USAGE)
-        return 2
     else:
-        src = cdy_rt.primitives.at(args, 0)
-        out = (cdy_rt.primitives.at(args, 1) if (len(args) == 2) else cdy_rt.primitives.path_join('output', (cdy_rt.primitives.path_stem(src) + '.py')))
-        python = translate_file(src)
-        cdy_rt.primitives.make_dirs(cdy_rt.primitives.path_dir(out))
-        cdy_rt.primitives.spit(out, python)
-        cdy_rt.primitives.put_err(('candy: ' + src + ' -> ' + out))
-        return 0
+        check = ((len(args) > 0) and (cdy_rt.primitives.at(args, 0) == '--check'))
+        files = (cdy_rt.primitives.list_drop(1, args) if check else args)
+        if ((len(files) == 0) or (len(files) > 2) or cdy_rt.primitives.starts_with(cdy_rt.primitives.at(files, 0), '--')):
+            cdy_rt.primitives.put_err(USAGE)
+            return 2
+        else:
+            src = cdy_rt.primitives.at(files, 0)
+            out = (cdy_rt.primitives.at(files, 1) if (len(files) == 2) else cdy_rt.primitives.path_join('output', (cdy_rt.primitives.path_stem(src) + '.py')))
+            return translate_to(src, out, check)
 
 
 if __name__ == "__main__":

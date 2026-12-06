@@ -5,7 +5,7 @@ state: open
 priority: low
 found: typed-core, 2026-10-31
 fixed:
-where: `src/cdy/emit.cdy`, `src/cdy/core.cdy`
+where: `src/cdy/py_emit.cdy`, `src/cdy/core.cdy`
 refs: [[B14]], [[library.format]]
 
 What [[B14]] left. `emit`'s checks that two names are one Python name (`add-globals`) and

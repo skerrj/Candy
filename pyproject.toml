@@ -1,5 +1,5 @@
-# Packaging covers only the Candy runtime, ``src/cdy_rt`` (installed editable so generated code
-# can import it). The Python driver, ``src/py_cdy``, is not packaged.
+# Packaging covers only the Candy runtime, ``src/runtime/py/cdy_rt`` (installed editable so
+# generated code can import it). The Python driver, ``src/py_cdy``, is not packaged.
 [build-system]
 requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
@@ -11,14 +11,14 @@ description = "Candy runtime: the Python spellings of the built-ins, and the pri
 requires-python = ">=3.14"
 
 [tool.setuptools]
-package-dir = { "" = "src" }
+package-dir = { "" = "src/runtime/py" }
 packages = ["cdy_rt"]
 package-data = { cdy_rt = ["py.typed"] }
 
 [tool.ruff]
 line-length = 100
 target-version = "py314"
-src = ["src/py_cdy", "src", "script"]
+src = ["src/py_cdy", "src/runtime/py", "script"]
 
 [tool.pylint.main]
 init-hook = "import sys; sys.path[:0] = ['src/py_cdy', 'script']"

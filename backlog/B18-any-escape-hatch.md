@@ -1,10 +1,10 @@
 # B18: `Any` turns checking off
 
 kind: leak
-state: open
+state: kept
 priority: normal
 found: py-py-translator, 2026-10-15
-fixed:
+fixed: porting-surface, 2026-12-05
 where: `.cdy` files that use `Any`
 refs: [[types.table]], [[B34]], [[B48]], [[B49]]
 
@@ -31,3 +31,11 @@ and, for a field the value lacks, fails when run (`AttributeError`). Every use i
 - 2026-11-26, Claude: on Python, the message of `map.at`'s panic (`numbers` step 5) names
   a key whose type is a type variable as `Any` is shown, from its value: `map.at: no key
   2` for `2l`.
+- 2026-12-04, Claude: planned in `porting-surface` step 3 (`doc/hl_rqmt/porting_surface.md`,
+  accepted).
+- 2026-12-05, Claude: kept (`porting-surface` step 3, the HLD's Question 2): `Any` is
+  the gradual escape hatch, *lasting* ([[checking.any]]), for code that can't be typed
+  yet. No built-in is typed with it (`test_no_builtin_is_typed_any`), the translator and
+  the library write none, and the last test program that did is rewritten ([[B79]]).
+  What a value typed `Any` does when shown, or as a key in `map.at`'s panic, goes with
+  it, *lasting* too.

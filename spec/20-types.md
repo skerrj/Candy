@@ -73,10 +73,12 @@ value isn't a type either, nor a sum's name a value (its variants are).
 **Types are checked by the translator**, before it writes any Python: a type error is the
 translator's error, at the form where it is found (the rules are in `25-checking.md`). It
 checks that each type exists, with its number of arguments ([[types.exist]]), and a
-type's shape where it needs it (a function type for `defn`, below). mypy checks the
-Python too, as a second check (*for now*: [[B125]]): each type becomes a Python
-annotation, and `mypy --strict` checks the translation. *Tested in*
-`tst/py_cdy/test_spec.py`'s `test_mypy_strict`, which runs on every example.
+type's shape where it needs it (a function type for `defn`, below). A target may have a
+static checker of its own, which the translator runs on what it wrote when asked
+(`--check`; since `porting-surface`, *lasting*: [[B125]]): on Python, each type becomes a
+Python annotation, and `mypy --strict` checks the translation, which checks that the
+translator writes well-typed Python. *Tested in* `tst/py_cdy/test_spec.py`'s
+`test_target_check`, which runs on every example.
 
 <a id="types.sig"></a>
 ## sig and def

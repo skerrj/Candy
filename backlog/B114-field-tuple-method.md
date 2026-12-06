@@ -5,7 +5,7 @@ state: open
 priority: low
 found: field-checks, 2026-10-27
 fixed:
-where: `src/cdy/emit.cdy`
+where: `src/cdy/py_emit.cdy`
 refs: [[types.records]], [[B29]]
 
 A record is a `NamedTuple`, so a field named `count` or `index` overrides `tuple`'s

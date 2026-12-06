@@ -1,8 +1,9 @@
 # Python complete (epic HLD)
 
-**Status: accepted (2026-10-30), questions answered; step 1 done, the branches next,
-`typed-core` first. An epic: its steps are branches, each with an HLD of its own; this
-one sets their order, their scope, and when the epic is done.** Written after tag `type-checker`.
+**Status: done (2026-12-05; the exit test checked, "Steps"), accepted (2026-10-30),
+questions answered. An epic: its steps were branches, each with an HLD of its own; this
+one set their order, their scope, and when the epic is done.** Written after tag
+`type-checker`; done with tag `porting-surface`.
 
 Candy runs on one host and writes one target, Python, and the backlog's 84 open items
 mix what a second target needs with what only Python's backend does. This HLD sorts
@@ -489,6 +490,18 @@ brackets:
     spec extensions) in a layout a second target fills in; the porting surface's own
     doc; whether mypy stays (Question 3; [[B15]]'s part, now [[B125]]'s), and each
     target's own checker as an option ([[B125]]); the exit test checked. (T, L, P)
+    *Planned (`porting_surface.md`, accepted 2026-12-04):* five items fixed ([[B134]],
+    [[B266]], [[B254]], [[B255]], [[B278]]) and four decided *lasting* ([[B18]], [[B34]],
+    [[B37]], [[B246]]); the Python runtime under `src/runtime/py/cdy_rt/`, `py_emit.cdy`,
+    `translator.spellings`; mypy behind `--check` ([[B125]]); `doc/porting.md`; the exit
+    test checked and the epic *done*.
+    *Done (tag `porting-surface`, 2026-12-05; `porting_surface.md`):* as planned, but
+    [[B246]], decided the other way: the plan's premise was wrong (Python's containers
+    compare by identity first), so a not a number in a structure is an implementation's,
+    *lasting*. [[B34]] became an idea. Found: [[B286]] (`math.sin` of infinity a Python
+    error), [[B288]] (analysing a `cond` of about 130 clauses overflows, hidden by mypy's
+    API raising the recursion limit in pytest's process); filed: [[B287]] (a bootstrap
+    chain per target).
 
 Defects (D) and the translator's own items (X) go into whichever branch is near them.
 
@@ -516,6 +529,59 @@ Defects (D) and the translator's own items (X) go into whichever branch is near 
 2. **The branches,** in order, each with its own lifecycle. This HLD gets a *Done* note
    per branch, and its triage is updated as items close or are found.
 3. **The exit test,** checked in the last branch; the HLD becomes *done*.
+   *Done (2026-12-05, `porting-surface`):* each condition of "Goals":
+   1. *The spec on two implementations, with the same output:* since `interpreter`,
+      every `run` and `panic` example and every test program runs on the Python target
+      and the interpreter (`test_spec.py`, `test_self_host.py`), the spec's runner
+      itself Candy (`test-runner`).
+   2. *No open item in S, T or M:* of the triage's, every one is done, dropped or kept,
+      but [[B34]], an idea now ([[B269]]); those filed since, [[B254]], [[B255]],
+      [[B266]], [[B278]] and [[B134]], are fixed. What stays open is P (Python's
+      backend: [[B29]], [[B113]], [[B114]] and the rest, `doc/porting.md`), D, X and
+      ideas. One defect is Python's showing through, [[B286]]: filed as a defect, wrong
+      by Candy's own rules, so not a semantics left undecided.
+   3. *The porting surface written down, specified and small:* `doc/porting.md`, each
+      built-in with its `library.*` rule (`test_doc_links.py` checks every built-in is
+      specified), its fifteen counts checked against the files: 23 special forms, 55
+      `system` built-ins with 12 types and 6 interfaces, 30 in `math`, `string` and
+      `map`, and 9 for a host.
+   4. *What one target has, in its own files:* the runtime is
+      `src/runtime/py/cdy_rt/`, the backend `py_emit.cdy`, and the shared code names no
+      Python (`translator.spellings`, `translator.target-check`); `lower.cdy`'s IR is
+      shared, its fit for a second target untried till one is written.
+
+## Looking back
+
+The epic, from `type-checker` (2026-10-29) to `porting-surface` (2026-12-05): thirteen
+planned branches, sixteen in all (`semantics`, `collections` and the library each took
+two), in five weeks. What it taught, for the Rust epic:
+
+- **The language settled before its second implementation, as planned.** The
+  interpreter came sixth, after the semantics were Candy's; run on the spec, it found
+  only two differences, both depth, and [[expr.tail-calls]] took a number in place of
+  "the host's" (`interpreter.md`). A third implementation now has a spec that runs, a
+  runner in Candy, and a list of what to supply.
+- **Each borrowed behaviour was decided once, in the spec, then fixed.** The S group
+  went item by item, each a rule with an example; most were fixed, a few decided
+  *lasting* with a reason (`Any`, tail calls, a not a number in a structure). Deciding
+  needed the facts: [[B246]]'s plan rested on a claim about Python that a two-line
+  test disproved.
+- **Interfaces came late, and could.** The built-in constraints were names
+  (`number`, `appendable`) for nine branches; making them interfaces in the twelfth
+  changed the syntax first and the dictionaries second, and a pass after the checker
+  (`elaborate`) kept every back end as it was.
+- **The translator is the biggest Candy program, and the first user of every
+  feature:** its loops moved onto the list operations, its patterns onto `let` and
+  parameters, its helpers out of Python. Each change was a bootstrap step, 140 of them
+  now, twelve staged.
+- **What a host hides, a test can depend on.** mypy, run in pytest's process, raised the
+  recursion limit for the session and hid a stack overflow ([[B288]]); running the
+  target's checker as a tool showed it. A test should run what it tests the way a user
+  runs it. And depth is the translator's own Candy, seven frames a level, as the
+  interpreter's was: a cost every host pays, not Python's alone.
+- **Left for later:** a `Collection` interface and the kernel ([[B34]], [[B269]]); an
+  instance with constraints, a built-in interface instanced ([[B276]], [[B277]]); the
+  P group, Python's own; a bootstrap chain per target ([[B287]]).
 
 ## Questions (answered: the proposals, 2026-10-30)
 

@@ -5,7 +5,7 @@ state: open
 priority: low
 found: pre-self-host, 2026-10-17
 fixed:
-where: `src/cdy/emit.cdy` (`emit-match`)
+where: `src/cdy/py_emit.cdy` (`emit-match`)
 refs: [[match.form]]
 
 mypy (2.4) loses a generic variant's type arguments in a class pattern (`case Node(l, v,

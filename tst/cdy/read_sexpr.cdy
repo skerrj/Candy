@@ -1,9 +1,24 @@
 ;;; An S-expression reader written in Candy: a first step towards a self-hosted parser.
 ;;; Reads symbols, integers, strings and nested lists into tuples, in the (text pos acc)
 ;;; style of smz's parse.scm. A string stays as written, quotes and escapes included (as in
-;;; smz). Forms are untyped data for now, so they are `Any`.
+;;; smz). A form is a sum, `Sx`, written back as text by `sx-text`.
 
 (import string ())
+
+(deft Sx
+  (Sym ((name String)))
+  (Num ((n Int)))
+  (Str ((written String)))
+  (Lst ((items (List Sx)))))
+
+;; A form as text: a list in parentheses, a string as written.
+(sig sx-text (Fn (Sx) String))
+(defn sx-text (x)
+  (match x
+    ((Sym name) name)
+    ((Num n) (text n))
+    ((Str written) written)
+    ((Lst items) (format "({(string.join (map sx-text items) \" \")})"))))
 
 ;; The character at `i` in `s`, as a String (a `Char` has no literal for a newline).
 (sig ch (Fn (String Int) String))
@@ -44,10 +59,10 @@
     ((= (ch text pos) "\\") (read-str text (+ pos 2) (++ acc (string.slice text pos (+ pos 2)))))
     (else (read-str text (+ pos 1) (++ acc (ch text pos))))))
 
-(sig atom (Fn (String) Any))
-(defn atom (tok) (if (string.is-decimal tok) (string.to-int tok) tok))
+(sig atom (Fn (String) Sx))
+(defn atom (tok) (if (string.is-decimal tok) (Num (string.to-int tok)) (Sym tok)))
 
-(sig read-list (Fn (String Int (List Any)) (Tup (List Any) Int)))
+(sig read-list (Fn (String Int (List Sx)) (Tup (List Sx) Int)))
 (defn read-list (text pos acc)
   (let ((pos (skip-space text pos)))
     (cond
@@ -57,17 +72,21 @@
         (let (((Tup form next) (read-form text pos)))
           (read-list text next (++ acc (List form))))))))
 
-(sig read-form (Fn (String Int) (Tup Any Int)))
+(sig read-form (Fn (String Int) (Tup Sx Int)))
 (defn read-form (text pos)
   (let ((pos (skip-space text pos)))
     (cond
-      ((= (ch text pos) "(") (read-list text (+ pos 1) empty-list))
-      ((= (ch text pos) "\"") (read-str text (+ pos 1) "\""))
+      ((= (ch text pos) "(")
+        (let (((Tup items next) (read-list text (+ pos 1) NO_FORMS)))
+          (Tup (Lst items) next)))
+      ((= (ch text pos) "\"")
+        (let (((Tup s next) (read-str text (+ pos 1) "\"")))
+          (Tup (Str s) next)))
       (else
         (let (((Tup tok next) (read-token text pos "")))
           (Tup (atom tok) next))))))
 
-(sig read-all (Fn (String Int (List Any)) (List Any)))
+(sig read-all (Fn (String Int (List Sx)) (List Sx)))
 (defn read-all (text pos acc)
   (let ((pos (skip-space text pos)))
     (if (>= pos (string.len text))
@@ -75,13 +94,17 @@
       (let (((Tup form next) (read-form text pos)))
         (read-all text next (++ acc (List form)))))))
 
-(sig read-string (Fn (String) (List Any)))
-(defn read-string (text) (read-all text 0 empty-list))
+(sig NO_FORMS (List Sx))
+(def NO_FORMS empty-list)
 
-(put (read-string "(defn sq (x) (* x x)) ; square
-                   (put (sq 12) \"a (b) \\\"c\\\"\")"))
+(sig read-string (Fn (String) (List Sx)))
+(defn read-string (text) (read-all text 0 NO_FORMS))
+
+(put-line (string.join (map sx-text (read-string "(defn sq (x) (* x x)) ; square
+                   (put (sq 12) \"a (b) \\\"c\\\"\")")) " "))
 
 ;; Read this file itself: count its top-level forms and show the first one.
-(sig me (List Any))
+(sig me (List Sx))
 (def me (read-string (slurp "tst/cdy/read_sexpr.cdy")))
-(put (format "{(len me)} forms; first: {(at me 0)}"))
+(put (format "{(len me)} forms; first: {(sx-text (at me 0))}"))
+(put (read-string "(a 1 \"s\")"))

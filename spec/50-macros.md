@@ -54,7 +54,7 @@ belongs to one time, and is an error at the other.
 ```
 
 ```candy errors
-(sig dbl (Fn (Int) Int)) (defn dbl (n) (* 2 n)) (defmacro m (x) (dbl x)) (put (m 3)) => unknown name dbl
+(sig dbl (Fn (Int) Int)) (defn dbl (n) (* 2 n)) (defmacro m (x) (dbl x)) (put (m 3)) => dbl is this file's run-time code, which a defmacro can't run while it expands: write a call to it in the template, (quasi (dbl ...)), to run it with the program; or put it in a macro file (import-macros) to run it while expanding
 ```
 
 <a id="macros.defmacro"></a>
@@ -131,7 +131,10 @@ macro files it imports, and the translator's built-ins, since it imports `transl
 implicitly (`gensym` calls `fresh-name`; [[programs.import]]); not the program's own
 definitions. It sees what a program sees, then, but runs while translating: it is run
 on the interpreter, so what it prints, or puts in a message, is what `show` and `text`
-write ([[library.show]]).
+write ([[library.show]]). A file's own function is its run-time code: a `defmacro` that
+calls it while it expands is an error that says so (since `porting-surface`, [[B255]]),
+and a template that names it is not, since the name lands in the program (the examples
+in [[macros.times]] and [[macros.binding]]).
 
 ```candy run
 (import string ())
@@ -180,7 +183,7 @@ a macro is defined once; a special form can't be a macro. A macro is its file's 
 (defmacro m (1) a) => defmacro: a parameter must be a name
 (defmacro if (a) a) => defmacro: if is a special form
 (defmacro m (a) a) (defmacro m (a) a) => defmacro: m is defined twice
-(sig h Int) (def h 1) (defmacro m (a) (do h a)) (m 1) => unknown name h
+(sig h Int) (def h 1) (defmacro m (a) (do h a)) (m 1) => h is this file's run-time code, which a defmacro can't run while it expands: write a call to it in the template, (quasi (h ...)), to run it with the program; or put it in a macro file (import-macros) to run it while expanding
 (defmacro m (a) a) (sig f (Fn (Int) Int)) (defn f (m) m) => m is a macro, so it can't be bound
 (defmacro m (a) a) (put (let ((m 1)) m)) => m is a macro, so it can't be bound
 (defmacro m (a) a) (put ((fn (m) 1) 2)) => m is a macro, so it can't be bound
@@ -251,20 +254,21 @@ the template is data, expanded where the expansion lands.
 
 <a id="macros.hygiene"></a>
 **Built-ins in a template:** a symbol in a `quasi` template that names a built-in value
-every file sees (an operator too) or a prelude value, as the macro's own module sees
-it, is written qualified, `system.text` or `prelude.rest`, so the expansion means the
-same wherever it is used: a file's own `text` doesn't change `put` (since
-`host-macros`; [[programs.shadowing]]). A name (a value's, a type's or a variant's) that
-the macro's module imports from a module by name, `(import test (Test))`, is written
-qualified too, `test.Test`, and the module is imported where the expansion lands, with no
-names unqualified, as `(import test ())` does, unless that module imports it already
-(since `macros-2`; `doc/hl_rqmt/macros_2.md`, "Hygiene for module names"): so a user of
-`deftest` needn't import `test` ([[library.test]]). A macro file's own function, a
-helper, runs only while translating, so a template that names one is an error where the
-macro is defined: `helper: a helper of m, which runs only while translating, can't be in
-a template; unquote its result`. A special form's, a macro's and a local's names stay as
-written; and a template that binds a built-in's name binds a qualified name, an error:
-`gensym` is the way.
+every file sees (an operator too) or a prelude name, a value, a type or a variant, as the
+macro's own module sees it, is written qualified, `system.text`, `prelude.rest` or
+`prelude.Some`, so the expansion means the same wherever it is used: a file's own `text`
+doesn't change `put`, nor its own `Some` a template's (since `host-macros`; a prelude type
+or variant since `porting-surface`, [[B254]]; [[programs.shadowing]]). A name (a value's,
+a type's or a variant's) that the macro's module imports from a module by name, `(import
+test (Test))`, is written qualified too, `test.Test`, and the module is imported where the
+expansion lands, with no names unqualified, as `(import test ())` does, unless that module
+imports it already (since `macros-2`; `doc/hl_rqmt/macros_2.md`, "Hygiene for module
+names"): so a user of `deftest` needn't import `test` ([[library.test]]). A macro file's
+own function, a helper, runs only while translating, so a template that names one is an
+error where the macro is defined: `helper: a helper of m, which runs only while
+translating, can't be in a template; unquote its result`. A special form's, a macro's and
+a local's names stay as written; and a template that binds a built-in's name binds a
+qualified name, an error: `gensym` is the way.
 
 ```candy run
 (defmacro size (e) (quasi (len (unq e))))
@@ -277,6 +281,19 @@ written; and a template that binds a built-in's name binds a qualified name, an 
 ```
 ```expect
 2 99 mine
+```
+
+```candy run
+(defmacro or-zero (x) (quasi (with-default 0 (Some (unq x)))))
+(defmacro value-of (m) (quasi (match (unq m) ((Some v) v) ((None) 0))))
+
+(deft Box (Some ((n Int))))
+(sig b Box)
+(def b (Some 5))
+(put (or-zero 2) (value-of (prelude.Some 3)) (value-of (the (Maybe Int) None)) b)
+```
+```expect
+2 3 0 (Some 5)
 ```
 
 ```candy errors

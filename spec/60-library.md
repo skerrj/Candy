@@ -7,7 +7,7 @@ The built-ins (`src/cdy/system.cdy`), the prelude (`src/cdy/prelude.cdy`) and `f
 `40-expressions.md`.
 
 Lists, tuples, strings and maps are the host's, so their operations are built-ins, which
-the runtime provides (`src/cdy_rt/primitives.py`); the prelude holds what is built on
+the runtime provides (`src/runtime/py/cdy_rt/primitives.py`); the prelude holds what is built on
 them. A value prints as Candy shows it ([[library.show]]).
 
 <a id="library.builtins"></a>
@@ -17,8 +17,8 @@ them. A value prints as Candy shows it ([[library.show]]).
 provides it, with that type. Only a declaration module (`system.cdy`, `translator.cdy`,
 `math.cdy`, `string.cdy`, `map.cdy`) may have a `sig` with no definition. A built-in's arity is its type's
 (`40-expressions.md`). Lists, strings and maps each have their own operations (`len` a
-list's, `string.len` a string's, `map.size` a map's), *for now*, until interfaces let one
-name work on each ([[B34]]). None is typed `Any` (since `interfaces`, `module-dir` takes
+list's, `string.len` a string's, `map.size` a map's), *lasting*, as Elm's and Gleam's do
+(one name for them all, through an interface, is an idea: [[B34]]). None is typed `Any` (since `interfaces`, `module-dir` takes
 a host type's value, [[types.host]]).
 
 Each group's rule names its built-ins with their types, and what they do at the edges (an
@@ -49,14 +49,17 @@ file 7 3
 ```
 
 `fail` is a panic: the program stops with its message ([[library.errors]]). Eight
-built-ins are only for the translator and the tools that run it: `py-spellings`,
+built-ins are only for the translator and the tools that run it: `spellings`,
 `call-macro`, `host-fn`, `module-dir`, `fresh-name`, `restart-fresh-names`, `run-caught`
 and `capture-output`, declared in `translator.cdy`, a declaration module, with its host
-type `HostFn` ([[types.host]]), and with
-`catch-panic`, Candy over `run-caught`, and seen only by a file that imports
-`translator` ([[programs.import]]). `catch-panic` and
-`capture-output` are for tools that run the translator or a program in-process, such as
-the spec's runner: a program's panic is a bug, and its expected failure a `Result`.
+type `HostFn` ([[types.host]]), and with `catch-panic`, Candy over `run-caught`, and seen
+only by a file that imports `translator` ([[programs.import]]). They run on the
+translator's host, not on the interpreter, but for `fresh-name` (`gensym`'s): a program
+run there that uses another is an error at the use, before it runs (since
+`porting-surface`, [[B278]]; *Tested in* `tst/py_cdy/test_interp.py`, since a
+`candy errors` example is checked by translating). `catch-panic` and `capture-output`
+are for tools that run the translator or a program in-process, such as the spec's runner:
+a program's panic is a bug, and its expected failure a `Result`.
 
 <a id="library.lists"></a>
 ## Lists
@@ -299,7 +302,7 @@ string.at: index out of range: 3, for length 3
 `substring`, `str-contains`, `char-code`, `isspace` and the rest) is a library module, a
 declaration module ([[programs.import]]): a string's own operations, named for what they
 do, as a list's are (`string.len`, `string.at`, a `Char` ([[syntax.chars]]),
-`string.slice`), *for now* until interfaces ([[B34]]); and `trim` and `lines`, in Candy.
+`string.slice`), *lasting* ([[B34]]); and `trim` and `lines`, in Candy.
 A program imports it by convention with no names unqualified, `(import string ())`, so
 `len` is still the list's ([[programs.import]]). The predicates on a whole string
 (`is-decimal`, `is-space`) are `false` for `""`. Text that isn't a number, to `to-int` or
@@ -555,7 +558,7 @@ with one among its fields); nor can a value whose type is a type variable (*for 
 interfaces will let a generic function say its type can be shown): all are errors when
 translated. A value typed `Any` is shown from what it is when the program runs, which
 can't tell a `Char` from a `String`, the integer and float sizes apart, or a `Tup` from a
-`List` (*for now*: [[B18]]).
+`List` (*lasting*, with `Any`: [[B18]]).
 
 ```candy run
 (import map ())
@@ -689,7 +692,7 @@ every implementation:
 
 In a generic function, where the key's type is a type variable, the message of `map.at`'s
 panic names the key as a value typed `Any` is shown, from what it is when the program runs
-(`no key 2` for `2l` on Python; *for now*: [[B18]]). Any other error on Python is a bug
+(`no key 2` for `2l` on Python; *lasting*, with `Any`: [[B18]]). Any other error on Python is a bug
 of the translator or the runtime, and stops with Python's traceback; `CANDY_TRACEBACK=1`
 keeps a panic's traceback too, for debugging (*lasting*).
 

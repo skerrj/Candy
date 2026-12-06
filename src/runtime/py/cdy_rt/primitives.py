@@ -22,6 +22,7 @@ import math
 import os
 import re
 import struct
+import subprocess
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
@@ -878,6 +879,20 @@ def capture_output[A](f: Callable[[None], A]) -> tuple[A, str]:
     with contextlib.redirect_stdout(out):
         value = f(None)
     return value, out.getvalue()
+
+
+def target_check(paths: Sequence[str]) -> str:
+    """The Python target's checker on the files ``paths`` the translator wrote: ``mypy
+    --strict``, all in one run, as a tool (not imported: the runtime needs only the
+    standard library). ``""`` if they pass, else its report (``translator.target-check``,
+    the driver's ``--check``)."""
+    done = subprocess.run(
+        (sys.executable, "-m", "mypy", "--strict", "--no-incremental", *paths),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return "" if done.returncode == 0 else (done.stdout + done.stderr).strip() or "mypy failed"
 
 
 def restart_fresh_names(_: None) -> None:

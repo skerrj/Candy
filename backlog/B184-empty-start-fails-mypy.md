@@ -5,7 +5,7 @@ state: open
 priority: normal
 found: collections-2 step 3, 2026-11-11
 fixed:
-where: `src/cdy/emit.cdy`
+where: `src/cdy/py_emit.cdy`
 refs: [[library.lists]], [[library.map-acc]], [[B123]], [[B125]]
 
 A program that type-checks must pass `mypy --strict` too ([[B125]]), but an empty literal

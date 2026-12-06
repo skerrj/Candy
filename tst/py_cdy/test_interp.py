@@ -68,6 +68,45 @@ def test_interpret_agrees_with_the_python_target(t1: ModuleType, tmp_path: Path)
     assert (done.returncode, done.stdout) == (3, EXPECTED), done.stderr
 
 
+def test_translator_builtin_not_interpreted(t1: ModuleType, tmp_path: Path) -> None:
+    """A program that uses a ``translator`` built-in is an error on the interpreter, at the
+    use, before it runs (B278); one that only imports ``translator`` runs, and so does
+    ``fresh-name``, which the interpreter has (``gensym``)."""
+    path = tmp_path / "p.cdy"
+    path.write_text(
+        '(import translator)\n(put-line "a")\n(put (module-dir (host-fn not)))\n', "utf-8"
+    )
+    with pytest.raises(CandyFail, match=r"p\.cdy:3:7: module-dir: a translator built-in"):
+        t1.interpret_file(str(path), ())
+    path.write_text('(import translator)\n(put-line (fresh-name "x"))\n', "utf-8")
+    assert cast(int, t1.interpret_file(str(path), ())) == 0
+
+
+# Candy's checker accepts it, mypy doesn't: a fold from a literal empty list (B184).
+FAILS_MYPY = (
+    "(sig sums (Fn ((List Int)) (Tup Int (List Int))))\n(defn sums (xs)\n  (fold (fn (acc x) "
+    "(let (((Tup n ys) acc)) (Tup (+ n x) (++ ys (List (+ n x)))))) (Tup 0 empty-list) xs))\n"
+    "(put (sums (List 1 2 3)))\n"
+)
+
+
+def test_driver_check(t1_path: Path, tmp_path: Path) -> None:
+    """The driver's ``--check`` (``cdyc.cdy``): the target's checker on what it wrote, its
+    report and status 1 if that fails (B125)."""
+    good, bad = tmp_path / "good.cdy", tmp_path / "bad.cdy"
+    good.write_text("(put 1)\n", encoding="utf-8")
+    bad.write_text(FAILS_MYPY, encoding="utf-8")
+    for src, status in ((good, 0), (bad, 1)):
+        done = subprocess.run(
+            [sys.executable, str(t1_path), "--check", str(src), str(src.with_suffix(".py"))],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert done.returncode == status, done.stderr
+    assert "bad.py fails the target's check" in done.stderr
+
+
 def test_interpret_usage(t1_path: Path) -> None:
     done = subprocess.run(
         [sys.executable, str(t1_path), "--interpret"], capture_output=True, text=True, check=False

@@ -5,7 +5,7 @@ state: open
 priority: low
 found: library, 2026-10-22
 fixed:
-where: `src/cdy/emit.cdy`
+where: `src/cdy/py_emit.cdy`
 refs: [[syntax.strings]]
 
 It escapes control characters (below 32, and 127 to 160) but leaves others Python's

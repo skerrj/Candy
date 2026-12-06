@@ -4,15 +4,16 @@ T1, the Candy translator built by the checked-in one (``bin``), is built once pe
 session. Each test program (``tst/cdy/t1/NAME.cdy``, ``tst/cdy/NAME.cdy``,
 ``tst/cdy/cdyc/NAME.cdy`` and, the library modules' tests, ``tst/cdy/stdlib/NAME_test.cdy``)
 is translated by T1; the result must run, exit with 0 and print ``NAME.out``,
-and pass ``mypy --strict``. Each also runs on T1's interpreter, in this process
+and pass the target's check (``check-outputs``, the driver's ``--check``: ``mypy --strict``),
+the programs all in one run (B75). Each also runs on T1's interpreter, in this process
 (``interp.cdy``; ``doc/hl_rqmt/interpreter.md``), with the same exit status and output.
-T1 itself must pass ``mypy --strict`` too: that type-checks the Candy translator's own
+T1 itself must pass the target's check too: that type-checks the Candy translator's own
 code.
 
 T1 reads with its own reader (``src/cdy/read.cdy``). The edge cases it accepts and rejects
 are those the Python translator's parser did, when it was here (``doc/hl_rqmt/bootstrap.md``).
 
-The fixpoint: T1 translates the Candy translator into T2. T2 must pass ``mypy --strict``,
+The fixpoint: T1 translates the Candy translator into T2. T2 must pass the target's check,
 translate the translator into the very same text (T3 = T2), and translate every test
 program exactly as T1 does. The checked-in translator ``bin/py/cdy_translator.py`` must be
 that same T2: after changing the Candy translator, rebuild it with
@@ -32,7 +33,6 @@ from types import ModuleType
 from typing import Any, cast
 
 import pytest
-from mypy import api as mypy_api
 
 from cdy_rt.primitives import CandyFail
 from cdy_rt.spelling import SPELLINGS
@@ -43,6 +43,7 @@ from self_host import (
     TOP,
     TRANSLATOR,
     candy,
+    check_outputs,
     copy_library,
     load,
     translate_file_with,
@@ -62,7 +63,7 @@ IDS = [p.stem for p in PROGRAMS]
 
 def in_module(translator: ModuleType, value: object, module: str) -> bool:
     """Whether ``value`` is a record or variant defined by the translator's ``module``."""
-    return type(value).__name__.startswith(translator.emit__py_global_name(module, "", TOP))
+    return type(value).__name__.startswith(translator.py_emit__py_global_name(module, "", TOP))
 
 
 def run(source: str, tmp_path: Path, name: str) -> subprocess.CompletedProcess[str]:
@@ -74,9 +75,8 @@ def run(source: str, tmp_path: Path, name: str) -> subprocess.CompletedProcess[s
     )
 
 
-def test_t1_passes_mypy_strict(t1_path: Path) -> None:
-    stdout, _, status = mypy_api.run(["--strict", "--no-incremental", str(t1_path)])
-    assert status == 0, stdout
+def test_t1_passes_the_target_check(t1: ModuleType, t1_path: Path) -> None:
+    assert check_outputs(t1, [t1_path]) == ""
 
 
 @pytest.mark.parametrize("program", PROGRAMS, ids=IDS)
@@ -99,12 +99,13 @@ def test_interpret_output(
     assert capsys.readouterr().out == program.with_suffix(".out").read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("program", PROGRAMS, ids=IDS)
-def test_mypy_strict(program: Path, t1: ModuleType, tmp_path: Path) -> None:
-    out = tmp_path / f"{program.stem}.py"
-    out.write_text(translate_file_with(t1, program), encoding="utf-8")
-    stdout, _, status = mypy_api.run(["--strict", "--no-incremental", str(out)])
-    assert status == 0, stdout
+def test_programs_pass_the_target_check(t1: ModuleType, tmp_path: Path) -> None:
+    """Every test program, translated, passes the target's check, all in one run (B75): a
+    failure names the file, ``pNN_NAME.py``, the program ``IDS[NN]``."""
+    outs = [tmp_path / f"p{i:02d}_{p.stem.replace('-', '_')}.py" for i, p in enumerate(PROGRAMS)]
+    for out, program in zip(outs, PROGRAMS, strict=True):
+        out.write_text(translate_file_with(t1, program), encoding="utf-8")
+    assert check_outputs(t1, outs) == ""
 
 
 @pytest.mark.parametrize(
@@ -320,7 +321,15 @@ LONG = 150  # Python allows 100 levels of indentation
 )
 def test_long_cond(src: str, t1: ModuleType, tmp_path: Path) -> None:
     clauses = " ".join(f"((= x {i}) (do (put {i}) (* 2 {i})))" for i in range(LONG))
-    done = run(translate_with(t1, src.format(clauses=clauses)), tmp_path, "cond")
+    # Analysing a cond this long goes deeper than Python's default limit (B288); mypy's
+    # API, run in this process, used to raise it for the session, hiding that.
+    limit = sys.getrecursionlimit()
+    sys.setrecursionlimit(max(limit, 16_384))
+    try:
+        python = translate_with(t1, src.format(clauses=clauses))
+    finally:
+        sys.setrecursionlimit(limit)
+    done = run(python, tmp_path, "cond")
     assert (done.returncode, done.stdout) == (0, "140\n280\n"), done.stderr
 
 
@@ -430,9 +439,8 @@ def test_macro_file_loads_once(
     assert run(python, tmp_path, "p").stdout == "8\n"
 
 
-def test_fixpoint_t2_passes_mypy_strict(t2: tuple[Path, str]) -> None:
-    stdout, _, status = mypy_api.run(["--strict", "--no-incremental", str(t2[0])])
-    assert status == 0, stdout
+def test_fixpoint_t2_passes_the_target_check(t1: ModuleType, t2: tuple[Path, str]) -> None:
+    assert check_outputs(t1, [t2[0]]) == ""
 
 
 def test_fixpoint_t2_reproduces_itself(t2: tuple[Path, str]) -> None:
@@ -518,7 +526,7 @@ def test_bin_driver_expands_macros(tmp_path: Path) -> None:
     )
 
 
-# --- the Python spellings, in Candy (emit.cdy; doc/hl_rqmt/library.md) ---
+# --- the Python spellings, in Candy (py_emit.cdy; doc/hl_rqmt/library.md) ---
 
 
 @pytest.mark.parametrize(
@@ -536,18 +544,18 @@ def test_bin_driver_expands_macros(tmp_path: Path) -> None:
     ),
 )
 def test_py_mangle(t1: ModuleType, name: str, py: str) -> None:
-    assert candy(t1, "emit.py-mangle")(name) == py
+    assert candy(t1, "py_emit.py-mangle")(name) == py
 
 
 def test_py_reserved_is_this_python(t1: ModuleType) -> None:
     live = {*keyword.kwlist, *dir(builtins)}
-    assert set(candy(t1, "emit.PY_RESERVED")) == live | {"math", "cdy_rt"}, (
-        "emit.cdy's PY_RESERVED is Python 3.14's; update it for this Python"
+    assert set(candy(t1, "py_emit.PY_RESERVED")) == live | {"math", "cdy_rt"}, (
+        "py_emit.cdy's PY_RESERVED is Python 3.14's; update it for this Python"
     )
 
 
 def test_py_imports_cover_the_spellings(t1: ModuleType) -> None:
-    modules = set(candy(t1, "emit.PY_IMPORTS"))
+    modules = set(candy(t1, "py_emit.PY_IMPORTS"))
     for entry in SPELLINGS.values():
         if entry.kind == "type":  # a type's text is a template (tuple[{}, ...])
             continue
@@ -561,7 +569,7 @@ def test_py_imports_cover_the_spellings(t1: ModuleType) -> None:
     ("", "a", "a'b", 'a"b', "a'\"b", "back\\slash", "\n\r\t", "\x00\x1f\x7f\x9f\xa0", "\u00e9"),
 )
 def test_py_str_is_repr(t1: ModuleType, text: str) -> None:
-    assert candy(t1, "emit.py-str")(text) == repr(text)
+    assert candy(t1, "py_emit.py-str")(text) == repr(text)
 
 
 @pytest.mark.parametrize("name", ("py-mangle", "py-repr", "get-indent", "PY_IMPORTS"))
@@ -756,7 +764,7 @@ def test_a_declaration_module_holds_candy(t1_path: Path, tmp_path: Path) -> None
         declared.read_text(encoding="utf-8")
         + '(sig shout (Fn (String) String))\n(defn shout (s) (++ s "!"))\n'
         + "(import map ())\n"
-        + "(sig spelled (Fn (String) Bool))\n(defn spelled (name) (map.has py-spellings name))\n",
+        + "(sig spelled (Fn (String) Bool))\n(defn spelled (name) (map.has spellings name))\n",
         encoding="utf-8",
     )
     source = '(import translator)\n(put (shout "hi") (translator.shout "a") (spelled "len"))'
@@ -777,6 +785,28 @@ def test_builtin_arity_comes_from_system(t1: ModuleType) -> None:
     with pytest.raises(CandyFail, match=re.escape("(not ...) takes 1 argument(s), got 2")):
         translate_with(t1, "(put (not true false))")
     assert "print(" in translate_with(t1, "(put 1 2 3)")  # put is a macro: any number
+
+
+def mentions_any(t1: ModuleType, ctype: Any) -> bool:
+    """Whether the checker's type ``ctype`` is or holds ``Any``."""
+    if isinstance(ctype, t1.core__TCon):
+        return (ctype.module, ctype.name) == ("system", "Any") or any(
+            mentions_any(t1, a) for a in ctype.args
+        )
+    if isinstance(ctype, t1.core__TFn):
+        return any(mentions_any(t1, p) for p in (*ctype.params, ctype.ret))
+    return False
+
+
+def test_no_builtin_is_typed_any(t1: ModuleType) -> None:
+    """``Any`` is the escape hatch for a program's code (checking.any, B18): no built-in
+    of any declaration module, the translator's too, is typed with it."""
+    declared = dict(t1.expand__library_builtins(None))
+    typed = {k: b.type_ for k, b in declared.items() if isinstance(b, t1.core__Typed)}
+    assert len(typed) > 80
+    in_list = t1.core__TCon("system", "List", (t1.core__ANY,))
+    assert mentions_any(t1, t1.core__TFn((in_list,), t1.core__TCon("system", "Int", ())))
+    assert [k for k, ty in typed.items() if mentions_any(t1, ty)] == []
 
 
 # --- the reader ---

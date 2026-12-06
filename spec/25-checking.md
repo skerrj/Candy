@@ -5,8 +5,31 @@ status: stable, since: type-checker
 The translator checks a program's types before it writes any Python
 (`doc/hl_rqmt/type_checker.md`): every top-level name has its `sig` (`20-types.md`),
 every built-in its type (`src/cdy/system.cdy`), and the types of locals are inferred. A
-type error is the translator's error, at the form where it is found. mypy still checks
-the Python the translator writes, as a second check ([[types.checking]]).
+type error is the translator's error, at the form where it is found. The target's own
+checker, mypy on Python, checks what the translator writes when asked (`--check`,
+[[types.checking]]).
+
+<a id="checking.errors"></a>
+**Every type error is reported** (since `porting-surface`, [[B134]]), each on its own
+line, in the order the checker finds them, and then the translation fails. A mistake is
+reported once: where two types don't fit, what neither had settled is taken as `Any`
+([[checking.any]]) from then on, so the places that meet it later aren't errors of their
+own. The definition order ([[programs.def-order]]) is checked only once the types are
+right, and its errors are all reported too.
+
+```candy error
+(sig f (Fn (Int) Int))
+(defn f (n) (+ n "x"))
+(sig k (Fn ((List Int)) Int))
+(defn k (xs) (fold (fn (a b) (++ a b)) 0 xs))
+(sig h String)
+(def h (f 1))
+```
+```expect-error
+line 2, column 18: argument 2 of +: expected Int, got String
+line 4, column 34: argument 1 of ++: expected appendable, got Int
+line 6, column 8: def h: expected String, got Int
+```
 
 <a id="checking.calls"></a>
 ## Calls
@@ -238,7 +261,7 @@ parameters ([[expr.rest]]), declared in `src/cdy/system.cdy`; Candy has no overl
 and `++` an `Appendable`, a `String` or a list ([[expr.append]]). The comparisons take
 arguments of one type and give a `Bool`: `=` and `!=` any type but a function's
 ([[expr.equality]]), the orderings (`<`, `>`, `<=`, `>=`) a `Comparable` (lists and
-records aren't ordered, *for now*, until interfaces: [[B34]]). `and` and `or` take two
+records aren't ordered, *lasting*; [[B34]]). `and` and `or` take two
 `Bool`s or more, and `not` one. Each argument is checked as a function's is, and its
 error is at it. The number types don't mix: `(+ 1 1.0)` is an error.
 
@@ -464,9 +487,11 @@ gives the value or a fallback. A `(Maybe (Maybe t))` is two layers, `(Some None)
 <a id="checking.any"></a>
 ## Any
 
-`Any` matches every type, both ways, and nothing passing through it is checked (*for
-now*: [[B18]]). No built-in is typed `Any` (since `interfaces`: a host's value has a
-host type, [[types.host]]).
+`Any` matches every type, both ways, and nothing passing through it is checked,
+*lasting* ([[B18]]): it is the gradual escape hatch, for code that can't be typed yet.
+No built-in is typed `Any` (since `interfaces`: a host's value has a host type,
+[[types.host]]; *Tested in* `test_no_builtin_is_typed_any`), and neither the translator
+nor the library writes it.
 
 `Any` binds no type variable it meets, so a later use can still solve it; one that met
 `Any` and nothing else is `Any` once its definition is checked, as gradual inference

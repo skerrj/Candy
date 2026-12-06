@@ -24,9 +24,9 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Literal, NamedTuple
 
-# Modules the generated code refers to, by name (emit.cdy's PY_IMPORTS lists the imports).
+# Modules the generated code refers to, by name (py_emit.cdy's PY_IMPORTS lists the imports).
 # ``PRIMITIVES_MODULE`` holds the primitives (``primitives.py``); ``SPELLING_MODULE`` is
-# this module, which the translator needs for ``py-spellings``.
+# this module, which the translator needs for ``spellings``.
 PRIMITIVES_MODULE = "cdy_rt.primitives"
 SPELLING_MODULE = "cdy_rt.spelling"
 
@@ -214,7 +214,7 @@ STRING: Spellings = {
 # reads as Candy data (each entry a pair, its text and kind; doc/hl_rqmt/symbol_table.md).
 # schmuz read its table through ``op-tab-*`` functions.
 TRANSLATOR: Spellings = {
-    "translator.py-spellings": value(f"{SPELLING_MODULE}.SPELLINGS"),
+    "translator.spellings": value(f"{SPELLING_MODULE}.SPELLINGS"),
 }
 
 # Macros (doc/hl_rqmt/host_macros.md): the translator calls a macro, which runs on the
@@ -229,6 +229,8 @@ MACRO: Spellings = {
     # For tools that run the translator or a program in-process (the spec's runner).
     "translator.run-caught": primitive("run_caught"),
     "translator.capture-output": primitive("capture_output"),
+    # The target's checker on what the translator wrote (the driver's --check).
+    "translator.target-check": primitive("target_check"),
 }
 
 INFRA: Spellings = {

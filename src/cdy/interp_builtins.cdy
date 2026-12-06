@@ -385,9 +385,10 @@
       (Tup "map.from" (fn (_c a) (VMap (map.from (map pair-of (list-of (at a 0)))))))
       (Tup "map.size" (fn (_c a) (VInt (map.size (map-of (at a 0)))))))))
 
-;; Macro code's built-ins: the table, and `gensym`'s `fresh-name` (form.cdy), the host's
-;; counter (doc/hl_rqmt/host_macros.md, Question 5; [[B43]]). Macro code imports
-;; `translator` implicitly; a program can't use it, so the table has none of its own.
+;; Macro code's built-ins, and a program's on the interpreter: the table, and `gensym`'s
+;; `fresh-name` (form.cdy), the host's counter (doc/hl_rqmt/host_macros.md, Question 5;
+;; [[B43]]). `translator`'s others only the translator needs: a program that uses one is
+;; an error on the interpreter (interp.cdy's uninterpreted, [[B278]]).
 (sig MACRO_BUILTINS (Map String (Fn ((Fn (Value (List Value)) Value) (List Value)) Value)))
 (def MACRO_BUILTINS
   (map.set BUILTINS "translator.fresh-name" (fn (_c a) (VStr (fresh-name (str-of (at a 0)))))))

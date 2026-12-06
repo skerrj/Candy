@@ -1,10 +1,10 @@
 # B278: A translator built-in on the interpreter is an internal error
 
 kind: defect
-state: open
+state: done
 priority: low
 found: interfaces, 2026-12-04
-fixed:
+fixed: porting-surface, 2026-12-04
 where: `src/cdy/interp_builtins.cdy` (`is-interpreted`), `src/cdy/interp.cdy`, `src/cdy/cdyc.cdy`
 refs: [[library.builtins]], [[types.host]], [[B217]]
 
@@ -31,3 +31,12 @@ on both implementations with one mark, and Python passes it.
 ## Notes
 
 - 2026-12-04, Claude: filed (the owner, 2026-12-04).
+- 2026-12-04, Claude: planned in `porting-surface` step 1 (`doc/hl_rqmt/porting_surface.md`,
+  accepted).
+- 2026-12-04, Claude: fixed by `porting-surface` step 1: `interpret-ready` reports a
+  program's use of a `translator` built-in the interpreter hasn't got (`uninterpreted`,
+  `interp.cdy`), at the use, before it runs: `module-dir: a translator built-in, which
+  runs only on the translator's host, not on the interpreter`. A program runs with macro
+  code's table, so `fresh-name` (`gensym`'s, which `form.cdy` uses) runs on it. Test:
+  `test_translator_builtin_not_interpreted`.
+- 2026-12-05, the owner: ticked in review.

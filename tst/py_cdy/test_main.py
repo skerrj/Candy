@@ -83,3 +83,29 @@ def test_main_interpret(
     assert main(["p.cdy", "--interpret"]) == 0
     assert capfd.readouterr().out == "hi 3\n"
     assert main(["p.cdy", "--interpret", "--run"]) == 2
+
+
+# Candy's checker accepts it, mypy doesn't: a fold from a literal empty list (B184).
+FAILS_MYPY = (
+    "(sig sums (Fn ((List Int)) (Tup Int (List Int))))\n(defn sums (xs)\n  (fold (fn (acc x) "
+    "(let (((Tup n ys) acc)) (Tup (+ n x) (++ ys (List (+ n x)))))) (Tup 0 empty-list) xs))\n"
+    "(put (sums (List 1 2 3)))\n"
+)
+
+
+def test_main_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """``--check`` runs the target's checker on what was written (B125); a failure stops
+    it, before ``--run``."""
+    monkeypatch.chdir(tmp_path)
+    Path("p.cdy").write_text('(put "hi")\n', encoding="utf-8")
+    assert main(["p.cdy", "--check", "--run"]) == 0
+    assert capfd.readouterr().out == "hi\n"
+    Path("q.cdy").write_text(FAILS_MYPY, encoding="utf-8")
+    assert main(["q.cdy", "--check", "--run"]) == 1
+    captured = capfd.readouterr()
+    assert captured.out == ""
+    assert "output/q.py fails the target's check" in captured.err
+    assert "[arg-type]" in captured.err
+    assert main(["p.cdy", "--check", "--interpret"]) == 2

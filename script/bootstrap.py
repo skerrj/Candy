@@ -143,6 +143,22 @@ def translator_at(commit: str) -> bytes:
     return done.stdout
 
 
+# Where the runtime package ``cdy_rt`` is, under a checkout: since ``porting-surface`` step 4
+# (doc/hl_rqmt/porting_surface.md) the target's directory, before it ``src``.
+RUNTIME_DIRS = ("src/runtime/py", "src")
+
+
+def runtime_dir(commit: str) -> str:
+    """The directory that holds ``cdy_rt`` at ``commit`` (one of ``RUNTIME_DIRS``)."""
+    for d in RUNTIME_DIRS:
+        found = subprocess.run(
+            ("git", "cat-file", "-e", f"{commit}:{d}/cdy_rt"), cwd=ROOT, check=False
+        )
+        if found.returncode == 0:
+            return d
+    raise StepFailed(f"no runtime at {commit}")
+
+
 def run_python(tree: Path, pythonpath: Path, *args: str) -> None:
     """Run ``python args`` in ``tree`` with ``pythonpath`` (whose ``cdy_rt`` is the
     runtime) first on the path; raises ``StepFailed`` if it fails."""
@@ -161,13 +177,14 @@ def stage(step: Step, tree: Path) -> None:
         return
     kind = staging[0]
     if kind == "joined":
-        run_python(tree, tree / "src", str(Path(__file__)), "--bridge", *staging)
+        run_python(tree, tree / runtime_dir(step.commit), str(Path(__file__)), "--bridge", *staging)
     elif kind in ("old-runtime", "old-both"):
         parent = WORK / f"{step.commit[:12]}-parent"
         shutil.rmtree(parent, ignore_errors=True)
         parent.mkdir(parents=True)
+        old = runtime_dir(f"{step.commit}^")
         archive = subprocess.run(
-            ("git", "archive", f"{step.commit}^", "src/cdy_rt"),
+            ("git", "archive", f"{step.commit}^", f"{old}/cdy_rt"),
             cwd=ROOT,
             check=True,
             capture_output=True,
@@ -175,7 +192,7 @@ def stage(step: Step, tree: Path) -> None:
         subprocess.run(("tar", "-x", "-C", str(parent)), input=archive.stdout, check=True)
         if kind == "old-both":
             parent_library(step, tree)
-        run_python(tree, parent / "src", str(Path(__file__)), "--bridge", *staging)
+        run_python(tree, parent / old, str(Path(__file__)), "--bridge", *staging)
         if kind == "old-both":
             git("-C", str(tree), "checkout", "--", ":(glob)bin/*/*.cdy")
     elif kind == "old-library":
@@ -237,7 +254,7 @@ def run_step(step: Step, before: bytes | None) -> bytes:
         if before is not None:
             (tree / TRANSLATOR).write_bytes(before)
             stage(step, tree)
-        run_python(tree, tree / "src", "src/py_cdy/self_host.py")
+        run_python(tree, tree / runtime_dir(step.commit), "src/py_cdy/self_host.py")
         built = (tree / TRANSLATOR).read_bytes()
         if built != translator_at(step.commit):
             raise StepFailed("bin differs from the checked-in one")

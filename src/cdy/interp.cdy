@@ -203,6 +203,53 @@
     ((Local _ id _ _) id)
     (else (fail "internal error: interp: a parameter that isn't a Local"))))
 
+;; --- what the interpreter doesn't run ---
+
+;; An error for each use in `tops` of a `translator` built-in the interpreter hasn't got
+;; in `table` (only the translator needs them, interp_builtins.cdy's is-interpreted; it
+;; has `fresh-name`, for `gensym`), at its place, before the program runs ([[B278]]).
+;; translator.cdy's own Candy (`catch-panic`) is the translator's, not the program's.
+(sig uninterpreted (Fn ((List Top) (Map String (Fn ((Fn (Value (List Value)) Value) (List Value)) Value))) (List String)))
+(defn uninterpreted (tops table)
+  (map
+    (fn (u)
+      (let (((Tup key pos) u)
+            (name (string.slice key (string.len "translator.") (string.len key))))
+        (format "{(pos-text pos)}{name}: a translator built-in, which runs only on the translator's host, not on the interpreter")))
+    (filter
+      (fn (u) (let (((Tup key _pos) u)) (and (string.starts-with key "translator.") (not (map.has table key)))))
+      (concat
+        (map
+          (fn (top)
+            (match top
+              ((TDef m _ init _ _) (if (= m "translator") NO_PRIM_USES (prims-of init NO_PRIM_USES)))
+              ((TDefn m _ _ body _ _) (if (= m "translator") NO_PRIM_USES (prims-of body NO_PRIM_USES)))
+              ((TExpr x) (prims-of x NO_PRIM_USES))
+              (else NO_PRIM_USES)))
+          tops)))))
+
+(sig NO_PRIM_USES (List (Tup String Pos)))
+(def NO_PRIM_USES empty-list)
+
+;; `acc` with each built-in `e` uses, by its key, and where.
+(sig prims-of (Fn (Expr (List (Tup String Pos))) (List (Tup String Pos))))
+(defn prims-of (e acc)
+  (let ((all (fn (es a) (fold (fn (a2 x) (prims-of x a2)) a es))))
+    (match e
+      ((Prim name pos _) (++ acc (List (Tup name pos))))
+      ((Call callee args _ _) (all args (prims-of callee acc)))
+      ((If test then other _ _) (prims-of other (prims-of then (prims-of test acc))))
+      ((Do body _ _) (all body acc))
+      ((Lambda _ body _ _) (prims-of body acc))
+      ((Tuple items _ _) (all items acc))
+      ((ListOf items _ _) (all items acc))
+      ((Field obj _ _ _) (prims-of obj acc))
+      ((Assoc obj fields _ _) (all (map (fn (f) (let (((Tup _name v) f)) v)) fields) (prims-of obj acc)))
+      ((MatchE subject clauses default _ _)
+        (all default (all (map (fn (c) (get c body)) clauses) (prims-of subject acc))))
+      ((The _ x _ _) (prims-of x acc))
+      (else acc))))
+
 (sig call-builtin (Fn (Ctx String (List Value)) Value))
 (defn call-builtin (cx key args)
   (if (map.has (get cx builtins) key)

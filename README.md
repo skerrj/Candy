@@ -20,7 +20,7 @@ pip install -e . --config-settings editable_mode=strict   # the runtime, cdy_rt 
 pip install mypy pyright ruff pylint pytest              # checks and tests
 ```
 
-The runtime package `cdy_rt` (`src/cdy_rt/`) is the only thing generated Python imports.
+The runtime package `cdy_rt` (`src/runtime/py/cdy_rt/`) is the only thing generated Python imports.
 It is installed editable in strict mode, so edits show up at once; after adding or removing a
 module in it, run the `pip install -e .` line again.
 
@@ -34,7 +34,8 @@ the chain's first step runs only where that rewrite is installed (`backlog/`, [[
 ```
 python src/py_cdy/main.py FILE.cdy --run    # translate to output/FILE.py, then run it
 python src/py_cdy/main.py FILE.cdy          # translate only
-python bin/py/cdy_translator.py FILE.cdy [OUT.py]   # the translator on its own
+python src/py_cdy/main.py FILE.cdy --check  # ... and check the Python with mypy --strict
+python bin/py/cdy_translator.py [--check] FILE.cdy [OUT.py]   # the translator on its own
 python bin/py/cdy_translator.py --interpret FILE.cdy [ARG ...]  # on the interpreter
 python src/py_cdy/main.py FILE.cdy --interpret     # the same, through main.py
 ```
@@ -61,10 +62,10 @@ Checks and tests:
 ```
 pytest                                   # all tests (tst/)
 pytest -m bootstrap                      # the bootstrap chain too (about a minute)
-mypy src/py_cdy src/cdy_rt tst script
+mypy src/py_cdy src/runtime/py/cdy_rt tst script
 pyright src tst script
 ruff check src tst script && ruff format src tst script
-pylint src/py_cdy src/cdy_rt tst script
+pylint src/py_cdy src/runtime/py/cdy_rt tst script
 ```
 
 ## Bootstrapping
@@ -86,7 +87,7 @@ See `doc/hl_rqmt/bootstrap.md`.
   `system.cdy`, `translator.cdy`, `prelude.cdy`, `form.cdy`, `prelude_macros.cdy`) and
   the standard library's modules (`math.cdy`, `string.cdy`, `map.cdy`, `list.cdy`,
   `test.cdy`, `test_macros.cdy`);
-- `src/cdy_rt/`: the runtime generated Python imports;
+- `src/runtime/py/cdy_rt/`: the runtime generated Python imports;
 - `src/py_cdy/`: the Python driver (`main.py`, `self_host.py`);
 - `bin/`: the checked-in translators, one directory per target;
 - `script/bootstrap.py`: the bootstrap chain; `script/backlog.py`: the backlog's index;

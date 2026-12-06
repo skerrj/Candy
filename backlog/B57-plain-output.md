@@ -5,7 +5,7 @@ state: open
 priority: low
 found: bootstrap, 2026-10-20
 fixed:
-where: `src/cdy/emit.cdy`
+where: `src/cdy/py_emit.cdy`
 refs:
 
 Than the Python translator's was (at tag `self-host-py`): every operator is

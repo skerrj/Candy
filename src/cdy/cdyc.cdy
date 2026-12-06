@@ -12,7 +12,7 @@
 (import core)
 (import expand)
 (import lower)
-(import emit)
+(import py_emit)
 (import check)
 (import elaborate)
 (import interp)
@@ -20,6 +20,7 @@
 (import interp_macros)
 (import translator)
 (import map ())
+(import string ())
 (import spec_runner ())
 
 ;; --- the whole translator: forms in, Python source out ---
@@ -181,18 +182,26 @@
 ;; analysed as macro code of no module (""), as a top module's names have none, importing
 ;; the prelude, macro code's imports, and the macro files the file imports (whose helpers
 ;; they can call); then checked and loaded with the base and those files' modules,
-;; giving the function each defn is, by its name.
+;; giving the function each defn is, by its name. The file's run-time names (`run-time`)
+;; are names macro code can't call, each with its error (core.cdy's RUN_TIME).
 (sig load-own-macros
-  (Fn ((Map String Builtin) MacroBase) (Fn ((List Form) (List MacroFile)) (Fn (String) (Fn ((List Form)) Form)))))
+  (Fn ((Map String Builtin) MacroBase) (Fn ((List Form) (List MacroFile) (List String)) (Fn (String) (Fn ((List Form)) Form)))))
 (defn load-own-macros (builtins base)
-  (fn (forms files)
+  (fn (forms files run-time)
     (let ((deps (add-loaded (concat (map (fn (f) (get f modules)) files)) empty-list))
           (prelude (get (at (get base modules) 0) exports))
           (imports (++ (List (Import prelude NOWHERE None)) (get base imports) (file-imports files))))
       (load-macro-tops
         builtins
         (++ (get base modules) deps)
-        (analyse-module forms (module-exports forms "") imports map.empty builtins map.empty true "")))))
+        (analyse-module forms (module-exports forms "") imports (run-time-elsewhere run-time) builtins map.empty true "")))))
+
+;; The names `run-time` as defined elsewhere, by a file's run-time code (RUN_TIME).
+(sig run-time-elsewhere (Fn ((List String)) (Map String String)))
+(defn run-time-elsewhere (run-time) (fold (fn (m n) (map.set m n RUN_TIME)) NO_ELSEWHERE run-time))
+
+(sig NO_ELSEWHERE (Map String String))
+(def NO_ELSEWHERE map.empty)
 
 ;; The macro program of the modules `loaded` and the definitions `tops`, type-checked as a
 ;; program is (check.cdy; doc/hl_rqmt/host_macros.md, "What checking macro code checks")
@@ -277,7 +286,7 @@
 (sig python-of (Fn ((List Top) String) String))
 (defn python-of (tops top)
   (let ((stmts (lower-program tops 0))
-        (globals (global-names tops (Env map.empty map.empty map.empty (generic-variants tops) py-spellings map.empty (deft-field-types tops) top)))
+        (globals (global-names tops (Env map.empty map.empty map.empty (generic-variants tops) spellings map.empty (deft-field-types tops) top)))
         (env (bind-locals (bound-locals stmts empty-list) globals)))
     (++ HEADER
        (emit-imports PY_IMPORTS)
@@ -323,12 +332,38 @@
 (defn interpret-ready (ready args builtins)
   (do
     (check-interp-builtins builtins)
-    (interpret (elaborate (type-check (program-tops ready builtins) builtins)) (top-stem ready) args BUILTINS)))
+    (let ((tops (elaborate (type-check (program-tops ready builtins) builtins)))
+          (errors (uninterpreted tops MACRO_BUILTINS)))
+      (if (> (len errors) 0)
+        (fail (at errors 0))
+        (interpret tops (top-stem ready) args MACRO_BUILTINS)))))
 
 ;; --- the driver ---
 
 (sig USAGE String)
-(def USAGE "usage: cdy_translator.py FILE.cdy [OUT.py] | --interpret FILE.cdy [ARG ...] | --spec FILE.md ...")
+(def USAGE "usage: cdy_translator.py [--check] FILE.cdy [OUT.py] | --interpret FILE.cdy [ARG ...] | --spec FILE.md ...")
+
+;; The target's checker on the files `paths` the translator wrote, all in one run
+;; (translator.target-check: mypy --strict on Python; [[B125]]): "" if they pass, else
+;; its report. The driver's --check, and the tests' and self_host.py's check.
+(sig check-outputs (Fn ((List String)) String))
+(defn check-outputs (paths) (if (= (len paths) 0) "" (target-check paths)))
+
+;; Translate the file `src` to `out` (its default "output/NAME.py"), then, if `check`,
+;; check what was written: the driver's exit status.
+(sig translate-to (Fn (String String Bool) Int))
+(defn translate-to (src out check)
+  (let ((python (translate-file src)))
+    (do
+      (make-dirs (path-dir out))
+      (spit out python)
+      (put-err (format "candy: {src} -> {out}"))
+      (if check
+        (let ((report (check-outputs (List out))))
+          (if (= report "")
+            0
+            (do (put-err report) (put-err (format "candy: {out} fails the target's check")) 1)))
+        0))))
 
 ;; The spec's runner (spec_runner.cdy), given the translator and the interpreter, each
 ;; on a Candy text with no arguments.
@@ -343,13 +378,11 @@
       (if (< (len args) 2) (do (put-err USAGE) 2) (interpret-file (at args 1) (drop 2 args))))
     ((and (> (len args) 0) (= (at args 0) "--spec"))
       (if (< (len args) 2) (do (put-err USAGE) 2) (spec_runner.run-files SPEC_RUNNER (drop 1 args))))
-    ((or (= (len args) 0) (> (len args) 2)) (do (put-err USAGE) 2))
     (else
-      (let ((src (at args 0))
-            (out (if (= (len args) 2) (at args 1) (path-join "output" (++ (path-stem src) ".py"))))
-            (python (translate-file src)))
-        (do
-          (make-dirs (path-dir out))
-          (spit out python)
-          (put-err (format "candy: {src} -> {out}"))
-          0)))))
+      (let ((check (and (> (len args) 0) (= (at args 0) "--check")))
+            (files (if check (drop 1 args) args)))
+        (if (or (= (len files) 0) (> (len files) 2) (string.starts-with (at files 0) "--"))
+          (do (put-err USAGE) 2)
+          (let ((src (at files 0))
+                (out (if (= (len files) 2) (at files 1) (path-join "output" (++ (path-stem src) ".py")))))
+            (translate-to src out check)))))))

@@ -5,7 +5,7 @@ state: open
 priority: low
 found: library, 2026-10-22
 fixed:
-where: `src/cdy/emit.cdy`
+where: `src/cdy/py_emit.cdy`
 refs:
 
 Its keywords and built-ins, written out; `test_py_reserved_is_this_python` fails when

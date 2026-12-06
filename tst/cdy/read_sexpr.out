@@ -1,2 +1,3 @@
-(List (List "defn" "sq" (List "x") (List "*" "x" "x")) (List "put" (List "sq" 12) "\"a (b) \\\"c\\\"\""))
-27 forms; first: (List "import" "string" (List))
+(defn sq (x) (* x x)) (put (sq 12) "a (b) \"c\"")
+33 forms; first: (import string ())
+(List (Lst (List (Sym "a") (Num 1) (Str "\"s\""))))

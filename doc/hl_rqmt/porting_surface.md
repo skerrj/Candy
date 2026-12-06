@@ -1,12 +1,13 @@
 # The porting surface, and the epic's exit test (HLD)
 
-**Status: draft (2026-12-04), for branch `porting-surface`. Epic: `python_complete.md`
-(its thirteenth and last branch). After tag `interfaces`.** What a new target or host
-must supply, written down in one place and specified; the per-target files in a layout a
-second target fills in; mypy kept as the Python target's own checker, run as an option
-([[B125]]); and the exit test checked: every open item in the groups *borrowed
-semantics*, *static types* and *macros on the host* fixed or decided *lasting*. Then the
-epic is *done*.
+**Status: done (2026-12-05), accepted (2026-12-04) with the answers to its questions, as
+proposed (tasks [[B279]] to [[B285]]); branch `porting-surface`. Epic:
+`python_complete.md` (its thirteenth and last branch). After tag `interfaces`.** What a
+new target or host must supply, written down in one place and specified; the per-target
+files in a layout a second target fills in; mypy kept as the Python target's own checker,
+run as an option ([[B125]]); and the exit test checked: every open item in the groups
+*borrowed semantics*, *static types* and *macros on the host* fixed or decided *lasting*.
+Then the epic is *done*.
 
 ## Where things stand
 
@@ -158,34 +159,127 @@ The rest changes the translator as ordinary steps do.
 
 ## Steps
 
-1. **The defects:** [[B254]], [[B255]], [[B278]].
-2. **Every type error** ([[B134]]) and **an operator's arity** ([[B266]]).
-3. **The decisions:** [[B18]] (with [[B79]]'s program and the test), [[B34]], [[B37]],
-   [[B246]], each a spec rule *lasting* and its item closed.
-4. **The layout** (Question 3), in as many bootstrap steps as it needs.
-5. **The checker as an option** ([[B125]], [[B75]]).
-6. **The porting document,** with its test.
-7. **Docs and the exit test:** CLAUDE.md; the epic's HLD *done*, each condition checked,
-   with "Looking back" for the epic.
+1. **[[B279]] The defects:** [[B254]], [[B255]], [[B278]].
+   *As built:* a template qualifies a prelude type or variant too (`prelude.Some`;
+   `is-prelude-name`), so a file's own `Some` doesn't change a template's. A file's own
+   `defmacro`s are analysed with its run-time names read so far, each "defined" by a
+   marker no module's stem can be (`RUN_TIME`), so a call of one says why it can't be
+   (two spec rows said `unknown name`). On the interpreter, a use of a `translator`
+   built-in the interpreter hasn't got, in a program's own code, is an error at the use,
+   before it runs (`uninterpreted`), the translator's own `catch-panic` not counted; a
+   program runs with macro code's table, so `fresh-name` (`gensym`'s) runs. Tested in
+   `test_interp.py`, since a `candy errors` example is checked by translating.
+2. **[[B280]] Every type error** ([[B134]]) and **an operator's arity** ([[B266]]).
+   *As built:* the checker collected its errors already; `type-check` now fails with
+   them all, a line each, in the order found. Where two types don't unify, what neither
+   had solved is solved as `Any` (`given-up`), so a mistake isn't reported again where
+   its types are met later ([[checking.errors]]). An operator as a value is checked as a
+   rest function's name is (`check-rest-value`); on Python one of more than two
+   arguments is a lambda writing the call (`operator-lambda`), so the runtime is
+   unchanged, and the interpreter's operators took any number already.
+3. **[[B281]] The decisions:** [[B18]] (with [[B79]]'s program and the test), [[B34]],
+   [[B37]], [[B246]], each a spec rule *lasting* and its item closed.
+   *As built:* [[B18]] and [[B37]] kept, [[B34]] an idea; `read_sexpr.cdy` reads into a
+   sum, and `test_no_builtin_is_typed_any` checks the built-ins. [[B246]] went the other
+   way: the proposal's premise was wrong (Python's containers compare by identity first,
+   so a not a number made by `-` isn't equal to itself in a list, on both
+   implementations), and the owner kept the comparison an implementation's, *lasting*.
+   Found: [[B286]], `math.sin` of infinity a Python error.
+4. **[[B282]] The layout** (Question 3), in as many bootstrap steps as it needs.
+   *As built (4a):* the runtime is `src/runtime/py/cdy_rt/` and its tests
+   `tst/runtime/py/`; `pyproject.toml`'s package directory and ruff's first-party path
+   follow, and a reinstall. `bootstrap.py` finds a commit's runtime by looking
+   (`runtime_dir`), for a step's own run and its `old-runtime` staging alike, as
+   `test_bootstrap.py` does. Open items' `where:` lines, the living docs and the
+   library's comments say the new path; the closed items and older HLDs keep the old
+   one, as history. *(4b):* `emit.cdy` is `py_emit.cdy` (its Python names `py_emit__x`;
+   the tests reach `py_emit.py-global-name`), an ordinary step. *(4c):* `py-spellings`
+   is `translator.spellings`, its key in `spelling.py` with it. Not staged after all: a
+   step runs the translator before it with the step's own library and runtime, and those
+   agree (its code reads the runtime's `SPELLINGS` by its Python name, unchanged); only
+   rebuilding `bin` here needed the new library copied beside it first.
+5. **[[B283]] The checker as an option** ([[B125]], [[B75]]).
+   *Added (2026-12-05, the owner):* `self_host.py` checks T2 through `--check` too, not
+   mypy by hand, so the host's build names no target's checker.
+   *As built:* a translator built-in, `translator.target-check` (the target's checker on
+   the files it wrote, `""` or its report), is the hook; on Python the runtime runs
+   `python -m mypy --strict` as a tool, so it still imports only the standard library.
+   The driver's `--check` and `cdyc.cdy`'s `check-outputs` call it; `main.py`,
+   `self_host.py` and the tests call `check-outputs`, the test programs all in one run
+   ([[B75]]). Found: mypy's API, run in pytest's process, had raised Python's recursion
+   limit for the session, which hid that analysing a `cond` of about 130 clauses
+   overflows ([[B288]]); `test_long_cond` raises it itself now. The tests take 97 s, from
+   102.
+6. **[[B284]] The porting document,** with its test.
+   *Added (2026-12-05, the owner):* a section on the tools, each of the six Python
+   files run directly sorted into the host's driver (`main.py`, `self_host.py`: a new
+   host writes its own), the Python target's (`bootstrap.py`, whose chain is
+   `bin/py`'s; one per target is [[B287]]), and the repository's own, outside the
+   surface (`backlog.py`, `doc_links.py`, `chat_archive.py`).
+   *As built:* `doc/porting.md`: a target's backend (Core after `elaborate`, node by node,
+   with the special forms each comes from), its runtime (the declaration modules, their
+   Candy free), its optional checker, and what only it has (none for Python); a host's
+   built-ins (`translator.cdy`'s nine, each what for) and its driver; the tools; the
+   Python target's own limits (the P group); and fifteen counts, each checked against
+   the files by `test_porting_counts` (`test_doc_links.py`), the Core sums' variants
+   through T1. Against the table above, from the draft: 105 spellings (104) and 117
+   runtime functions (115), `target-check` among them.
+7. **[[B285]] Docs and the exit test:** CLAUDE.md; the epic's HLD *done*, each condition
+   checked, with "Looking back" for the epic.
+   *As built:* CLAUDE.md (the branch, `doc/porting.md`, `--check`, the runtime's place,
+   the type errors and operators' rules); `python_complete.md` *done*, its exit test
+   checked condition by condition in "Steps", and "Looking back" for the epic.
+
+## Looking back
+
+What the branch taught, and what a later one will meet again:
+
+- **Check a plan's premise before building on it.** [[B246]]'s accepted answer said
+  both implementations already took a not a number in a structure as equal to itself;
+  a test of two ways to make one showed Python compares by identity, and the owner
+  chose again. A claim about the host is a test, not a sentence.
+- **Staging is about which library and runtime meet, not about what changed.** 4c and
+  step 5 each changed a built-in the translator reads, which the HLD expected to stage;
+  neither needed it, since a step runs the translator before it with the step's own
+  library and runtime, which agree. Only a local rebuild needed the new library copied
+  beside `bin` first.
+- **Running a tool in-process shares its state.** mypy's API left Python's recursion
+  limit at 16384 for the session; with mypy run as a tool, two tests overflowed, and a
+  defect from long before showed ([[B288]]). The tests got faster too (97 s from 102),
+  the test programs checked in one run ([[B75]]).
+- **A small fix in the right pass.** Every type error ([[B134]]) was one line, the
+  checker having collected them all along; that one mistake is reported once took a
+  second, solving what a failed unification left open as `Any`. An operator's arity
+  ([[B266]]) went through the rest functions' rule, the Python spelled as a lambda, with
+  no runtime change.
+- **Counts in a document drift unless a test reads them.** `doc/porting.md`'s fifteen
+  are each counted from the files; the draft's table had already drifted by two.
+- **Left open:** [[B286]] and [[B288]], defects found here; [[B287]], one bootstrap
+  chain per target, for when a second one ships a translator.
 
 ## Questions
 
 1. **The porting document:** `doc/porting.md`, a reference with counts a test checks
    (proposed); or a spec file (`spec/70-porting.md`), rules with ids; or part of
    `multi_target.md`.
+   *Answer (2026-12-04, the owner): as proposed.*
 2. **The nine items:** as proposed (fix five: [[B134]], [[B266]] and the three defects;
    decide four *lasting*: [[B18]], [[B34]], [[B37]], [[B246]]); or fix [[B37]] too,
    mutual tail calls by trampolines on Python ([[B98]]), at a cost on every call that
    isn't a self one; or fix [[B246]] the other way, `=` on floats at every depth (a cost
    on every structural `=` on Python).
+   *Answer (2026-12-04, the owner): as proposed.*
 3. **The layout:** the runtime under `src/runtime/py/cdy_rt/`, the package's name the
    same for every target, with `py_emit.cdy` and `translator.spellings` (proposed); or
    the package renamed, `cdy_py` (every generated program's import changes, and the
    bootstrap); or none, the porting document naming which files are Python's; or the
    backend in a directory per target too (`src/cdy/py/`), which needs `import` to read
    a path.
+   *Answer (2026-12-04, the owner): as proposed.*
 4. **mypy:** kept, as the Python target's checker behind `--check` (proposed); or
    dropped from the tests, run only when asked; or kept as it is, by hand in the tests.
+   *Answer (2026-12-04, the owner): as proposed.*
 5. **The P group:** stays, written down in the porting document as the Python target's
    (proposed); or [[B113]] and [[B114]] (a field's name) fixed by mangling, so the
    Python target has no limit a program sees.
+   *Answer (2026-12-04, the owner): as proposed.*

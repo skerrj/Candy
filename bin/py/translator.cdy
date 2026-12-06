@@ -1,6 +1,6 @@
 ;;; Translator: the built-ins only the translator needs, declared
 ;;; (doc/hl_rqmt/library_layers.md). Each bodiless sig gives one its Candy type; the
-;;; runtime it runs on defines it, and src/cdy_rt/spelling.py says how Python spells it,
+;;; runtime it runs on defines it, and src/runtime/py/cdy_rt/spelling.py says how Python spells it,
 ;;; as for system.cdy's. system.cdy is the built-ins every program gets, this file those
 ;;; only the translator does. Both are declaration modules: `(import translator)` always
 ;;; finds the library's copy, never a program's file of that name (this one included).
@@ -10,7 +10,7 @@
 
 ;; --- the spellings (each built-in's Python text and kind, and an operator's function as
 ;; a value) ---
-(sig py-spellings (Map String (Tup String String String)))
+(sig spellings (Map String (Tup String String String)))
 
 ;; --- macros (functions on Forms, run on the interpreter) ---
 ;; `f` applied to `args`, a panic or a host error in it starting with `where` (a macro's
@@ -34,6 +34,12 @@
 ;; `f` applied to nil, and what it wrote to the standard output meanwhile, which is then
 ;; not written.
 (sig capture-output (Fn ((Fn (Unit) a)) (Tup a String)))
+
+;; --- the target's checker (porting-surface, [[B125]]) ---
+;; The target's own static checker on the files `paths` the translator wrote, all at
+;; once: "" if they pass, else its report. Python's is `mypy --strict`; a target with
+;; none gives "" (the driver's --check, cdyc.cdy's check-outputs).
+(sig target-check (Fn ((List String)) String))
 
 ;; --- the translator's own directory, where its library is ---
 ;; A function as a handle for the host to look at, not to call (types.host): the

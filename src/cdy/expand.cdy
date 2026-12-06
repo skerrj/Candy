@@ -26,7 +26,7 @@
 (import include)
 (import syntax)
 (import core)
-(import emit)
+(import py_emit)
 (import translator)
 (import map ())
 (import string ())
@@ -65,8 +65,8 @@
 ;; What expanding needs, made once per translation (new-expander): the built-ins
 ;; (read-builtins); how a macro file is loaded (`load-file`: its path, the Expander, and
 ;; the macro files being loaded, for a cycle); how a file's own defmacros are (`load-own`:
-;; their defns, and the macro files the file imports, giving the function a defn is, by
-;; its name); the prelude's macros, loaded (`prelude`), which every file but the
+;; their defns, the macro files the file imports, and the file's run-time names read so
+;; far, for an error, giving the function a defn is, by its name); the prelude's macros, loaded (`prelude`), which every file but the
 ;; prelude's own starts from; and the macro files loaded so far, by key (`loaded`), each
 ;; loaded once per translation ([[B63]]): an Expander is handed on, through the
 ;; translation's modules, by each function that may load one. cdyc.cdy makes the two
@@ -74,7 +74,7 @@
 (deft Expander
   ((builtins (Map String Builtin))
    (load-file (Fn (String Expander (List String)) (Tup MacroFile Expander)))
-   (load-own (Fn ((List Form) (List MacroFile)) (Fn (String) (Fn ((List Form)) Form))))
+   (load-own (Fn ((List Form) (List MacroFile) (List String)) (Fn (String) (Fn ((List Form)) Form))))
    (prelude Imports)
    (loaded (Map String MacroFile))))
 
@@ -82,7 +82,7 @@
 (sig new-expander
   (Fn ((Map String Builtin)
        (Fn (String Expander (List String)) (Tup MacroFile Expander))
-       (Fn ((List Form) (List MacroFile)) (Fn (String) (Fn ((List Form)) Form))))
+       (Fn ((List Form) (List MacroFile) (List String)) (Fn (String) (Fn ((List Form)) Form))))
       Expander))
 (defn new-expander (builtins load-file load-own)
   (let ((bare (Expander builtins load-file load-own (Imports empty-list empty-list map.empty) map.empty))
@@ -248,7 +248,7 @@
 (sig load-own (Fn (Pass) Pass))
 (defn load-own (p)
   (if (get p fresh)
-    (let ((own (load-own-defs (get p defs) (get (get p imported) files) (get (get p r) ex))))
+    (let ((own (load-own-defs (get p defs) (get (get p imported) files) (run-time-names (get p kept)) (get (get p r) ex))))
       (assoc (assoc (assoc p own own) fresh false) macros (macro-map own (macro-map (get (get p imported) macros) map.empty))))
     p))
 
@@ -381,13 +381,25 @@
 
 ;; --- loading macros ---
 
+;; The names the forms `kept` define with def and defn: a file's run-time code, which its
+;; own defmacros can't call while they expand ([[B255]]), named for the error.
+(sig run-time-names (Fn ((List Form)) (List String)))
+(defn run-time-names (kept)
+  (map
+    (fn (form) (sym-name (at (list-items form) 1)))
+    (filter
+      (fn (form)
+        (let ((items (list-items form)))
+          (and (> (len items) 1) (contains (sym-name (at items 0)) (List "def" "defn")))))
+      kept)))
+
 ;; The macros a file's own defmacros `defs` define, loaded with the macro files `files`
-;; it imports, whose helpers they can call.
-(sig load-own-defs (Fn ((List Form) (List MacroFile) Expander) (List Macro)))
-(defn load-own-defs (defs files ex)
+;; it imports, whose helpers they can call; `run-time` the file's run-time names so far.
+(sig load-own-defs (Fn ((List Form) (List MacroFile) (List String) Expander) (List Macro)))
+(defn load-own-defs (defs files run-time ex)
   (let ((builtins (get ex builtins))
         (checked (unique-names defs builtins map.empty))
-        (run ((get ex load-own) (macro-program defs builtins) files)))
+        (run ((get ex load-own) (macro-program defs builtins) files run-time)))
     (macro-list defs run)))
 
 ;; The built-ins, from special.cdy, system.cdy and the declaration modules (include.cdy),
@@ -400,7 +412,7 @@
       (map
         (fn (file) (let ((path (library-path file))) (Tup file (read-source path (slurp path)))))
         (++ (List "system.cdy") (map (fn (name) (++ name ".cdy")) (declaration-modules nil))))
-      py-spellings)))
+      spellings)))
 
 ;; Each (defmacro name params body) as a function from the arguments to a form:
 ;; (sig macro__name (Fn ((List Form)) Form))

@@ -1,10 +1,10 @@
 # B37: Only self tail calls are loops
 
 kind: leak
-state: open
+state: kept
 priority: normal
 found: py-py-translator, 2026-10-17
-fixed:
+fixed: porting-surface, 2026-12-05
 where: `src/cdy/lower.cdy`
 refs: [[expr.tail-calls]], [[B98]]
 
@@ -19,3 +19,9 @@ so about 1000 levels deep it fails with `RecursionError`. From `doc/archive/leak
   call as a loop (`apply`'s trampoline), mutual ones too, but other recursion goes only
   138 calls deep there, about seven Python frames a call, against about 1000 on the
   Python target; [[expr.tail-calls]] now says the depth is an implementation's.
+- 2026-12-04, Claude: planned in `porting-surface` step 3 (`doc/hl_rqmt/porting_surface.md`,
+  accepted).
+- 2026-12-05, Claude: kept (`porting-surface` step 3, the HLD's Question 2): a self tail
+  call in a `defn` is a loop on every target; any other recursion's depth is an
+  implementation's, *lasting* ([[expr.tail-calls]]). The interpreter's loops for every
+  tail call stay, allowed and not required; Rust has no general tail calls either.
