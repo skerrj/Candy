@@ -1,6 +1,7 @@
 # The translator's depth, and trigonometry at infinity (HLD)
 
-**Status: draft (2026-12-06); for branch `translator-depth`. After tag `porting-surface`
+**Status: accepted (2026-12-06), with the answers to its questions, as proposed (tasks
+[[B289]] to [[B291]]); branch `translator-depth`. After tag `porting-surface`
 (and `python-complete`, the epic done).** Two defects found in `porting-surface`, fixed
 before the turnkey HLD ([[B269]]) and the Rust epic: the translator overflows the
 host's stack on a deeply nested program ([[B288]]), and `math.sin`, `math.cos` and
@@ -124,13 +125,15 @@ translation the new, an ordinary step.
 
 ## Steps
 
-1. **[[B286]]:** the runtime's `sin`, `cos` and `tan`; the example in [[library.math]].
-2. **[[B288]]:** `translator.deeply`, the driver's entry points through it; tests of a
+1. **[[B289]] [[B286]]:** the runtime's `sin`, `cos` and `tan`; the example in [[library.math]].
+2. **[[B290]] [[B288]]:** `translator.deeply`, the driver's entry points through it; tests of a
    5000-clause `cond`, a 5000-binding `let` and nesting 2000 deep; `test_long_cond`
    without its own limit; [[B288]]'s text corrected (expansion is second, not innocent).
-3. **Docs:** CLAUDE.md, `doc/porting.md` (a host's built-ins: ten), the HLD *done*.
+3. **[[B291]] Docs:** CLAUDE.md, `doc/porting.md` (a host's built-ins: ten), the HLD *done*.
 
 ## Questions
+
+Answered by the owner (2026-12-06): each as proposed.
 
 1. **How to fix [[B288]]:** a deep stack for the translator, `translator.deeply`
    (proposed: every form and pass at once, a host's own way); or each pass walks a

@@ -27,3 +27,5 @@ math.NAN math.NAN math.NAN
 
 - 2026-12-05, Claude: found in `porting-surface` step 3, trying how `=` treats a
   not-a-number made by different operations ([[B246]]).
+- 2026-12-06, Claude: planned in `translator_depth.md` (accepted, the owner):
+  step 1, [[B289]].
