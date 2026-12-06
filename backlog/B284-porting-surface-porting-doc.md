@@ -1,10 +1,10 @@
 # B284: porting-surface step 6: the porting document
 
 kind: task
-state: review
+state: done
 priority: normal
 found: porting-surface, 2026-12-04
-fixed:
+fixed: porting-surface, 2026-12-05
 where: `doc/porting.md`, `tst/py_cdy/test_doc_links.py`
 refs: 
 
@@ -20,3 +20,4 @@ each the host's driver, the Python target's, or the repository's own.
   host's, the target's, the repository's).
 - 2026-12-05, Claude: done: `doc/porting.md`, its counts checked by
   `test_porting_counts`.
+- 2026-12-05, the owner: ticked in review.

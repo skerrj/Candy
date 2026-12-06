@@ -1,7 +1,7 @@
 # B254: A template's prelude types and variants aren't qualified
 
 kind: defect
-state: review
+state: done
 priority: low
 found: macros-2 step 4, 2026-11-27
 fixed: porting-surface, 2026-12-04
@@ -23,3 +23,4 @@ Fix: qualify them too, `prelude.Some` (`is-prelude-value` takes values only).
   accepted).
 - 2026-12-04, Claude: fixed by `porting-surface` step 1: `is-prelude-name` takes a
   prelude type or variant too (`prelude.Some`); an example in [[macros.hygiene]].
+- 2026-12-05, the owner: ticked in review.

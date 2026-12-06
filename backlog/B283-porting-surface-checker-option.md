@@ -1,10 +1,10 @@
 # B283: porting-surface step 5: the checker as an option
 
 kind: task
-state: review
+state: done
 priority: normal
 found: porting-surface, 2026-12-04
-fixed:
+fixed: porting-surface, 2026-12-05
 where: `src/cdy/cdyc.cdy`, `src/py_cdy/main.py`, `src/py_cdy/self_host.py`, `tst/py_cdy/`
 refs: 
 
@@ -18,3 +18,4 @@ one run ([[B75]]); `self_host.py` checks T2 through it too.
 - 2026-12-05, the owner: `self_host.py` added, so the host's build names no target's
   checker.
 - 2026-12-05, Claude: done: B125 and B75 fixed, each to review; B288 found.
+- 2026-12-05, the owner: ticked in review.

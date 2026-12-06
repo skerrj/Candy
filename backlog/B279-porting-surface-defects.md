@@ -1,10 +1,10 @@
 # B279: porting-surface step 1: the defects
 
 kind: task
-state: review
+state: done
 priority: normal
 found: porting-surface, 2026-12-04
-fixed:
+fixed: porting-surface, 2026-12-05
 where: `src/cdy/expand.cdy`, `src/cdy/core.cdy`, `src/cdy/cdyc.cdy`
 refs: 
 
@@ -16,3 +16,4 @@ prelude types qualified; a file's `defmacro` calling the file's own function tol
 
 - 2026-12-04, Claude: filed on the HLD's acceptance (the owner, 2026-12-04).
 - 2026-12-04, Claude: done: B254, B255 and B278 fixed, each to review.
+- 2026-12-05, the owner: ticked in review.

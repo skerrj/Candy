@@ -1,10 +1,10 @@
 # B280: porting-surface step 2: every type error, an operator's arity
 
 kind: task
-state: review
+state: done
 priority: normal
 found: porting-surface, 2026-12-04
-fixed:
+fixed: porting-surface, 2026-12-05
 where: `src/cdy/check.cdy`, `src/cdy/cdyc.cdy`, `src/runtime/py/cdy_rt/`, `src/cdy/interp_builtins.cdy`
 refs: 
 
@@ -16,3 +16,4 @@ value an n-ary function, on Python and the interpreter.
 
 - 2026-12-04, Claude: filed on the HLD's acceptance (the owner, 2026-12-04).
 - 2026-12-05, Claude: done: B134 and B266 fixed, each to review.
+- 2026-12-05, the owner: ticked in review.

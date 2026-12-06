@@ -1,7 +1,7 @@
 # B134: Translation stops at the first type error
 
 kind: leak
-state: review
+state: done
 priority: low
 found: typed-core, 2026-10-31
 fixed: porting-surface, 2026-12-05
@@ -19,3 +19,4 @@ type, so one mistake doesn't cascade) and print every message. Split out of [[B1
   error, a line each (the instance and order errors too); where two types don't unify,
   their unsolved variables are solved as `Any` (`given-up`), so one mistake is reported
   once. Rule [[checking.errors]].
+- 2026-12-05, the owner: ticked in review.

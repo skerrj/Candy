@@ -1,7 +1,7 @@
 # B266: An operator as a value takes only its two arguments
 
 kind: leak
-state: review
+state: done
 priority: low
 found: patterns, 2026-11-30
 fixed: porting-surface, 2026-12-05
@@ -28,3 +28,4 @@ interpreter's table), then `check-rest-value` applies to built-ins too.
   one of more than two arguments as a lambda that calls it as a call is written
   (`operator-lambda`, the checked operations on a known integer type); the
   interpreter's operators fold over their arguments already. [[expr.operator-values]].
+- 2026-12-05, the owner: ticked in review.

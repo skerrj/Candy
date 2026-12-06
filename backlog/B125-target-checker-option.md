@@ -1,7 +1,7 @@
 # B125: Run the target's own static checker, as an option
 
 kind: idea
-state: review
+state: done
 priority: low
 found: master, 2026-10-30
 fixed: porting-surface, 2026-12-05
@@ -24,3 +24,4 @@ the `porting-surface` branch).
   target's checker (`translator.target-check`; `mypy --strict` on Python, as a tool), and
   `main.py`, `self_host.py` and the tests go through it (`check-outputs`). mypy stays, as
   the check that the translator writes well-typed Python ([[types.checking]]).
+- 2026-12-05, the owner: ticked in review.

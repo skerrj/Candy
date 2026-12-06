@@ -1,7 +1,7 @@
 # B278: A translator built-in on the interpreter is an internal error
 
 kind: defect
-state: review
+state: done
 priority: low
 found: interfaces, 2026-12-04
 fixed: porting-surface, 2026-12-04
@@ -39,3 +39,4 @@ on both implementations with one mark, and Python passes it.
   runs only on the translator's host, not on the interpreter`. A program runs with macro
   code's table, so `fresh-name` (`gensym`'s, which `form.cdy` uses) runs on it. Test:
   `test_translator_builtin_not_interpreted`.
+- 2026-12-05, the owner: ticked in review.

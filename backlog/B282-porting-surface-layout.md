@@ -1,10 +1,10 @@
 # B282: porting-surface step 4: the layout
 
 kind: task
-state: review
+state: done
 priority: normal
 found: porting-surface, 2026-12-04
-fixed:
+fixed: porting-surface, 2026-12-05
 where: `src/cdy_rt/`, `src/cdy/emit.cdy`, `src/cdy/translator.cdy`, `pyproject.toml`, `script/bootstrap.py`
 refs: 
 
@@ -19,3 +19,4 @@ to `translator.spellings`.
 - 2026-12-05, Claude: 4b, `emit.cdy` renamed `py_emit.cdy`, done.
 - 2026-12-05, Claude: 4c, `py-spellings` renamed `translator.spellings`, done, with no
   staging: the step's own library and runtime agree.
+- 2026-12-05, the owner: ticked in review.

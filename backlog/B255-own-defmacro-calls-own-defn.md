@@ -1,7 +1,7 @@
 # B255: A file's defmacro calling the file's own function says only "unknown name"
 
 kind: defect
-state: review
+state: done
 priority: low
 found: macros-2 step 4, 2026-11-27
 fixed: porting-surface, 2026-12-04
@@ -26,3 +26,4 @@ code; a macro that calls a function while it expands goes in a macro file
 - 2026-12-04, Claude: fixed by `porting-surface` step 1: a file's own defmacros are
   analysed with its run-time names read so far (`run-time-names`), each defined by
   `RUN_TIME`, so `resolve` says why ([[macros.macro-code]]); two examples updated.
+- 2026-12-05, the owner: ticked in review.

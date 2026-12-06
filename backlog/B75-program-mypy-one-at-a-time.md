@@ -1,7 +1,7 @@
 # B75: The test programs' `mypy --strict` runs one at a time
 
 kind: tech-debt
-state: review
+state: done
 priority: normal
 found: executable-spec, 2026-10-23
 fixed: porting-surface, 2026-12-05
@@ -16,3 +16,4 @@ failure then names the run, not the program. From `doc/tech_debt.md`.
 - 2026-12-05, Claude: fixed by `porting-surface` step 5:
   `test_programs_pass_the_target_check` checks every test program in one run; a failure
   names the file, `pNN_NAME.py`.
+- 2026-12-05, the owner: ticked in review.

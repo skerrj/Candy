@@ -18,9 +18,6 @@ By kind, then priority.
 | [B9](B9-nil-redefinable.md) | `nil` can be defined | defect | open | low |
 | [B13](B13-long-cond-value.md) | A `cond` of about 200 clauses, used as a value, doesn't compile | defect | open | low |
 | [B131](B131-errors-without-position.md) | Python-name errors have no position, and a format hole's column can be off | defect | open | low |
-| [B254](B254-template-prelude-variants.md) | A template's prelude types and variants aren't qualified | defect | review | low |
-| [B255](B255-own-defmacro-calls-own-defn.md) | A file's defmacro calling the file's own function says only "unknown name" | defect | review | low |
-| [B278](B278-translator-builtins-on-the-interpreter.md) | A translator built-in on the interpreter is an internal error | defect | review | low |
 | [B286](B286-trig-of-infinity.md) | `math.sin` of infinity is a Python error | defect | open | low |
 | [B288](B288-long-cond-stack.md) | Translating a `cond` of about 130 clauses overflows the stack | defect | open | low |
 
@@ -31,8 +28,6 @@ By kind, then priority.
 | [B29](B29-records-are-tuples.md) | Records and variants are `NamedTuple`s | leak | open | normal |
 | [B113](B113-field-leading-underscore.md) | A field can't start with `_`, because Python's `NamedTuple` can't | leak | open | low |
 | [B114](B114-field-tuple-method.md) | A field named like a tuple method fails mypy | leak | open | low |
-| [B134](B134-one-type-error-at-a-time.md) | Translation stops at the first type error | leak | review | low |
-| [B266](B266-operator-value-arity.md) | An operator as a value takes only its two arguments | leak | review | low |
 
 ### tech-debt
 
@@ -42,14 +37,12 @@ By kind, then priority.
 | [B68](B68-whole-prelude.md) | The whole prelude goes into every program | tech-debt | open | normal |
 | [B69](B69-quadratic-lists.md) | Building a list is quadratic | tech-debt | open | normal |
 | [B72](B72-parsec-unpublished.md) | parsec.py v4 isn't published | tech-debt | open | normal |
-| [B75](B75-program-mypy-one-at-a-time.md) | The test programs' `mypy --strict` runs one at a time | tech-debt | review | normal |
 | [B55](B55-match-isinstance.md) | `match` is an `isinstance` chain, not Python's `match` | tech-debt | open | low |
 | [B57](B57-plain-output.md) | The translator's Python is plainer than it could be | tech-debt | open | low |
 | [B58](B58-reader-appends.md) | The reader builds strings and lists one item at a time | tech-debt | open | low |
 | [B60](B60-three-test-dirs.md) | Three directories of test programs | tech-debt | open | low |
 | [B74](B74-py-str-not-repr.md) | `py-str` is close to `repr`, not equal | tech-debt | open | low |
 | [B76](B76-py-reserved-314.md) | `PY_RESERVED` is Python 3.14's | tech-debt | open | low |
-| [B79](B79-read-sexpr-any.md) | `tst/cdy/read_sexpr.cdy` types forms as `Any` | tech-debt | review | low |
 | [B214](B214-check-text-escapes.md) | `check`'s text doesn't write a string's escapes back | tech-debt | open | low |
 
 ### feature
@@ -63,13 +56,6 @@ By kind, then priority.
 
 | Item | | Kind | State | Priority |
 |---|---|---|---|---|
-| [B279](B279-porting-surface-defects.md) | porting-surface step 1: the defects | task | review | normal |
-| [B280](B280-porting-surface-errors-and-arity.md) | porting-surface step 2: every type error, an operator's arity | task | review | normal |
-| [B281](B281-porting-surface-decisions.md) | porting-surface step 3: the decisions | task | review | normal |
-| [B282](B282-porting-surface-layout.md) | porting-surface step 4: the layout | task | review | normal |
-| [B283](B283-porting-surface-checker-option.md) | porting-surface step 5: the checker as an option | task | review | normal |
-| [B284](B284-porting-surface-porting-doc.md) | porting-surface step 6: the porting document | task | review | normal |
-| [B285](B285-porting-surface-docs.md) | porting-surface step 7: docs and the exit test | task | review | normal |
 | [B1](B1-markdown-injection.md) | Highlight `candy` fences in Markdown, in the VS Code extension | task | open | low |
 
 ### idea
@@ -92,7 +78,6 @@ By kind, then priority.
 | [B101](B101-interpreter-spec.md) | An interpreter, and what it does to the spec | idea | open | low |
 | [B102](B102-the-book.md) | The book: a generated page per rule | idea | open | low |
 | [B104](B104-up-down-quoting-names.md) | `up`, `down`, `down*` and `meta-template` for the quoting forms | idea | open | low |
-| [B125](B125-target-checker-option.md) | Run the target's own static checker, as an option | idea | review | low |
 | [B133](B133-let-polymorphism.md) | A `fn` bound by `let` isn't generic | idea | open | low |
 | [B138](B138-if-without-else.md) | An `if` without `else` is allowed for `Unit` | idea | open | low |
 | [B156](B156-macro-errors-name-expansion.md) | An error in a macro's expansion names the expansion's forms | idea | open | low |
@@ -113,7 +98,6 @@ By kind, then priority.
 The open items, by the ids in their refs (spec rules, and sections of other docs).
 
 - [checking.any](../spec/25-checking.md#checking.any): [B133](B133-let-polymorphism.md)
-- [checking.calls](../spec/25-checking.md#checking.calls): [B134](B134-one-type-error-at-a-time.md)
 - [checking.constraints](../spec/25-checking.md#checking.constraints): [B277](B277-builtin-interface-instances.md)
 - [checking.if](../spec/25-checking.md#checking.if): [B156](B156-macro-errors-name-expansion.md)
 - [checking.locals](../spec/25-checking.md#checking.locals): [B133](B133-let-polymorphism.md)
@@ -123,13 +107,12 @@ The open items, by the ids in their refs (spec rules, and sections of other docs
 - [expr.conditionals](../spec/40-expressions.md#expr.conditionals): [B13](B13-long-cond-value.md), [B138](B138-if-without-else.md)
 - [expr.floats](../spec/40-expressions.md#expr.floats): [B286](B286-trig-of-infinity.md)
 - [expr.logic](../spec/40-expressions.md#expr.logic): [B100](B100-and-or-macros.md)
-- [expr.rest](../spec/40-expressions.md#expr.rest): [B266](B266-operator-value-arity.md)
 - [expr.tail-calls](../spec/40-expressions.md#expr.tail-calls): [B98](B98-trampolines.md), [B288](B288-long-cond-stack.md)
 - [expr.unit](../spec/40-expressions.md#expr.unit): [B9](B9-nil-redefinable.md)
 - [interfaces.instance](../spec/26-interfaces.md#interfaces.instance): [B276](B276-constrained-instances.md), [B277](B277-builtin-interface-instances.md)
 - [interfaces.requires](../spec/26-interfaces.md#interfaces.requires): [B277](B277-builtin-interface-instances.md)
 - [interfaces.where](../spec/26-interfaces.md#interfaces.where): [B276](B276-constrained-instances.md)
-- [library.builtins](../spec/60-library.md#library.builtins): [B95](B95-io-refactor.md), [B108](B108-flat-builtins.md), [B97](B97-library-per-target.md), [B278](B278-translator-builtins-on-the-interpreter.md)
+- [library.builtins](../spec/60-library.md#library.builtins): [B95](B95-io-refactor.md), [B108](B108-flat-builtins.md), [B97](B97-library-per-target.md)
 - [library.errors](../spec/60-library.md#library.errors): [B247](B247-map-at-missing-key.md), [B286](B286-trig-of-infinity.md)
 - [library.format](../spec/60-library.md#library.format): [B131](B131-errors-without-position.md), [B268](B268-translator-macros.md)
 - [library.lists](../spec/60-library.md#library.lists): [B34](B34-no-collection.md), [B184](B184-empty-start-fails-mypy.md)
@@ -139,11 +122,8 @@ The open items, by the ids in their refs (spec rules, and sections of other docs
 - [library.strings](../spec/60-library.md#library.strings): [B34](B34-no-collection.md)
 - [library.test](../spec/60-library.md#library.test): [B214](B214-check-text-escapes.md), [B215](B215-test-registry.md)
 - [macros.cond](../spec/50-macros.md#macros.cond): [B13](B13-long-cond-value.md), [B156](B156-macro-errors-name-expansion.md), [B288](B288-long-cond-stack.md)
-- [macros.defmacro](../spec/50-macros.md#macros.defmacro): [B255](B255-own-defmacro-calls-own-defn.md)
 - [macros.errors-at-call](../spec/50-macros.md#macros.errors-at-call): [B232](B232-template-shapes-checked.md)
-- [macros.hygiene](../spec/50-macros.md#macros.hygiene): [B254](B254-template-prelude-variants.md)
-- [macros.import-macros](../spec/50-macros.md#macros.import-macros): [B255](B255-own-defmacro-calls-own-defn.md), [B256](B256-macro-file-or-module.md)
-- [macros.macro-code](../spec/50-macros.md#macros.macro-code): [B255](B255-own-defmacro-calls-own-defn.md)
+- [macros.import-macros](../spec/50-macros.md#macros.import-macros): [B256](B256-macro-file-or-module.md)
 - [macros.quoting](../spec/50-macros.md#macros.quoting): [B269](B269-kernel-syntax-extensions.md), [B104](B104-up-down-quoting-names.md), [B232](B232-template-shapes-checked.md), [B268](B268-translator-macros.md)
 - [macros.times](../spec/50-macros.md#macros.times): [B257](B257-macros-refactor.md)
 - [match.exhaustive](../spec/30-match.md#match.exhaustive): [B56](B56-match-temporary.md)
@@ -153,7 +133,6 @@ The open items, by the ids in their refs (spec rules, and sections of other docs
 - [programs.import](../spec/10-programs.md#programs.import): [B108](B108-flat-builtins.md), [B187](B187-alias.md), [B256](B256-macro-file-or-module.md)
 - [programs.prelude](../spec/10-programs.md#programs.prelude): [B68](B68-whole-prelude.md)
 - [programs.qualified](../spec/10-programs.md#programs.qualified): [B195](B195-field-syntax-dot.md)
-- [programs.shadowing](../spec/10-programs.md#programs.shadowing): [B254](B254-template-prelude-variants.md)
 - [syntax.comments](../spec/00-syntax.md#syntax.comments): [B94](B94-doc-strings.md)
 - [syntax.literals](../spec/00-syntax.md#syntax.literals): [B9](B9-nil-redefinable.md)
 - [syntax.names](../spec/00-syntax.md#syntax.names): [B195](B195-field-syntax-dot.md)
@@ -161,7 +140,6 @@ The open items, by the ids in their refs (spec rules, and sections of other docs
 - [syntax.strings](../spec/00-syntax.md#syntax.strings): [B74](B74-py-str-not-repr.md)
 - [types.constructors](../spec/20-types.md#types.constructors): [B185](B185-list-literal-temp-fails-mypy.md)
 - [types.exist](../spec/20-types.md#types.exist): [B176](B176-host-records.md)
-- [types.host](../spec/20-types.md#types.host): [B278](B278-translator-builtins-on-the-interpreter.md)
 - [types.records](../spec/20-types.md#types.records): [B29](B29-records-are-tuples.md), [B113](B113-field-leading-underscore.md), [B114](B114-field-tuple-method.md), [B176](B176-host-records.md)
 - [types.tuples](../spec/20-types.md#types.tuples): [B29](B29-records-are-tuples.md)
 
@@ -229,8 +207,10 @@ The open items, by the ids in their refs (spec rules, and sections of other docs
 | [B70](B70-load-macros-prefix.md) | `load-macros` finds `form.cdy`'s names from a Python name | tech-debt | done | low |
 | [B71](B71-at-slice-helpers.md) | The `at` and `slice_` helpers are only used as values | tech-debt | done | low |
 | [B73](B73-master-not-main.md) | The default branch is `master`; some notes and tools assume `main` | tech-debt | dropped | normal |
+| [B75](B75-program-mypy-one-at-a-time.md) | The test programs' `mypy --strict` runs one at a time | tech-debt | done | normal |
 | [B77](B77-runtime-all-imported.md) | Every runtime module is imported | tech-debt | dropped | normal |
 | [B78](B78-tup-temporary-name.md) | The destructuring temporary is named `_tup` | tech-debt | dropped | normal |
+| [B79](B79-read-sexpr-any.md) | `tst/cdy/read_sexpr.cdy` types forms as `Any` | tech-debt | done | low |
 | [B80](B80-def-mutability.md) | Decide whether a `def` is a constant or a variable | task | done | normal |
 | [B81](B81-imvp-open-items.md) | Settle the iMVP doc's open items | task | done | normal |
 | [B82](B82-up-down-gist.md) | Add the up, down, down*, meta-template conversation to brainstorm | task | done | low |
@@ -264,12 +244,14 @@ The open items, by the ids in their refs (spec rules, and sections of other docs
 | [B122](B122-leaf-error-position.md) | A type error in a leaf is reported at its parent | leak | done | low |
 | [B123](B123-translator-loops-by-hand.md) | The translator writes its list loops by hand | tech-debt | done | normal |
 | [B124](B124-polymorphic-operators.md) | The operators are polymorphic, but a program can't write a polymorphic function | leak | done | normal |
+| [B125](B125-target-checker-option.md) | Run the target's own static checker, as an option | idea | done | low |
 | [B126](B126-typed-core-step-1.md) | typed-core step 1: positions on literal forms and Core's leaves | task | done | normal |
 | [B127](B127-typed-core-step-2.md) | typed-core step 2: types in Core | task | done | normal |
 | [B128](B128-typed-core-step-3.md) | typed-core step 3: nested functions typed | task | done | normal |
 | [B129](B129-typed-core-step-4.md) | typed-core step 4: the messages | task | done | normal |
 | [B130](B130-typed-core-step-5.md) | typed-core step 5: docs | task | done | normal |
 | [B132](B132-unsolved-types-reviewed.md) | Go over the types the checker leaves unsolved | task | done | normal |
+| [B134](B134-one-type-error-at-a-time.md) | Translation stops at the first type error | leak | done | low |
 | [B135](B135-operator-error-at-call.md) | An operator's type error is at the call, not the argument | defect | done | low |
 | [B137](B137-variants-compare-equal.md) | Two variants of one sum with the same fields are equal | defect | done | normal |
 | [B139](B139-catch-panic.md) | A `catch-panic` for tools | idea | done | low |
@@ -373,6 +355,8 @@ The open items, by the ids in their refs (spec rules, and sections of other docs
 | [B251](B251-macros-2-hygiene.md) | macros-2 step 4: hygiene for module names | task | done | normal |
 | [B252](B252-macros-2-docs.md) | macros-2 step 5: docs | task | done | normal |
 | [B253](B253-words-at-several-levels.md) | One word at several levels: say what each level means | idea | done | normal |
+| [B254](B254-template-prelude-variants.md) | A template's prelude types and variants aren't qualified | defect | done | low |
+| [B255](B255-own-defmacro-calls-own-defn.md) | A file's defmacro calling the file's own function says only "unknown name" | defect | done | low |
 | [B258](B258-patterns-defects.md) | patterns step 1: defects | task | done | normal |
 | [B259](B259-patterns-a-pattern-node.md) | patterns step 2: a pattern node | task | done | normal |
 | [B260](B260-patterns-nested-patterns.md) | patterns step 3: nested patterns | task | done | normal |
@@ -381,6 +365,7 @@ The open items, by the ids in their refs (spec rules, and sections of other docs
 | [B263](B263-patterns-list-a-value.md) | patterns step 6: List a value | task | done | normal |
 | [B264](B264-patterns-format.md) | patterns step 7: format | task | done | normal |
 | [B265](B265-patterns-docs.md) | patterns step 8: docs | task | done | normal |
+| [B266](B266-operator-value-arity.md) | An operator as a value takes only its two arguments | leak | done | low |
 | [B267](B267-unq-not-expanded.md) | A macro in an `unq` isn't expanded | defect | done | normal |
 | [B270](B270-interfaces-declarations.md) | interfaces step 1: declarations | task | done | normal |
 | [B271](B271-interfaces-checker.md) | interfaces step 2: the checker | task | done | normal |
@@ -388,3 +373,11 @@ The open items, by the ids in their refs (spec rules, and sections of other docs
 | [B273](B273-interfaces-builtin-constraints.md) | interfaces step 4: the built-in constraints | task | done | normal |
 | [B274](B274-interfaces-opaque-types.md) | interfaces step 5: opaque host types | task | done | normal |
 | [B275](B275-interfaces-docs.md) | interfaces step 6: docs | task | done | normal |
+| [B278](B278-translator-builtins-on-the-interpreter.md) | A translator built-in on the interpreter is an internal error | defect | done | low |
+| [B279](B279-porting-surface-defects.md) | porting-surface step 1: the defects | task | done | normal |
+| [B280](B280-porting-surface-errors-and-arity.md) | porting-surface step 2: every type error, an operator's arity | task | done | normal |
+| [B281](B281-porting-surface-decisions.md) | porting-surface step 3: the decisions | task | done | normal |
+| [B282](B282-porting-surface-layout.md) | porting-surface step 4: the layout | task | done | normal |
+| [B283](B283-porting-surface-checker-option.md) | porting-surface step 5: the checker as an option | task | done | normal |
+| [B284](B284-porting-surface-porting-doc.md) | porting-surface step 6: the porting document | task | done | normal |
+| [B285](B285-porting-surface-docs.md) | porting-surface step 7: docs and the exit test | task | done | normal |

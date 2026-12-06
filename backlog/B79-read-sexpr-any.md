@@ -1,7 +1,7 @@
 # B79: `tst/cdy/read_sexpr.cdy` types forms as `Any`
 
 kind: tech-debt
-state: review
+state: done
 priority: low
 found: py-py-translator, 2026-10-17
 fixed: porting-surface, 2026-12-05
@@ -21,3 +21,4 @@ here.
 - 2026-12-05, Claude: fixed by `porting-surface` step 3: its forms are a sum, `Sx`,
   written back as text by `sx-text`; the program prints a form as `show` writes the sum
   too.
+- 2026-12-05, the owner: ticked in review.

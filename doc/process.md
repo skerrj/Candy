@@ -73,6 +73,11 @@ One branch per piece of work, named for it (`macros`, `modules`, `system-prelude
   as it is: `git tag -l --format='%(contents)' library` shows all of it).
 - **Commit messages** start with what was done ("X step N: ..."), then a body on why and
   what it touches, and end with the attribution trailers Claude Code adds.
+- **An epic's end is tagged with the epic's name** (its HLD's file name, `python-complete`
+  for `python_complete.md`), annotated, on its last branch's merge, beside that branch's
+  tag: a milestone, where the language stands, as `imvp-py-translator` and
+  `self-host-py` were. No version numbers yet: one waits for something outside this
+  repository to depend on Candy (a second target's translator, the runtime published).
 - **Bootstrap tags** (`doc/hl_rqmt/bootstrap.md`, "Tags and history"): a commit that
   changes `bin` gets the next annotated `boot/NN` tag (message: the Python version and
   any staging the rebuild needed); `boot/00` is `self-host-py`. *A commit that changes
