@@ -1,13 +1,13 @@
 # The porting surface, and the epic's exit test (HLD)
 
-**Status: accepted (2026-12-04), with the answers to its questions, as proposed (tasks
-[[B279]] to [[B285]]); for branch `porting-surface`. Epic: `python_complete.md`
-(its thirteenth and last branch). After tag `interfaces`.** What a new target or host
-must supply, written down in one place and specified; the per-target files in a layout a
-second target fills in; mypy kept as the Python target's own checker, run as an option
-([[B125]]); and the exit test checked: every open item in the groups *borrowed
-semantics*, *static types* and *macros on the host* fixed or decided *lasting*. Then the
-epic is *done*.
+**Status: done (2026-12-05), accepted (2026-12-04) with the answers to its questions, as
+proposed (tasks [[B279]] to [[B285]]); branch `porting-surface`. Epic:
+`python_complete.md` (its thirteenth and last branch). After tag `interfaces`.** What a
+new target or host must supply, written down in one place and specified; the per-target
+files in a layout a second target fills in; mypy kept as the Python target's own checker,
+run as an option ([[B125]]); and the exit test checked: every open item in the groups
+*borrowed semantics*, *static types* and *macros on the host* fixed or decided *lasting*.
+Then the epic is *done*.
 
 ## Where things stand
 
@@ -226,6 +226,36 @@ The rest changes the translator as ordinary steps do.
    runtime functions (115), `target-check` among them.
 7. **[[B285]] Docs and the exit test:** CLAUDE.md; the epic's HLD *done*, each condition
    checked, with "Looking back" for the epic.
+   *As built:* CLAUDE.md (the branch, `doc/porting.md`, `--check`, the runtime's place,
+   the type errors and operators' rules); `python_complete.md` *done*, its exit test
+   checked condition by condition in "Steps", and "Looking back" for the epic.
+
+## Looking back
+
+What the branch taught, and what a later one will meet again:
+
+- **Check a plan's premise before building on it.** [[B246]]'s accepted answer said
+  both implementations already took a not a number in a structure as equal to itself;
+  a test of two ways to make one showed Python compares by identity, and the owner
+  chose again. A claim about the host is a test, not a sentence.
+- **Staging is about which library and runtime meet, not about what changed.** 4c and
+  step 5 each changed a built-in the translator reads, which the HLD expected to stage;
+  neither needed it, since a step runs the translator before it with the step's own
+  library and runtime, which agree. Only a local rebuild needed the new library copied
+  beside `bin` first.
+- **Running a tool in-process shares its state.** mypy's API left Python's recursion
+  limit at 16384 for the session; with mypy run as a tool, two tests overflowed, and a
+  defect from long before showed ([[B288]]). The tests got faster too (97 s from 102),
+  the test programs checked in one run ([[B75]]).
+- **A small fix in the right pass.** Every type error ([[B134]]) was one line, the
+  checker having collected them all along; that one mistake is reported once took a
+  second, solving what a failed unification left open as `Any`. An operator's arity
+  ([[B266]]) went through the rest functions' rule, the Python spelled as a lambda, with
+  no runtime change.
+- **Counts in a document drift unless a test reads them.** `doc/porting.md`'s fifteen
+  are each counted from the files; the draft's table had already drifted by two.
+- **Left open:** [[B286]] and [[B288]], defects found here; [[B287]], one bootstrap
+  chain per target, for when a second one ships a translator.
 
 ## Questions
 

@@ -1,7 +1,7 @@
 # B285: porting-surface step 7: docs and the exit test
 
 kind: task
-state: open
+state: review
 priority: normal
 found: porting-surface, 2026-12-04
 fixed:
@@ -14,3 +14,5 @@ condition of its exit test checked, with "Looking back" for the epic.
 ## Notes
 
 - 2026-12-04, Claude: filed on the HLD's acceptance (the owner, 2026-12-04).
+- 2026-12-05, Claude: done: CLAUDE.md, the epic's HLD *done* with its exit test checked
+  and "Looking back", this branch's HLD *done* with its own.
