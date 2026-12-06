@@ -77,3 +77,6 @@ own.
   the owner's to decide.
 - 2026-12-01, the owner: asked "How does the kernel boot itself.... And does it matter if
   it can't"; noted as Question 6, to answer later.
+- 2026-12-06, the owner: a better name, *Build Your Own Translator* (BYOT), for
+  turnkey; and its data-structure side, the translator's own structures and their
+  optimization, filed as [[B292]].

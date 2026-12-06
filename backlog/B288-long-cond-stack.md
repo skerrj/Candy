@@ -1,7 +1,7 @@
 # B288: Translating a `cond` of about 130 clauses overflows the stack
 
 kind: defect
-state: review
+state: done
 priority: low
 found: porting-surface step 5, 2026-12-05
 fixed: translator-depth, 2026-12-06
@@ -40,3 +40,4 @@ raises the limit to translate one, till this is fixed.
   runs on a deep stack, `translator.deeply`; a `cond` of 5000 clauses translates. Its
   cost is then [[B69]]'s, the checker's maps copied: 15 s and 7.9 GB for 5000 clauses,
   so the tests use 1000.
+- 2026-12-06, the owner: ticked in review.

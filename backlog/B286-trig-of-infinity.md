@@ -1,7 +1,7 @@
 # B286: `math.sin` of infinity is a Python error
 
 kind: defect
-state: review
+state: done
 priority: low
 found: porting-surface step 3, 2026-12-05
 fixed: translator-depth, 2026-12-06
@@ -32,3 +32,4 @@ math.NAN math.NAN math.NAN
 - 2026-12-06, Claude: fixed in `translator-depth` step 1 ([[B289]]): `primitives.sin`,
   `cos` and `tan`, not a number for an infinity, the interpreter's through them too; the
   repro is an example in [[library.math]] now.
+- 2026-12-06, the owner: ticked in review.

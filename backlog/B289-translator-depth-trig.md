@@ -1,10 +1,10 @@
 # B289: translator-depth step 1: trigonometry at infinity
 
 kind: task
-state: review
+state: done
 priority: normal
 found: translator-depth, 2026-12-06
-fixed:
+fixed: translator-depth, 2026-12-06
 where: `src/runtime/py/cdy_rt/`, `src/cdy/interp_builtins.cdy`, `spec/60-library.md`
 refs: 
 
@@ -16,3 +16,4 @@ the example in [[library.math]].
 
 - 2026-12-06, Claude: filed on the HLD's acceptance (the owner, 2026-12-06).
 - 2026-12-06, Claude: done: the runtime's `sin`, `cos` and `tan`; [[B286]] to review.
+- 2026-12-06, the owner: ticked in review.
