@@ -1,5 +1,6 @@
 """Tests for the primitives in ``cdy_rt.primitives``."""
 
+import math
 import re
 import sys
 from collections.abc import Callable
@@ -8,6 +9,7 @@ from typing import NamedTuple
 
 import pytest
 
+from cdy_rt import primitives
 from cdy_rt.primitives import (
     CandyFail,
     at,
@@ -258,3 +260,9 @@ def test_show_any() -> None:
     assert text_any(("text",)) == '(List "text")'
     with pytest.raises(CandyFail, match="show: a function can't be shown"):
         show(len, "Fn")
+
+
+def test_trigonometry_of_infinity() -> None:
+    for f in (primitives.sin, primitives.cos, primitives.tan):
+        assert math.isnan(f(math.inf)) and math.isnan(f(-math.inf)) and math.isnan(f(math.nan))
+    assert primitives.sin(0.0) == 0.0 and primitives.cos(0.0) == 1.0

@@ -35,6 +35,13 @@
 ;; not written.
 (sig capture-output (Fn ((Fn (Unit) a)) (Tup a String)))
 
+;; --- the translator's depth (translator-depth, [[B288]]) ---
+;; `f` applied to nil on the host's deep stack: the translator reads a program by
+;; recursion, each pass down its tree, so a `cond` of thousands of clauses or nesting
+;; thousands deep needs far more than a program's own depth (expr.tail-calls). Python's
+;; is a thread with a large stack and a raised recursion limit.
+(sig deeply (Fn ((Fn (Unit) a)) a))
+
 ;; --- the target's checker (porting-surface, [[B125]]) ---
 ;; The target's own static checker on the files `paths` the translator wrote, all at
 ;; once: "" if they pass, else its report. Python's is `mypy --strict`; a target with

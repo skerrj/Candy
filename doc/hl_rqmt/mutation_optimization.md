@@ -70,6 +70,10 @@ belong in Core → Core passes or in `lower`, so every target benefits.
   calls ([[B123]]), which build a Python list and copy once, so most of its copies are
   gone; what still copies is a `fold` that builds a list, and a map built a key at a time
   (`map-set`), [[B69]]'s rest.
+- **The translator's own structures** ([[B292]]): its trees, tables and output owned by
+  the translator's kernel and tuned apart from the library's `List` and `Map` (BYOT,
+  [[B269]]); since `translator-depth`, the checker's maps cost memory with the square of
+  a program's depth ([[B69]]).
 - **Inlining and constant folding**, for small functions and constant arithmetic.
 - **Fewer temporaries.** `lower` adds temporaries to keep evaluation order. An analysis of
   which expressions have no side effects would let it skip more of them.

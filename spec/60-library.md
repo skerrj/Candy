@@ -473,7 +473,8 @@ output/spec/note.txt true
 `math` (since `stdlib`; before, `PI` and the trigonometric functions were `system`'s) is a
 library module, a declaration module ([[programs.import]]): `PI` and the trigonometric
 functions are built-ins, on `Double`s, an angle in radians, and so are `INF` and `NAN`
-(since `numbers`; [[expr.floats]]); `abs`, `min` and `max` are
+(since `numbers`; [[expr.floats]]); the sine, cosine and tangent of an infinity are not a
+number, as IEEE 754 says (since `translator-depth`, [[B286]]); `abs`, `min` and `max` are
 Candy, on any number or any comparable type. A program imports it by name, by convention
 with no names unqualified, `(import math ())`, and writes `math.sin`.
 
@@ -491,12 +492,14 @@ with no names unqualified, `(import math ())`, and writes `math.sin`.
 (put (< (- 1.0 (math.sin (/ math.PI 2.0))) 1.0e-9))
 (put (math.abs -3) (math.abs 2.5) (math.min 3 1) (math.max "a" "b"))
 (put math.INF math.NAN (math.abs (- 0.0 math.INF)) (math.abs -0.0) (to-float math.NAN))
+(put (math.sin math.INF) (math.cos (- 0.0 math.INF)) (math.tan math.INF) (math.sin math.NAN))
 ```
 ```expect
 3.141592653589793 0.0 1.0 0.0
 true
 3 2.5 1 b
 math.INF math.NAN math.INF 0.0 (to-float math.NAN)
+math.NAN math.NAN math.NAN math.NAN
 ```
 
 ```candy errors

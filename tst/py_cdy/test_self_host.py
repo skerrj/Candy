@@ -321,16 +321,43 @@ LONG = 150  # Python allows 100 levels of indentation
 )
 def test_long_cond(src: str, t1: ModuleType, tmp_path: Path) -> None:
     clauses = " ".join(f"((= x {i}) (do (put {i}) (* 2 {i})))" for i in range(LONG))
-    # Analysing a cond this long goes deeper than Python's default limit (B288); mypy's
-    # API, run in this process, used to raise it for the session, hiding that.
-    limit = sys.getrecursionlimit()
-    sys.setrecursionlimit(max(limit, 16_384))
-    try:
-        python = translate_with(t1, src.format(clauses=clauses))
-    finally:
-        sys.setrecursionlimit(limit)
+    # Analysing a cond this long goes deeper than Python's default limit: the translator
+    # runs on a deep stack of its own (translator.deeply, B288).
+    python = translate_with(t1, src.format(clauses=clauses))
     done = run(python, tmp_path, "cond")
     assert (done.returncode, done.stdout) == (0, "140\n280\n"), done.stderr
+
+
+def nested_calls(depth: int) -> str:
+    """``(+ (+ ... 1) 1)``, ``depth`` calls deep."""
+    return "(put " + "(+ " * depth + "1" + " 1)" * depth + ")"
+
+
+@pytest.mark.parametrize(
+    ("src", "ends"),
+    [
+        # Each clause an if in the else of the one before: seven frames a clause in analysis.
+        # (Sizes kept small for the tests' time: the checker's maps are copied, B69.)
+        (
+            "(sig f (Fn (Int) Int))\n(defn f (x) (cond "
+            + " ".join(f"((= x {i}) {i})" for i in range(1000))
+            + " (else -1)))\n(put (f 999))",
+            "elif (x == 998):",
+        ),
+        (
+            "(put (let (" + " ".join(f"(v{i} (+ {i} 1))" for i in range(2000)) + ") v1999))",
+            "v1999",
+        ),
+        (nested_calls(2000), "int_add(1, 1), 1)"),
+    ],
+    ids=["cond", "let", "calls"],
+)
+def test_deep_programs(src: str, ends: str, t1: ModuleType) -> None:
+    """The translator reads far deeper than Python's default stack (B288, translator.deeply),
+    and leaves the limit as it found it."""
+    limit = sys.getrecursionlimit()
+    assert ends in translate_with(t1, src)
+    assert sys.getrecursionlimit() == limit
 
 
 def test_catch_panic(t1: ModuleType) -> None:

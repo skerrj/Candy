@@ -104,9 +104,9 @@ MATH: Spellings = {
     "math.PI": value("math.pi"),
     "math.INF": value("math.inf"),
     "math.NAN": value("math.nan"),
-    "math.sin": call("math.sin"),
-    "math.cos": call("math.cos"),
-    "math.tan": call("math.tan"),
+    "math.sin": primitive("sin"),
+    "math.cos": primitive("cos"),
+    "math.tan": primitive("tan"),
     "+": operator("+", "binop", "add"),
     "++": operator("+", "binop", "append"),  # strings or lists (tuples)
     "-": operator("-", "binop", "sub"),
@@ -229,6 +229,7 @@ MACRO: Spellings = {
     # For tools that run the translator or a program in-process (the spec's runner).
     "translator.run-caught": primitive("run_caught"),
     "translator.capture-output": primitive("capture_output"),
+    "translator.deeply": primitive("deeply"),
     # The target's checker on what the translator wrote (the driver's --check).
     "translator.target-check": primitive("target_check"),
 }

@@ -102,6 +102,7 @@ import, declares what the translator needs from the host it runs on:
 | `HostFn`, `host-fn`, `module-dir` | the translator's own directory, where its library is ([[types.host]]) |
 | `run-caught`, `capture-output` | for tools: a panic as a value, the output captured (`catch-panic` is Candy over `run-caught`) |
 | `target-check` | the target's checker on what was written (section 3) |
+| `deeply` | the translator's passes on a deep stack, a program may nest far deeper than it may call ([[B288]]) |
 
 The library is read at run time from beside the translator (`bin/py/*.cdy`), *lasting*.
 The interpreter needs nothing more: its table (`src/cdy/interp_builtins.cdy`) is Candy,
@@ -152,11 +153,11 @@ Each part's size, as the files declare it today (`test_porting_counts` checks ea
 | `math` built-ins | 6 |
 | `string` built-ins | 17 |
 | `map` built-ins | 7 |
-| `translator` built-ins | 9 |
+| `translator` built-ins | 10 |
 | `translator` types | 1 |
 | Core expressions | 15 |
 | Core patterns | 5 |
 | Core top-level forms | 8 |
-| Python spellings (`spelling.py`) | 105 |
-| Python runtime functions (`primitives.py`) | 117 |
+| Python spellings (`spelling.py`) | 106 |
+| Python runtime functions (`primitives.py`) | 121 |
 | interpreter table (`interp_builtins.cdy`) | 77 |
