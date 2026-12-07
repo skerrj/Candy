@@ -1,0 +1,78 @@
+;;; Node: a program as read, the kernel's tree (doc/hl_rqmt/kernel_tree.md; the BYOT epic,
+;;; doc/hl_rqmt/byot.md). The reader (read.cdy) makes these. A node's children are the
+;;; kernel's sequence (seq.cdy), not the library's List, so the library and the translator
+;;; can each change alone; each node keeps its position and the comments written just
+;;; before it, for the tools that will print a program back. Macro code still sees
+;;; Forms (form.cdy), converted at a macro's call (to-form), till macros go (the epic's
+;;; branch 4).
+
+(import form (Pos NOWHERE pos-text))
+(import seq (Seq))
+
+;; A node: its kind and value, where it starts, and its notes, the comments written just
+;; before it (each `;` line's text, its `;`s and one space after them gone). A group's
+;; end-notes are those just before its `)`.
+(deft Node
+  (Sym ((name String) (pos Pos) (notes (Seq String))))
+  (Group ((items (Seq Node)) (pos Pos) (notes (Seq String)) (end-notes (Seq String))))
+  (Txt ((val String) (pos Pos) (notes (Seq String))))
+  (IntLit ((val Int) (pos Pos) (notes (Seq String))))
+  (LongLit ((val Long) (pos Pos) (notes (Seq String))))
+  (ByteLit ((val Byte) (pos Pos) (notes (Seq String))))
+  (FloatLit ((val Float) (pos Pos) (notes (Seq String))))
+  (DoubleLit ((val Double) (pos Pos) (notes (Seq String))))
+  (CharLit ((val Char) (pos Pos) (notes (Seq String))))
+  (BoolLit ((val Bool) (pos Pos) (notes (Seq String)))))
+
+;; The name of a symbol, or "" for any other node.
+(sig name (Fn (Node) String))
+(defn name (n)
+  (match n
+    ((Sym s _ _) s)
+    (else "")))
+
+;; A group's items, or none for any other node.
+(sig items (Fn (Node) (Seq Node)))
+(defn items (n)
+  (match n
+    ((Group xs _ _ _) xs)
+    (else seq.empty)))
+
+;; Where `n` starts.
+(sig pos (Fn (Node) Pos))
+(defn pos (n) (get n pos))
+
+;; The comments just before `n`.
+(sig notes (Fn (Node) (Seq String)))
+(defn notes (n) (get n notes))
+
+;; `n` with the comments `ns` just before it.
+(sig with-notes (Fn (Node (Seq String)) Node))
+(defn with-notes (n ns)
+  (match n
+    ((Sym s p _) (Sym s p ns))
+    ((Group xs p _ end) (Group xs p ns end))
+    ((Txt v p _) (Txt v p ns))
+    ((IntLit v p _) (IntLit v p ns))
+    ((LongLit v p _) (LongLit v p ns))
+    ((ByteLit v p _) (ByteLit v p ns))
+    ((FloatLit v p _) (FloatLit v p ns))
+    ((DoubleLit v p _) (DoubleLit v p ns))
+    ((CharLit v p _) (CharLit v p ns))
+    ((BoolLit v p _) (BoolLit v p ns))))
+
+;; `n` as a Form, for the front end till it reads nodes (kernel_tree.md, step 3) and for
+;; macro code till macros go: its comments dropped.
+(sig to-form (Fn (Node) form.Form))
+(defn to-form (n)
+  (match n
+    ((Sym s p _) (form.Sym s p))
+    ((Group xs p _ _) (form.Lst (seq.to-list (seq.map to-form xs)) p))
+    ((Txt v p _) (form.Txt v p))
+    ((IntLit v p _) (form.IntLit v p))
+    ((LongLit v p _) (form.LongLit v p))
+    ((ByteLit v p _) (form.ByteLit v p))
+    ((FloatLit v p _) (form.FloatLit v p))
+    ((DoubleLit v p _) (form.DoubleLit v p))
+    ((CharLit v p _) (form.CharLit v p))
+    ((BoolLit v p _) (form.BoolLit v p))))

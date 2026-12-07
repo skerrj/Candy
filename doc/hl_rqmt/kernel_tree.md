@@ -154,6 +154,27 @@ staging expected. Each step after is the translator's own code, an ordinary step
 
 1. **[[B296]] `seq`:** `seq.cdy`, `Seq` and its operations, declared, spelled
    (`spelling.py`), counted in `doc/porting.md` (a host's part grows); a test of each.
+   *Why a sequence of its own* (the epic's motivation, [[B269]], [[B292]]): today the
+   translator reads a program into the library's own `List`, so the library and the
+   translator are tied. `core.cdy`, finding a form's head:
+
+   ```candy
+   (match form ((Lst items _) (if (> (len items) 0) (sym-name (at items 0)) "")) ...)
+   ```
+
+   `items` is a `(List Form)`: `len` and `at` are the library's. If the library changes
+   `List` (a `Collection` interface, [[B34]]; a persistent vector; `at` renamed or
+   taking a `Maybe`), this line, and about 1200 like it across the passes, change with
+   it; and if the translator needs its lists faster (a cond of 5000 clauses, 7.9 GB,
+   [[B69]]), changing `List` changes every program's. With the kernel's own:
+
+   ```candy
+   (match node ((Group items _ _) (if (> (seq.len items) 0) (node.name (seq.at items 0)) "")) ...)
+   ```
+
+   `items` is a `(Seq Node)`: the library may redesign `List` without touching this
+   line, and branch 2 may make `Seq` a persistent vector without touching a program.
+   Same operations, same names, apart.
    *Done. As built:* `src/cdy/seq.cdy`, `(deft (Seq a))` and 18 operations: `empty`,
    `from` (a list to a `Seq`), `to-list` (back, where the front end hands one to the
    library or to Core; not `list`, the name of a library module), `append`, `len`,
@@ -179,6 +200,29 @@ staging expected. Each step after is the translator's own code, an ordinary step
    Bootstrap: the new library copied beside `bin` first; `bin` rebuilt; no staging.
 2. **[[B297]] `node` and the reader:** `node.cdy`, `Node` and its helpers; `read.cdy`
    makes `Node`s, comments kept; tests of where comments land.
+   *Done. As built:* `src/cdy/node.cdy`: `Node`, ten variants as `Form`'s (`Lst` named
+   `Group`), each with `notes`, a `(Seq String)`, last; a `Group` has `end-notes` too,
+   the comments before its `)` (the draft put both in one field). Helpers `node.name`,
+   `node.items`, `node.pos`, `node.notes`, `node.with-notes`, and `node.to-form`, a
+   node as a `Form`, its notes dropped. `Pos`, `NOWHERE` and `pos-text` stay in
+   `form.cdy` for now (macro code reads that file), imported by name. `node.cdy` is the
+   translator's own, not the library's: not copied beside `bin`.
+   `read.cdy` makes `Node`s: `read-nodes` (a file's, as a `(Seq Node)`); `skip-notes`
+   collects the comment lines on the way to each node (a line's text, its `;`s and one
+   space gone), which become its notes, or, before a `)`, its group's end-notes; those
+   after a file's last node are dropped ([[B300]]). `skip` is gone. The front end still
+   reads `Form`s: `read-forms`, `read-source` and `read-hole` give the nodes as Forms
+   (`forms-of`), till step 3.
+   *What the rule does with a line's end:* a comment after a node on its line (`42 ;
+   why`) comes before the next node, so it is the next node's note. A formatter would
+   want it on the line's node; left for when one is written ("After the epic").
+   Tests (`tst/py_cdy/test_kernel.py`, new; `test_seq` moved there with them, as
+   `test_self_host.py` passed pylint's 1000 lines): where the notes land, and that the
+   forms read are as before.
+   *Found:* [[B301]], a name bound in a pattern can't be an import's unlisted name
+   (`read.cdy`'s locals named `notes` met `node.notes`; renamed `ns`); a defect, its
+   repro a strict expected failure, left for later.
+   Bootstrap: an ordinary step, `bin` rebuilt.
 3. **[[B298]] The front end:** `syntax.cdy`, `include.cdy`, `expand.cdy`, `core.cdy`'s
    analysis, `cdyc.cdy` and `spec_runner.cdy` onto `Node` and `Seq`; the bridge converting
    at a macro's call. No `(List Form)` left in the front end, checked by a test.
