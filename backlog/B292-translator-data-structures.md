@@ -56,3 +56,4 @@ structures optimized without touching a program.
   'Build your own Translator (BYOT)' is better) but this would focus on translator level
   data structures and their optimization".
 - 2026-12-06, Claude: written up, from `translator-depth` step 2's measurements.
+- 2026-12-06, Claude: in the BYOT epic, `doc/hl_rqmt/byot.md` (branch 2).

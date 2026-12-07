@@ -60,3 +60,5 @@ between a term and a type.
 - 2026-11-28, Claude: done in `macros-2` step 5 ([[B252]]), with the owner's go: `spec/README.md`,
   "Terms and types".
 - 2026-11-28, the owner: ticked in review.
+- 2026-12-06, Claude: its open naming question filed as [[B293]], for the BYOT epic
+  (`doc/hl_rqmt/byot.md`), where the shapes become the syntax language's types.

@@ -80,3 +80,7 @@ own.
 - 2026-12-06, the owner: a better name, *Build Your Own Translator* (BYOT), for
   turnkey; and its data-structure side, the translator's own structures and their
   optimization, filed as [[B292]].
+- 2026-12-06, Claude: the epic drafted, `doc/hl_rqmt/byot.md`.
+- 2026-12-06, the owner: the epic's questions answered (`doc/hl_rqmt/byot.md`): 1b, 2b
+  for now ([[B294]]), 3a, 4.1a with 4.2 and 4.3a, 5.2a, 5.3a, 5.4a, 6 and 7 as proposed.
+- 2026-12-06, the owner: the epic accepted (`doc/hl_rqmt/byot.md`).

@@ -29,3 +29,5 @@ shouldn't); does a second target need its own (no: they work on forms, before Co
 - 2026-11-30, the owner: "make a note of this... Idea: \"define a translator\"" (on
   `format` being a macro whose expander is written into the translator).
 - 2026-11-30, Claude: filed; belongs with [[B257]]'s gathering of how macros work.
+- 2026-12-06, Claude: in the BYOT epic `format` stays the translator's, frozen; string
+  templates in general are [[B295]].
