@@ -55,7 +55,7 @@ By kind, then priority.
 
 | Item | | Kind | State | Priority |
 |---|---|---|---|---|
-| [B296](B296-kernel-tree-seq.md) | kernel-tree step 1: `seq` | task | open | normal |
+| [B296](B296-kernel-tree-seq.md) | kernel-tree step 1: `seq` | task | review | normal |
 | [B297](B297-kernel-tree-node.md) | kernel-tree step 2: `node` and the reader | task | open | normal |
 | [B298](B298-kernel-tree-front-end.md) | kernel-tree step 3: the front end onto `Node` and `Seq` | task | open | normal |
 | [B299](B299-kernel-tree-docs.md) | kernel-tree step 4: docs | task | open | normal |

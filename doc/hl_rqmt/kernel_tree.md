@@ -154,6 +154,29 @@ staging expected. Each step after is the translator's own code, an ordinary step
 
 1. **[[B296]] `seq`:** `seq.cdy`, `Seq` and its operations, declared, spelled
    (`spelling.py`), counted in `doc/porting.md` (a host's part grows); a test of each.
+   *Done. As built:* `src/cdy/seq.cdy`, `(deft (Seq a))` and 18 operations: `empty`,
+   `from` (a list to a `Seq`), `to-list` (back, where the front end hands one to the
+   library or to Core; not `list`, the name of a library module), `append`, `len`,
+   `at`, `slice`, `take`, `drop`, `reverse`, `zip`, `map`, `filter`, `fold`, `map-acc`,
+   `any`, `all`, `find-index`. On Python a tuple, `from` and `to-list` `tuple(...)`, the
+   rest the list's own primitives, `append` the `+` that `++` is (`spelling.py`'s `SEQ`).
+   Like `translator`'s, its built-ins are the translator's, not the language's: the
+   interpreter's table and `library.builtins`' index leave them out
+   (`is-interpreted`, `declared_builtins`). `self_host.py`'s library list has it.
+   `test_seq` runs each operation, translated and `mypy --strict`-clean, its type
+   written qualified (`(seq.Seq String)`) and imported unqualified (`(import seq
+   (Seq))`). `doc/porting.md`: a paragraph in section 5, `seq`'s 18 built-ins and its
+   type counted, the spellings 125.
+   *Found and fixed:* a declaration module's generic type wasn't exported:
+   `declared-names` (`core.cdy`) took a declaration's name as its second item's, a
+   name for `(deft HostFn)` but a list for `(deft (Seq a))`, so `(import seq (Seq))`
+   said "seq doesn't define Seq" and a written `seq.Seq` was a type of its own, not the
+   built-ins'. Now `declared-name-of` takes the list's head. No generic host type had
+   been declared before.
+   *For step 2:* `Seq` is a host type ([[types.host]]), which can't be compared or
+   shown, so neither can a `Node` that holds one; the front end doesn't compare or
+   show a form today (a type error would say where), and macro code sees `Form`s.
+   Bootstrap: the new library copied beside `bin` first; `bin` rebuilt; no staging.
 2. **[[B297]] `node` and the reader:** `node.cdy`, `Node` and its helpers; `read.cdy`
    makes `Node`s, comments kept; tests of where comments land.
 3. **[[B298]] The front end:** `syntax.cdy`, `include.cdy`, `expand.cdy`, `core.cdy`'s

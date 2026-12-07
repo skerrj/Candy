@@ -234,6 +234,30 @@ MACRO: Spellings = {
     "translator.target-check": primitive("target_check"),
 }
 
+# The kernel's sequence (seq.cdy, a declaration module only the translator imports;
+# doc/hl_rqmt/kernel_tree.md): a tuple, as a list is, spelled as the list's primitives.
+SEQ: Spellings = {
+    "seq.Seq": type_("tuple[{}, ...]"),
+    "seq.empty": value("()"),
+    "seq.from": call("tuple"),
+    "seq.to-list": call("tuple"),
+    "seq.append": operator("+", "binop", "append"),
+    "seq.len": call("len"),
+    "seq.at": Spelling(f"{PRIMITIVES_MODULE}.at", "index"),
+    "seq.slice": primitive("slice_"),
+    "seq.take": primitive("list_take"),
+    "seq.drop": primitive("list_drop"),
+    "seq.reverse": primitive("list_reverse"),
+    "seq.zip": primitive("list_zip"),
+    "seq.map": primitive("list_map"),
+    "seq.filter": primitive("list_filter"),
+    "seq.fold": primitive("list_fold"),
+    "seq.map-acc": primitive("list_map_acc"),
+    "seq.any": primitive("list_any"),
+    "seq.all": primitive("list_all"),
+    "seq.find-index": primitive("list_find_index"),
+}
+
 INFRA: Spellings = {
     "fail": primitive("fail"),
 }
@@ -247,6 +271,7 @@ SPELLINGS: Spellings = MappingProxyType(
         **COLLECTION,
         **STRING,
         **TRANSLATOR,
+        **SEQ,
         **MACRO,
         **INFRA,
     }

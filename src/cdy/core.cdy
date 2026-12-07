@@ -1509,14 +1509,22 @@
 (defn with-declared (own forms stem)
   (assoc own names (declared-names (declarations forms) stem (get own names))))
 
-;; `start` with the names `forms` declare, in the declaration module `stem`. (A parameter,
+;; `start` with the names `forms` declare, in the declaration module `stem`: a sig's, and a
+;; bodiless deft's, `(deft Name)` or a generic one's, `(deft (Name a ...))`. (A parameter,
 ;; not a literal empty-map: mypy types a fold's start by its shape, [[B184]].)
 (sig declared-names (Fn ((List Form) String (Map String Entry)) (Map String Entry)))
 (defn declared-names (forms stem start)
   (fold
-    (fn (acc form) (let ((name (sym-name (at (list-items form) 1)))) (map.set acc name (Declared stem name))))
+    (fn (acc form) (let ((name (declared-name-of (at (list-items form) 1)))) (map.set acc name (Declared stem name))))
     start
     forms))
+
+;; The name a declaration's second item gives: a name, or a generic type's `(Name a ...)`.
+(sig declared-name-of (Fn (Form) String))
+(defn declared-name-of (form)
+  (match form
+    ((Lst items _) (if (> (len items) 0) (sym-name (at items 0)) ""))
+    (else (sym-name form))))
 
 ;; `start` with the names `forms`' `(private a b)`s keep in the module, which `names` are
 ;; what it defines; a private type's variants are private too. Each must be a name it

@@ -328,6 +328,41 @@ def test_long_cond(src: str, t1: ModuleType, tmp_path: Path) -> None:
     assert (done.returncode, done.stdout) == (0, "140\n280\n"), done.stderr
 
 
+SEQ_PROGRAM = """\
+(import seq (Seq))
+(sig xs (Seq Int))
+(def xs (seq.from (List 3 1 4 1 5)))
+(sig ys (seq.Seq String))
+(def ys (seq.from (List "a" "b")))
+(put (seq.len xs) (seq.at xs 2) (seq.len seq.empty))
+(put (seq.to-list (seq.append xs (seq.from (List 9)))))
+(put (seq.to-list (seq.slice xs 1 3)) (seq.to-list (seq.take 2 xs)) (seq.to-list (seq.drop 3 xs)))
+(put (seq.to-list (seq.reverse xs)) (seq.to-list (seq.zip xs ys)))
+(put (seq.to-list (seq.map (fn (x) (* x 2)) xs)) (seq.to-list (seq.filter (fn (x) (> x 2)) xs)))
+(put (seq.fold + 0 xs)
+  (let (((Tup s zs) (seq.map-acc (fn (s x) (Tup (+ s x) (* s x))) 0 (seq.from (List 1 2 3)))))
+    (Tup s (seq.to-list zs))))
+(put (seq.any (fn (x) (= x 4)) xs) (seq.all (fn (x) (> x 0)) xs) (seq.find-index (fn (x) (= x 1)) xs))
+"""
+
+SEQ_OUTPUT = """\
+5 4 0
+(List 3 1 4 1 5 9)
+(List 1 4) (List 3 1) (List 1 5)
+(List 5 1 4 1 3) (List (Tup 3 "a") (Tup 1 "b"))
+(List 6 2 8 2 10) (List 3 4 5)
+14 (Tup 6 (List 0 2 9))
+true true 1
+"""
+
+
+def test_seq(t1: ModuleType, tmp_path: Path) -> None:
+    """``seq``, the kernel's sequence (kernel_tree.md, step 1): each operation, its type
+    written qualified and, imported by name, unqualified (a generic declared type)."""
+    done = run(translate_with(t1, SEQ_PROGRAM), tmp_path, "seq")
+    assert (done.returncode, done.stdout) == (0, SEQ_OUTPUT), done.stderr
+
+
 def nested_calls(depth: int) -> str:
     """``(+ (+ ... 1) 1)``, ``depth`` calls deep."""
     return "(put " + "(+ " * depth + "1" + " 1)" * depth + ")"

@@ -1,7 +1,7 @@
 # B296: kernel-tree step 1: `seq`
 
 kind: task
-state: open
+state: review
 priority: normal
 found: kernel-tree, 2026-12-07
 fixed:
@@ -15,3 +15,5 @@ Python as the list's primitives (a `Seq` a tuple, for now); counted in `doc/port
 ## Notes
 
 - 2026-12-07, Claude: filed on the HLD's acceptance (the owner, 2026-12-07).
+- 2026-12-07, Claude: done: `seq.cdy` and its 18 operations, `test_seq`; a declaration
+  module's generic type now exported (`declared-names`).
