@@ -1,0 +1,181 @@
+# The kernel's tree (HLD)
+
+**Status: accepted (2026-12-07), with the answers to its questions, as proposed (tasks
+[[B296]] to [[B299]]); branch `kernel-tree`. Epic:
+`byot.md` (its first branch). After tag `translator-depth`.** The translator reads a
+program into a tree of the kernel's own, its children a sequence of the kernel's own,
+not the library's `List`; each node keeps its position and the comments before it; the
+front end works on it. The epic's answers 4.1a, 4.2 and 4.3a (`byot.md`, "Questions").
+
+## Where things stand
+
+- **The tree is `Form`** (`src/cdy/form.cdy`), a sum of ten variants, each with its
+  position last: `Sym`, `Lst` (its items a `(List Form)`, the library's), `Txt`, and a
+  literal for each number size, `Char` and `Bool`. With it, `Pos` and `NOWHERE`, and a
+  few helpers: `sym-name`, `list-items`, `form-pos`, `pos-text`, `gensym`.
+- **Who uses it:** about 420 mentions of `Form` and its variants, nearly all in the
+  front end: `expand.cdy` (155), `core.cdy`'s analysis (147), the macro bridge
+  `interp_macros.cdy` (51), `read.cdy` (23), `syntax.cdy` (12), `include.cdy` (9); the
+  macro files (`prelude_macros.cdy`, `test_macros.cdy`) about 20. Past analysis, Core
+  has its own nodes: `check.cdy`, `elaborate.cdy`, `lower.cdy` and `py_emit.cdy` see a
+  `Form` only for a position (`Pos`, which stays).
+- **A list form's items** are taken apart with the library's list operations, `len`,
+  `at`, `map`, `fold`, `slice` and the rest, about 100 `list-items` and `Lst` sites
+  (`core.cdy` 53, `expand.cdy` 35).
+- **Comments are dropped** by the reader (`read.cdy`, "whitespace and comments").
+- **Macro code works on `Form` too:** a `defmacro`'s parameters and result are `Form`s,
+  values of the interpreter's (`interp_macros.cdy`'s `form-value`, `value-form`), and
+  macro files take them apart by pattern (`(Lst items _)`). Macros go in branch 4.
+
+## Goals
+
+- **A node type of the kernel's**, `Node`, with a kind, a position, the comments before
+  it, and its children or a leaf's value (answer 4.2).
+- **A sequence of the kernel's**, `Seq`, for a node's children and the front end's own
+  lists of nodes (answer 4.1a): declared by the kernel, a host type each host gives.
+  On Python, in this branch, a tuple, as `List` is: the type is apart, the structure
+  the same, so branch 2 can change it (a persistent vector) without touching a pass.
+- **The front end on them:** the reader makes `Node`s; `syntax.cdy`, `include.cdy`,
+  `expand.cdy` and `core.cdy`'s analysis take them apart; nothing in the front end
+  uses the library's `List` for a node's children.
+- **Macros unchanged:** a `defmacro` still takes and gives `Form`s; the bridge converts
+  at the call, `Node` to `Form` and back, *for now*, till branch 4 takes macros out.
+
+## Not goals
+
+- **The tables and the checker's state** (branch 2: [[B292]], [[B69]]).
+- **Core onto `Seq`:** Core's nodes (`core.cdy`'s `Expr`, a `Call`'s arguments) keep the
+  library's `List`; whether they move is branch 2's question, with the tables.
+- **The shapes as types** (answer 4.3a's other half): the syntax language's, branch 3;
+  this branch names the tree (Question 4).
+- **A formatter or anything that prints comments:** the tree keeps them, nothing reads
+  them yet ("After the epic").
+
+## Proposal
+
+### Two modules, named by their type (Question 1, answered)
+
+"Kernel" names the layer, in the docs; the code's modules are named by their type, as
+the library's are (`string.len`, `map.at`): `seq` and `node`.
+
+**`seq`,** a declaration module, as `translator.cdy` is: the translator and its tools
+import it, a program sees it only if it imports it, and a host gives what it declares
+(`doc/porting.md`, section 5). As a declaration module it is always the library's, so
+the name `seq` is taken: a program can't have a `seq.cdy` of its own (and the library's
+sequence interface, [[B34]], is `Collection`, not `seq`). Written qualified, by
+convention with no names unqualified, `(import seq ())`:
+
+```candy
+;; A sequence of the kernel's: a node's children, the front end's lists of nodes.
+(deft (Seq a))
+(sig empty (Seq a))
+(sig from (Fn ((List a)) (Seq a)))         ; where the front end meets a list
+(sig len (Fn ((Seq a)) Int))
+(sig at (Fn ((Seq a) Int) a))
+(sig map (Fn ((Fn (a) b) (Seq a)) (Seq b)))
+;; ... the operations the front end uses on a list of forms
+```
+
+So `(seq.len items)`, `(seq.map f items)`, `(seq.at items 0)`.
+
+Its operations are the ones the front end calls on a form's items today, no more:
+about a dozen (`len`, `at`, `map`, `filter`, `fold`, `map-acc`, `slice`, `drop`, `take`,
+`any`, `++`, `zip`), counted in step 1. On Python each is spelled as the list's same
+primitive, since a `Seq` is a tuple. The interpreter's table leaves them out, as it
+leaves `translator`'s: no program it runs sees a node, and macro code sees `Form`s
+(Question 5).
+
+### The node
+
+**`node`,** an ordinary module of the translator's, plain Candy (as `form.cdy` is), so
+it reserves no name: a program may have its own `node.cdy`.
+
+```candy
+;; Where a node starts (unchanged): its file, line and column; line 0 is nowhere.
+(deft Pos ((file String) (line Int) (col Int)))
+
+;; A node of a program as read: its kind and value, its position, and the comments
+;; written just before it (each `;` line, its text without the `;`s), last.
+(deft Node
+  (Sym ((name String) (pos Pos) (notes (Seq String))))
+  (Group ((items (Seq Node)) (pos Pos) (notes (Seq String))))
+  (Txt ((val String) (pos Pos) (notes (Seq String))))
+  (IntLit ((val Int) (pos Pos) (notes (Seq String))))
+  ...)
+```
+
+- **The kinds as today's** (Question 2): a symbol, a parenthesised group, a string, a
+  literal of each size; `Lst` renamed `Group`, since its items are no longer a list.
+- **Comments** (Question 3): the `;` lines just before a node, kept on it; those before
+  a closing `)`, on the group as its trailing ones; a file's last ones, on nothing
+  (lost, *for now*). Most nodes have none, an empty `Seq`.
+- **Helpers** move with it, named for the module: `node.name` (`sym-name`),
+  `node.items` (`list-items`), `node.pos` (`form-pos`), `node.notes`, `pos-text` and
+  `NOWHERE`; `gensym` stays macro code's (`form.cdy`).
+
+### `Form` and macros, till branch 4
+
+`form.cdy` keeps `Form` for macro code only: the bridge (`interp_macros.cdy`) turns a
+`Node` into a `Form` value when a macro is called (its comments dropped), and the
+`Form` it returns into a `Node` (no comments). So no macro file, test program or spec
+example of a macro changes, and branch 4 takes `Form` out with macros.
+
+### What moves
+
+| File | What changes |
+|---|---|
+| `read.cdy` | makes `Node`s, comments kept |
+| `syntax.cdy` | a shape checked against a `Node` |
+| `include.cdy`, `expand.cdy` | modules' forms, imports, expansion on `Node`s; a template (`quasi`) builds `Node`s |
+| `core.cdy` | analysis takes `Node`s apart; Core unchanged |
+| `interp_macros.cdy` | the bridge: `Node` to a `Form` value and back |
+| `cdyc.cdy`, `spec_runner.cdy` | what they read |
+
+Each site moves as the translator's loops moved in `collections-2`: mechanically, a
+file at a time, the tests passing after each.
+
+## Pros and cons
+
+- **For:** the front end no longer shares a type with the library, so branch 2 can
+  change `Seq` alone, and B34's `Collection` can change `List` alone; comments are kept
+  for the tools after the epic; macros don't notice.
+- **Against:** about 500 sites edited, for no change a program can see; a conversion at
+  each macro call (the bridge already converts, `Form` to a value: one more step), till
+  branch 4.
+- **Why now:** first in the epic, since branches 2 to 4 work on this tree.
+
+## Bootstrap
+
+`seq.cdy` is a new declaration module, with its spellings: copied beside `bin` before
+T1 is built, as `translator.cdy`'s new built-ins were (`translator-depth` step 2); no
+staging expected. Each step after is the translator's own code, an ordinary step.
+
+## Steps
+
+1. **[[B296]] `seq`:** `seq.cdy`, `Seq` and its operations, declared, spelled
+   (`spelling.py`), counted in `doc/porting.md` (a host's part grows); a test of each.
+2. **[[B297]] `node` and the reader:** `node.cdy`, `Node` and its helpers; `read.cdy`
+   makes `Node`s, comments kept; tests of where comments land.
+3. **[[B298]] The front end:** `syntax.cdy`, `include.cdy`, `expand.cdy`, `core.cdy`'s
+   analysis, `cdyc.cdy` and `spec_runner.cdy` onto `Node` and `Seq`; the bridge converting
+   at a macro's call. No `(List Form)` left in the front end, checked by a test.
+4. **[[B299]] Docs:** CLAUDE.md, `doc/porting.md`, `spec/README.md`'s "Terms and types"
+   (the tree), the epic's *Done* note, "Looking back".
+
+## Questions
+
+1. **The modules' names.** *Answer (the owner, 2026-12-06): `seq` and `node`*, named by
+   their type as the library's modules are; not `kernel` (`kernel.len` reads as the
+   kernel's length) nor `kst` (an abbreviation to learn). `seq` is a declaration
+   module, so its name is reserved; `node` is plain Candy and reserves none.
+2. **The node's kinds.** *Answer (accepted, as proposed): today's*, `Sym`, `Group`,
+   `Txt` and a literal of each size, `Lst` renamed `Group` for its `Seq`; not one `Lit`.
+3. **Comments.** *Answer (as proposed):* the `;` lines just before a node, on it, and
+   those before a `)`, on its group; a file's last ones dropped, *for now* ([[B300]]).
+4. **The shapes as types** (4.3a). *Answer (as proposed): in branch 3*, with the syntax
+   language; this branch names the tree, `Node` and its kinds, and the categories
+   `Name`, `Expr`, `Pattern` and `Type` stay `special.cdy`'s words till then ([[B293]]).
+5. **Macro code.** *Answer (as proposed): keeps `Form`*, the bridge converting at a
+   macro's call, *for now*, till branch 4 takes macros out ([[B257]]); nothing a macro
+   writes changes.
+6. **The branch's name.** *Answer: `kernel-tree`.*
