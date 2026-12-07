@@ -94,7 +94,9 @@ One branch per piece of work, named for it (`macros`, `modules`, `system-prelude
   check the fixpoint and that `bin` is T2 (`bin/README.md`).
 - **After committing a new `bin`:** `python script/bootstrap.py --step HEAD` checks that
   the previous step's `bin` builds it; then `--tag` gives it the next `boot/NN`. If it
-  needed staging by hand, the tag's message says how (`doc/hl_rqmt/bootstrap.md`).
+  needed staging by hand, the tag's message says how (`doc/hl_rqmt/bootstrap.md`): its
+  commit goes into `STAGING` in the script, with its kind (`joined`, `old-runtime`,
+  `old-library`, `old-both`), before `--tag`, which writes it into the message.
 - **Before a merge into `master`:** `pytest -m bootstrap` (or `python script/bootstrap.py
   --from-scratch`, which is equivalent): the old steps can only break if the environment
   drifts (Python, mypy, parsec, or the script), and a merge is the checkpoint for that.
@@ -204,10 +206,34 @@ format is in `script/backlog.py`, and why in `doc/hl_rqmt/tracking.md`.
   before acting on it. (The picker once started work on an option chosen by accident.)
 - **Claude Code's memory** (outside the repo) keeps only how to work with the owner; the
   process lives here.
+- **The owner's words:**
+  - "go": start or continue the next step; never a commit or a push.
+  - "gawc": commit the work shown so far ("Commits, tags and pushing"); a merge into
+    `master` is a commit too, and waits for it (and for `pytest -m bootstrap`).
+  - "push": push what is committed, with the tags it needs.
+  - "tick": a review's verdict on items in `review`: `done`, `fixed:` the branch and the
+    date if empty, and a note, "the owner: ticked in review".
+  - "accept": an HLD's answers taken, its status *accepted*.
+- **Nothing is decided only in chat** (since 2026-12-06): an answer, a verdict or a
+  change of plan goes into its HLD or item in the same turn it is given, so a session's
+  state is the repository's, whatever happens to the session's context.
+- **A session per branch** (since 2026-12-06): a branch starts in a fresh Claude Code
+  session, its HLD the handoff; a session that ran long is summarised by the harness, and
+  a summary loses the owner's words and the reasons. A session that spans branches has
+  its chat archived in parts, one branch's at a time (`script/chat_archive.py`'s
+  `--branch` and `--since`), joined.
+- **No secrets in what is committed:** before each commit the staged diff is searched for
+  token shapes (`github_pat_`, `ghp_` and the like); a chat archive too, scrubbed and the
+  owner told if one is found (one was pasted on 2026-11-09).
 
 ## Log
 
 Changes to the process, newest first.
+
+- **2026-12-06:** the owner's words written down; nothing decided only in chat; a session
+  per branch; the token check on every commit; staging recorded before `--tag`
+  ("Working with Claude Code", "Rebuilding `bin`"). And an epic's end tagged with its
+  name ("Commits, tags and pushing").
 
 - **2026-10-31:** each branch's chat archived before its merge (`script/chat_archive.py`;
   "Where notes go").
