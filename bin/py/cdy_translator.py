@@ -2576,7 +2576,7 @@ def core__analyse_pattern(form: form__Form, scope: core__Scope, n: int, what: st
         pos = _cdy_t86.pos
         if (name == '_'):
             return (core__PWild(), scope, n, seen)
-        elif (core__use_error(name, scope) != ''):
+        elif ((not core__is_binding_name(name)) and (core__use_error(name, scope) != '')):
             return cdy_rt.primitives.fail(core__located(scope, core__use_error(name, scope)))
         elif (core__is_variant(name, scope) or core__is_record(name, scope)):
             return core__con_pattern(name, (), scope, n, what, seen)
@@ -4333,6 +4333,9 @@ def core__deft_variants(sum_: str, body: tuple[form__Form, ...]) -> tuple[core__
             return cdy_rt.primitives.fail((form__pos_text(form__form_pos(form)) + 'deft: variant must be (Name) or (Name ((field Type)+))'))
     return cdy_rt.primitives.list_map(_cdy_t226, body)
 
+def core__is_binding_name(name: str) -> bool:
+    return ((not core__has_dot(name)) and (not core__is_upper(name)))
+
 def core__is_upper(name: str) -> bool:
     return ((len(name) > 0) and (cdy_rt.primitives.substring(name, 0, 1) >= 'A') and (cdy_rt.primitives.substring(name, 0, 1) <= 'Z'))
 
@@ -4451,28 +4454,28 @@ def core__rest_item(t: core__CType) -> tuple[core__CType, ...]:
 def core__bind_params(forms: tuple[form__Form, ...], scope: core__Scope, n: int) -> tuple[tuple[core__Expr, ...], core__Scope, int, tuple[tuple[core__Expr, core__Pat], ...]]:
     def _cdy_t240(s: tuple[core__Scope, int, tuple[str, ...]], form: form__Form) -> tuple[tuple[core__Scope, int, tuple[str, ...]], tuple[core__Expr, tuple[tuple[core__Expr, core__Pat], ...]]]:
         _cdy_t237 = s
-        _cdy_sc_1101 = _cdy_t237[0]
-        _cdy_k_1102 = _cdy_t237[1]
+        _cdy_sc_1102 = _cdy_t237[0]
+        _cdy_k_1103 = _cdy_t237[1]
         seen = _cdy_t237[2]
         _cdy_t238: object = form
         if isinstance(_cdy_t238, form__Lst):
-            _cdy_loc_1104 = core__Local(('_arg' + str(_cdy_k_1102)), _cdy_k_1102, form__form_pos(form), core__ANY)
-            _cdy_t239 = core__analyse_pattern(form, _cdy_sc_1101, cdy_rt.primitives.int_add(_cdy_k_1102, 1), 'a parameter', seen)
+            _cdy_loc_1105 = core__Local(('_arg' + str(_cdy_k_1103)), _cdy_k_1103, form__form_pos(form), core__ANY)
+            _cdy_t239 = core__analyse_pattern(form, _cdy_sc_1102, cdy_rt.primitives.int_add(_cdy_k_1103, 1), 'a parameter', seen)
             p = _cdy_t239[0]
             sc1 = _cdy_t239[1]
             k1 = _cdy_t239[2]
             seen1 = _cdy_t239[3]
             checked = core__must_match_all(p, "a parameter's pattern", form)
-            return ((sc1, k1, seen1), (_cdy_loc_1104, ((_cdy_loc_1104, p),)))
+            return ((sc1, k1, seen1), (_cdy_loc_1105, ((_cdy_loc_1105, p),)))
         else:
             name = form__sym_name(form)
-            loc = core__Local(name, _cdy_k_1102, form__form_pos(form), core__ANY)
+            loc = core__Local(name, _cdy_k_1103, form__form_pos(form), core__ANY)
             if (name == ''):
-                return cdy_rt.primitives.fail(core__located(_cdy_sc_1101, 'a parameter must be a name or a pattern'))
+                return cdy_rt.primitives.fail(core__located(_cdy_sc_1102, 'a parameter must be a name or a pattern'))
             elif ((name != '_') and cdy_rt.primitives.list_contains(name, seen)):
                 return cdy_rt.primitives.fail((form__pos_text(form__form_pos(form)) + ('names in a pattern must be different: ' + name + ' is a parameter twice')))
             else:
-                return ((core__bind_local(_cdy_sc_1101, name, loc), cdy_rt.primitives.int_add(_cdy_k_1102, 1), (seen if (name == '_') else (seen + (name,)))), (loc, core__NO_PARAM_PATS))
+                return ((core__bind_local(_cdy_sc_1102, name, loc), cdy_rt.primitives.int_add(_cdy_k_1103, 1), (seen if (name == '_') else (seen + (name,)))), (loc, core__NO_PARAM_PATS))
     _cdy_t241 = cdy_rt.primitives.list_map_acc(_cdy_t240, (scope, n, core__NO_NAMES), forms)
     last = _cdy_t241[0]
     out = _cdy_t241[1]
@@ -4527,11 +4530,11 @@ def core__is_main(t0: core__Top, top: str) -> bool:
         else:
             return cdy_rt.primitives.fail((form__pos_text(pos) + 'main must be typed (Fn ((List String)) Int)'))
     elif isinstance(_cdy_t250, core__TDef):
-        _cdy_module_1138 = _cdy_t250.module
-        _cdy_name_1139 = _cdy_t250.name
-        _cdy_pos_1140 = _cdy_t250.pos
-        if ((_cdy_module_1138 == top) and (_cdy_name_1139 == 'main')):
-            return cdy_rt.primitives.fail((form__pos_text(_cdy_pos_1140) + 'main must be a defn'))
+        _cdy_module_1139 = _cdy_t250.module
+        _cdy_name_1140 = _cdy_t250.name
+        _cdy_pos_1141 = _cdy_t250.pos
+        if ((_cdy_module_1139 == top) and (_cdy_name_1140 == 'main')):
+            return cdy_rt.primitives.fail((form__pos_text(_cdy_pos_1141) + 'main must be a defn'))
         else:
             return False
     else:

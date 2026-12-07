@@ -1,10 +1,10 @@
 # B301: A name bound in a pattern can't be an import's unlisted name
 
 kind: defect
-state: open
+state: review
 priority: low
 found: kernel-tree step 2, 2026-12-07
-fixed:
+fixed: kernel-tree, 2026-12-07
 where: `src/cdy/core.cdy` (`analyse-pattern`)
 refs: [[programs.shadowing]], [[match.patterns]], [[programs.import]]
 
@@ -18,14 +18,11 @@ Fix: a lower-case name in a pattern is a binding, so only a capitalised one (a v
 record) gets the use error. Found writing `read.cdy`, where a local `notes` met
 `node.notes`.
 
-```candy run
-(import string ())
-(put (let (((Tup trim n) (Tup 1 2))) (+ trim n)))
-```
-```expect
-3
-```
+The repro is in `spec/10-programs.md` now, after [[programs.shadowing]]'s example.
 
 ## Notes
 
 - 2026-12-07, Claude: found in `kernel-tree` step 2 (`read.cdy`'s locals renamed `ns`).
+- 2026-12-07, Claude: fixed in `kernel-tree` step 3, which binds `items`, `name` and
+  `pos` in patterns, names `node` defines: `is-binding-name` (`core.cdy`), a lower-case
+  unqualified name in a pattern a binding. Its own bootstrap step, `bin` first.

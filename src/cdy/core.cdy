@@ -711,7 +711,9 @@
     ((Sym name pos)
       (cond
         ((= name "_") (Tup PWild scope n seen))
-        ((!= (use-error name scope) "") (fail (located scope (use-error name scope))))
+        ;; A variant's or a record's name is Capitalised, so a lower-case one is a binding,
+        ;; which shadows an import's names, listed or not (B301; programs.shadowing).
+        ((and (not (is-binding-name name)) (!= (use-error name scope) "")) (fail (located scope (use-error name scope))))
         ((or (is-variant name scope) (is-record name scope)) (con-pattern name empty-list scope n what seen))
         ((contains name seen) (fail (located scope (format "{what}: names in a pattern must be different"))))
         ((is-special name (get scope builtins)) (fail (located scope (format "{what} name must be a name, not a special form"))))
@@ -2239,6 +2241,11 @@
             (Variant name (deft-fields (format "deft {sum}, variant {name}") (list-items (at v-items 1)))))
           (else (fail (++ (pos-text (form-pos form)) "deft: variant must be (Name) or (Name ((field Type)+))"))))))
     body))
+
+;; Whether `name`, in a pattern, can only be a name it binds: not qualified, and not
+;; Capitalised, as a variant's or a record's is.
+(sig is-binding-name (Fn (String) Bool))
+(defn is-binding-name (name) (and (not (has-dot name)) (not (is-upper name))))
 
 (sig is-upper (Fn (String) Bool))
 (defn is-upper (name)

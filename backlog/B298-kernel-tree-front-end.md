@@ -15,3 +15,5 @@ in the front end, checked by a test.
 ## Notes
 
 - 2026-12-07, Claude: filed on the HLD's acceptance (the owner, 2026-12-07).
+- 2026-12-07, Claude: started. First commit: [[B301]]'s fix, its own bootstrap step, since
+  `core.cdy` on `Node` binds `items`, `name` and `pos` in patterns, which `node` defines.

@@ -18,7 +18,7 @@ By kind, then priority.
 | [B9](B9-nil-redefinable.md) | `nil` can be defined | defect | open | low |
 | [B13](B13-long-cond-value.md) | A `cond` of about 200 clauses, used as a value, doesn't compile | defect | open | low |
 | [B131](B131-errors-without-position.md) | Python-name errors have no position, and a format hole's column can be off | defect | open | low |
-| [B301](B301-pattern-name-unlisted.md) | A name bound in a pattern can't be an import's unlisted name | defect | open | low |
+| [B301](B301-pattern-name-unlisted.md) | A name bound in a pattern can't be an import's unlisted name | defect | review | low |
 
 ### leak
 
