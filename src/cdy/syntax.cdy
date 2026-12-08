@@ -7,7 +7,9 @@
 ;;; written from it: `expected (import ModName [(Name*)])`. Every other special form keeps
 ;;; its own rule in analyse (core.cdy).
 
-(import form)
+(import form (pos-text))
+(import node (Node Sym Group Txt IntLit LongLit ByteLit FloatLit DoubleLit CharLit BoolLit))
+(import seq (Seq))
 (import string ())
 (import map ())
 
@@ -33,11 +35,11 @@
 
 ;; The shape `form`, from special.cdy (`(ModName (Opt (List Name)))`), each argument's
 ;; category; `where` starts its error.
-(sig read-shape (Fn (Form String) (List Syntax)))
+(sig read-shape (Fn (Node String) (List Syntax)))
 (defn read-shape (form where)
   (match form
-    ((Lst items _)
-      (let ((shape (map (fn (item) (read-syntax item where)) items))
+    ((Group items _ _ _)
+      (let ((shape (seq.to-list (seq.map (fn (item) (read-syntax item where)) items)))
             (last (- (len shape) 1)))
         (if (any (fn (i) (and (is-opt (at shape i)) (< i last))) (range 0 (len shape)))
           (fail (++ where "special.cdy: (Opt c) and (Rest c) may only be last"))
@@ -48,47 +50,47 @@
 (defn is-opt (c) (match c ((SynOpt _) true) ((SynRest _) true) (else false)))
 
 ;; The syntax category `form` (Name, ModName, (List c), (Opt c)).
-(sig read-syntax (Fn (Form String) Syntax))
+(sig read-syntax (Fn (Node String) Syntax))
 (defn read-syntax (form where)
-  (let ((items (list-items form))
-        (head (if (> (len items) 0) (sym-name (at items 0)) "")))
+  (let ((items (node.items form))
+        (head (if (> (seq.len items) 0) (node.name (seq.at items 0)) "")))
     (cond
-      ((= (sym-name form) "Name") SynName)
-      ((= (sym-name form) "ModName") SynModName)
-      ((= (sym-name form) "Type") SynType)
-      ((= (sym-name form) "Pattern") SynPattern)
-      ((= (sym-name form) "Expr") SynExpr)
-      ((= (sym-name form) "Form") SynForm)
-      ((and (= head "List") (= (len items) 2)) (SynList (read-syntax (at items 1) where)))
-      ((and (= head "Tup") (> (len items) 1)) (SynTup (map (fn (i) (read-syntax i where)) (rest items))))
-      ((and (= head "Opt") (= (len items) 2)) (SynOpt (read-syntax (at items 1) where)))
-      ((and (= head "Rest") (= (len items) 2)) (SynRest (read-syntax (at items 1) where)))
+      ((= (node.name form) "Name") SynName)
+      ((= (node.name form) "ModName") SynModName)
+      ((= (node.name form) "Type") SynType)
+      ((= (node.name form) "Pattern") SynPattern)
+      ((= (node.name form) "Expr") SynExpr)
+      ((= (node.name form) "Form") SynForm)
+      ((and (= head "List") (= (seq.len items) 2)) (SynList (read-syntax (seq.at items 1) where)))
+      ((and (= head "Tup") (> (seq.len items) 1)) (SynTup (seq.to-list (seq.map (fn (i) (read-syntax i where)) (seq.drop 1 items)))))
+      ((and (= head "Opt") (= (seq.len items) 2)) (SynOpt (read-syntax (seq.at items 1) where)))
+      ((and (= head "Rest") (= (seq.len items) 2)) (SynRest (read-syntax (seq.at items 1) where)))
       (else
         (fail
           (++ where "special.cdy: a syntax category is Name, ModName, Type, Pattern, Expr, Form, (List c), (Tup c ...), (Opt c) or (Rest c)"))))))
 
 ;; Whether `args`, a special form's arguments, fit `shape`.
-(sig fits-shape (Fn ((List Syntax) (List Form)) Bool))
+(sig fits-shape (Fn ((List Syntax) (Seq Node)) Bool))
 (defn fits-shape (shape args)
   (if (= (len shape) 0)
-    (= (len args) 0)
+    (= (seq.len args) 0)
     (match (at shape 0)
-      ((SynOpt item) (or (= (len args) 0) (fits-shape (++ (List item) (rest shape)) args)))
-      ((SynRest item) (all (fn (f) (fits-syntax item f)) args))
+      ((SynOpt item) (or (= (seq.len args) 0) (fits-shape (++ (List item) (rest shape)) args)))
+      ((SynRest item) (seq.all (fn (f) (fits-syntax item f)) args))
       (else
-        (and (> (len args) 0) (fits-syntax (at shape 0) (at args 0)) (fits-shape (rest shape) (rest args)))))))
+        (and (> (seq.len args) 0) (fits-syntax (at shape 0) (seq.at args 0)) (fits-shape (rest shape) (seq.drop 1 args)))))))
 
 ;; Whether `form` is of the category `c`.
-(sig fits-syntax (Fn (Syntax Form) Bool))
+(sig fits-syntax (Fn (Syntax Node) Bool))
 (defn fits-syntax (c form)
   (match c
-    ((SynName) (!= (sym-name form) ""))
-    ((SynModName) (!= (sym-name form) ""))
+    ((SynName) (!= (node.name form) ""))
+    ((SynModName) (!= (node.name form) ""))
     ((SynList item)
       (match form
-        ((Lst items _) (all (fn (f) (fits-syntax item f)) items))
+        ((Group items _ _ _) (seq.all (fn (f) (fits-syntax item f)) items))
         (else false)))
-    ((SynTup items) (match form ((Lst parts _) (fits-shape items parts)) (else false)))
+    ((SynTup items) (match form ((Group parts _ _ _) (fits-shape items parts)) (else false)))
     ((SynOpt item) (fits-syntax item form))
     ((SynRest item) (fits-syntax item form))
     (else true)))
@@ -114,13 +116,13 @@
 
 ;; Each special form's shape, as special.cdy (its forms, `decls`) declares it, by name; a
 ;; special form declared with no shape has none.
-(sig declared-shapes (Fn ((List Form)) (Map String (List Syntax))))
+(sig declared-shapes (Fn ((Seq Node)) (Map String (List Syntax))))
 (defn declared-shapes (decls)
-  (fold
+  (seq.fold
     (fn (acc form)
-      (let ((items (list-items form)))
-        (if (and (= (len items) 3) (= (sym-name (at items 0)) "special"))
-          (map.set acc (sym-name (at items 1)) (read-shape (at items 2) (pos-text (form-pos form))))
+      (let ((items (node.items form)))
+        (if (and (= (seq.len items) 3) (= (node.name (seq.at items 0)) "special"))
+          (map.set acc (node.name (seq.at items 1)) (read-shape (seq.at items 2) (pos-text (node.pos form))))
           acc)))
     map.empty
     decls))

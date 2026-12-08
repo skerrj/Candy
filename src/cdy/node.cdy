@@ -76,3 +76,19 @@
     ((DoubleLit v p _) (form.DoubleLit v p))
     ((CharLit v p _) (form.CharLit v p))
     ((BoolLit v p _) (form.BoolLit v p))))
+
+;; `f` as a Node, with no notes: a macro's result, and the front end's forms till it reads
+;; nodes throughout (kernel_tree.md, step 3).
+(sig from-form (Fn (form.Form) Node))
+(defn from-form (f)
+  (match f
+    ((form.Sym s p) (Sym s p seq.empty))
+    ((form.Lst xs p) (Group (seq.from (map from-form xs)) p seq.empty seq.empty))
+    ((form.Txt v p) (Txt v p seq.empty))
+    ((form.IntLit v p) (IntLit v p seq.empty))
+    ((form.LongLit v p) (LongLit v p seq.empty))
+    ((form.ByteLit v p) (ByteLit v p seq.empty))
+    ((form.FloatLit v p) (FloatLit v p seq.empty))
+    ((form.DoubleLit v p) (DoubleLit v p seq.empty))
+    ((form.CharLit v p) (CharLit v p seq.empty))
+    ((form.BoolLit v p) (BoolLit v p seq.empty))))

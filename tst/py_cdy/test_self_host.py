@@ -842,7 +842,7 @@ def test_no_builtin_is_typed_any(t1: ModuleType) -> None:
 def reads(t1: ModuleType, text: str) -> bool:
     """Whether T1's reader accepts ``text``."""
     try:
-        candy(t1, "read.read-forms")(text)
+        candy(t1, "read.read-text-nodes")(text)
     except CandyFail:
         return False
     return True
@@ -905,12 +905,12 @@ def test_reader_accepts(text: str, accepted: bool, t1: ModuleType) -> None:
 )
 def test_reader_errors(text: str, message: str, t1: ModuleType) -> None:
     with pytest.raises(CandyFail, match="^" + re.escape(message)):
-        candy(t1, "read.read-forms")(text)
+        candy(t1, "read.read-text-nodes")(text)
 
 
 def test_reader_positions(t1: ModuleType) -> None:
-    forms = candy(t1, "read.read-source")("f.cdy", "(a\n  (b c))\n x")
-    pos = candy(t1, "form.form-pos")
+    forms = candy(t1, "read.read-nodes")("f.cdy", "(a\n  (b c))\n x")
+    pos = candy(t1, "node.pos")
     assert pos(forms[0]) == candy(t1, "form.Pos")("f.cdy", 1, 1)
     assert [pos(f) for f in forms[0].items] == [
         candy(t1, "form.Pos")("f.cdy", 1, 2),
@@ -918,10 +918,10 @@ def test_reader_positions(t1: ModuleType) -> None:
     ]
     assert pos(forms[0].items[1].items[1]) == candy(t1, "form.Pos")("f.cdy", 2, 6)
     assert pos(forms[1]) == candy(t1, "form.Pos")("f.cdy", 3, 2)
-    assert pos(candy(t1, "read.read-forms")("x")[0]) == candy(
+    assert pos(candy(t1, "read.read-text-nodes")("x")[0]) == candy(
         t1, "form.NOWHERE"
-    )  # read_forms gives no positions
-    literals = candy(t1, "read.read-source")("f.cdy", '("s" 1 2.0\n \\c true)')[0].items
+    )  # read-text-nodes gives no positions
+    literals = candy(t1, "read.read-nodes")("f.cdy", '("s" 1 2.0\n \\c true)')[0].items
     assert [pos(f) for f in literals] == [
         candy(t1, "form.Pos")("f.cdy", 1, col) for col in (2, 6, 8)
     ] + [candy(t1, "form.Pos")("f.cdy", 2, col) for col in (2, 5)]

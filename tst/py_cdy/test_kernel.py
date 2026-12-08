@@ -1,6 +1,7 @@
 """The kernel's tree (``doc/hl_rqmt/kernel_tree.md``, the BYOT epic's first branch): the
 kernel's sequence, ``seq``, and its nodes as the reader makes them, through T1."""
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -85,12 +86,33 @@ def test_read_nodes_notes(t1: ModuleType) -> None:
     assert forty_two.val == 42 and name(y) == "y"
 
 
-def test_read_source_is_unchanged(t1: ModuleType) -> None:
-    """The front end still reads Forms (till step 3): the same forms as before, notes
-    dropped."""
-    forms = candy(t1, "read.read-source")("", NOTED)
-    lst, sym = candy(t1, "form.Lst"), candy(t1, "form.Sym")
-    assert isinstance(forms[0], lst) and [type(f).__name__ for f in forms[0].items] == [
-        sym.__name__,
-        sym.__name__,
+FRONT_END = ("read", "syntax", "include", "expand", "core", "cdyc")
+
+
+def code_lines(path: Path) -> list[tuple[int, str]]:
+    """``path``'s lines that aren't comments, their strings blanked."""
+    return [
+        (n, re.sub(r'"(?:[^"\\]|\\.)*"', '""', line))
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if not line.lstrip().startswith(";")
     ]
+
+
+def test_front_end_reads_nodes() -> None:
+    """The front end reads ``Node``s (kernel_tree.md, step 3): no ``Form`` in its code but
+    macro code's, at the bridge (a macro's function) and in Core's ``Lit``, both written
+    ``form.Form``; no ``List`` of nodes."""
+    found = [
+        f"{name}.cdy:{n}: {line.strip()}"
+        for name in FRONT_END
+        for n, line in code_lines(ROOT / "src" / "cdy" / f"{name}.cdy")
+        if re.search(r"(?<![\w.])Form\b|\(List Node\)", line)
+    ]
+    assert found == []
+    bridge = [
+        name
+        for name in FRONT_END
+        for _, line in code_lines(ROOT / "src" / "cdy" / f"{name}.cdy")
+        if "form.Form" in line
+    ]
+    assert sorted(set(bridge)) == ["cdyc", "core", "expand"]

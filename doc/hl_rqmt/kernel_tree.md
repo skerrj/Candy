@@ -120,6 +120,19 @@ it reserves no name: a program may have its own `node.cdy`.
 `Form` it returns into a `Node` (no comments). So no macro file, test program or spec
 example of a macro changes, and branch 4 takes `Form` out with macros.
 
+### Where `Seq` stops
+
+`Seq` is the tree's: a group's items, and the front end's sequences of nodes. What the
+front end makes from the tree stays the library's `List`, *for now*: Core (a call's
+`Expr`s, a `match`'s patterns, a type's arguments), the shapes (`Syntax`, from
+`special.cdy`) and the tables (names, type variables, macros, an import's names). So a
+`seq.map` over nodes whose result goes there ends in `seq.to-list`, and a sequence of
+nodes built in place starts with `seq.from`, at the boundary. Core is read by the
+checker, `elaborate`, `lower`, the interpreter and each backend, so moving it is a
+branch's work; the epic's branch 2 moves these onto the kernel's structures, with the
+tables (`doc/hl_rqmt/byot.md`, "The branches"), before its exit test's second condition
+(no library `List` or `Map` in the kernel) is checked. (Decided 2026-12-07, in step 3.)
+
 ### What moves
 
 | File | What changes |
@@ -226,6 +239,31 @@ staging expected. Each step after is the translator's own code, an ordinary step
 3. **[[B298]] The front end:** `syntax.cdy`, `include.cdy`, `expand.cdy`, `core.cdy`'s
    analysis, `cdyc.cdy` and `spec_runner.cdy` onto `Node` and `Seq`; the bridge converting
    at a macro's call. No `(List Form)` left in the front end, checked by a test.
+   *Done. As built:* two commits. First [[B301]]'s fix, its own bootstrap step: this step
+   binds `items`, `name` and `pos` in patterns, which `node` defines, and the old
+   translator rejected that. Then the conversion, `read`, `syntax`, `include`, `expand`,
+   `core` and `cdyc` (about 600 sites; `core.cdy` 340 `seq.` calls, `expand.cdy` 200),
+   mostly by script and the type checker: `Form` to `Node`, `Lst` to `Group`, a
+   constructor given its notes, then each list operation the checker said was on a
+   `Seq` made `seq`'s (`rest` is `seq.drop 1`, `++` `seq.append`). Then by hand: a
+   `seq.map` whose result belongs to Core or to a table (types, `Expr`s, names) ends in
+   `seq.to-list`, so Core, `Syntax` shapes and the tables keep `List`; a list built in
+   place (`(List form)`) starts with `seq.from`.
+   - The reader's entries renamed for what they give: `read-nodes` (was `read-source`),
+     `read-text-nodes` (was `read-forms`, no positions), `read-hole`; `forms-of` gone.
+   - `seq.concat` added (19 operations, the spellings 126): `expand.cdy`'s stray-call
+     search concatenates a `Seq` of them.
+   - The bridge is `expand.cdy`'s `expand-call`, not `interp_macros.cdy`: a macro's
+     function stays `(Fn ((List form.Form)) form.Form)` (`Macro`, the `Expander`'s
+     `load-own`, `cdyc.cdy`'s runner), and its call crosses `node.to-form` in,
+     `node.from-form` out (notes dropped). `interp_macros.cdy` and `spec_runner.cdy`
+     unchanged.
+   - Core's `Lit` keeps a `form.Form` (a literal node as `node.to-form` makes it), which
+     the checker, the interpreter and the backends read: Core unchanged, as proposed.
+   - `test_front_end_reads_nodes` (`test_kernel.py`): no bare `Form` or `(List Node)` in
+     the front end's code, `form.Form` only in `cdyc`, `core` and `expand` (the bridge
+     and `Lit`). The reader's tests moved to the new names.
+   - Same speed: the full tests take as long as before (about 106 s).
 4. **[[B299]] Docs:** CLAUDE.md, `doc/porting.md`, `spec/README.md`'s "Terms and types"
    (the tree), the epic's *Done* note, "Looking back".
 

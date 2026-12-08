@@ -19,6 +19,8 @@
 (sig to-list (Fn ((Seq a)) (List a)))
 ;; `a`'s items, then `b`'s.
 (sig append (Fn ((Seq a) (Seq a)) (Seq a)))
+;; Each of `xss`' items, in order.
+(sig concat (Fn ((Seq (Seq a))) (Seq a)))
 
 ;; --- reading one ---
 (sig len (Fn ((Seq a)) Int))

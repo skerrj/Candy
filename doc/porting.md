@@ -161,11 +161,11 @@ Each part's size, as the files declare it today (`test_porting_counts` checks ea
 | `map` built-ins | 7 |
 | `translator` built-ins | 10 |
 | `translator` types | 1 |
-| `seq` built-ins | 18 |
+| `seq` built-ins | 19 |
 | `seq` types | 1 |
 | Core expressions | 15 |
 | Core patterns | 5 |
 | Core top-level forms | 8 |
-| Python spellings (`spelling.py`) | 125 |
+| Python spellings (`spelling.py`) | 126 |
 | Python runtime functions (`primitives.py`) | 121 |
 | interpreter table (`interp_builtins.cdy`) | 77 |

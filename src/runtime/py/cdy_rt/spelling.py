@@ -242,6 +242,7 @@ SEQ: Spellings = {
     "seq.from": call("tuple"),
     "seq.to-list": call("tuple"),
     "seq.append": operator("+", "binop", "append"),
+    "seq.concat": primitive("list_concat"),
     "seq.len": call("len"),
     "seq.at": Spelling(f"{PRIMITIVES_MODULE}.at", "index"),
     "seq.slice": primitive("slice_"),

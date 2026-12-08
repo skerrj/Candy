@@ -3,7 +3,9 @@
 ;;; let (desugared into applied Lambdas, as in Scheme), fn, Tup, format, get, assoc,
 ;;; match, sig, def, defn and deft (records and sums).
 
-(import form)
+(import form (Pos NOWHERE pos-text Macro))
+(import node (Node Sym Group Txt IntLit LongLit ByteLit FloatLit DoubleLit CharLit BoolLit))
+(import seq (Seq))
 (import syntax)
 (import string ())
 (import map ())
@@ -22,8 +24,10 @@
 ;; Every node ends with its type, `t`: ANY as analyse makes it, the checker's once checked
 ;; (check.cdy). Temp is made by lower only. After lower, an If or a Lambda still inside an
 ;; expression is a conditional expression or a lambda.
+;; A literal keeps its Form, macro code's (form.cdy), which the checker, the interpreter
+;; and the backend read: a literal node as a Form (node.to-form).
 (deft Expr
-  (Lit ((form Form) (t CType)))
+  (Lit ((form form.Form) (t CType)))
   (Local ((name String) (id Int) (pos Pos) (t CType)))
   ;; A top-level name: the module that defines it, and its name there; for a file's own
   ;; defmacros "" (cdyc.cdy, load-own-macros).
@@ -359,15 +363,15 @@
 
 ;; --- expressions ---
 
-(sig analyse-expr (Fn (Form Scope Int) (Tup Expr Int)))
+(sig analyse-expr (Fn (Node Scope Int) (Tup Expr Int)))
 (defn analyse-expr (form scope n)
   (match form
-    ((Sym name pos)
+    ((Sym name pos _)
       (if (is-list-value name scope)
         (list-value pos n)
         (Tup (resolve name (at-pos scope pos)) n)))
-    ((Lst items pos) (analyse-list items (at-pos scope pos) n))
-    (else (Tup (Lit form ANY) n))))
+    ((Group items pos _ _) (analyse-list items (at-pos scope pos) n))
+    (else (Tup (Lit (node.to-form form) ANY) n))))
 
 ;; Whether `name`, not a call's head, is the built-in `List` as a value
 ;; (types.constructors): not a local, nor a name of the file's, and the built-in type's
@@ -389,10 +393,10 @@
         (t (TFn (List (TCon SYSTEM "Rest" (List a))) (TCon SYSTEM "List" (List a)))))
     (Tup (The t (Lambda (List items) items pos ANY) pos ANY) (+ n 1))))
 
-(sig analyse-all (Fn ((List Form) Scope Int) (Tup (List Expr) Int)))
+(sig analyse-all (Fn ((Seq Node) Scope Int) (Tup (List Expr) Int)))
 (defn analyse-all (forms scope n)
-  (let (((Tup n1 es) (map-acc (fn (k form) (let (((Tup e k1) (analyse-expr form scope k))) (Tup k1 e))) n forms)))
-    (Tup es n1)))
+  (let (((Tup n1 es) (seq.map-acc (fn (k form) (let (((Tup e k1) (analyse-expr form scope k))) (Tup k1 e))) n forms)))
+    (Tup (seq.to-list es) n1)))
 
 (sig resolve (Fn (String Scope) Expr))
 (defn resolve (name scope)
@@ -469,16 +473,16 @@
 (sig BUILTIN_CONSTRUCTORS (List String))
 (def BUILTIN_CONSTRUCTORS (List "List" "Tup"))
 
-(sig analyse-list (Fn ((List Form) Scope Int) (Tup Expr Int)))
+(sig analyse-list (Fn ((Seq Node) Scope Int) (Tup Expr Int)))
 (defn analyse-list (items scope n)
-  (if (= (len items) 0)
+  (if (= (seq.len items) 0)
     (fail (located scope "empty form (): use empty-list for an empty list"))
-    (let ((head (sym-name (at items 0))))
+    (let ((head (node.name (seq.at items 0))))
       (if (is-special-head head scope)
-        (analyse-special head (rest items) scope n)
-        (let ((checked (check-variant-call head (- (len items) 1) scope))
-              ((Tup callee n1) (analyse-expr (at items 0) scope n))
-              ((Tup args n2) (analyse-all (rest items) scope n1))
+        (analyse-special head (seq.drop 1 items) scope n)
+        (let ((checked (check-variant-call head (- (seq.len items) 1) scope))
+              ((Tup callee n1) (analyse-expr (seq.at items 0) scope n))
+              ((Tup args n2) (analyse-all (seq.drop 1 items) scope n1))
               (arity-ok (check-call callee (len args) scope)))
           (Tup (Call callee args (get scope here) ANY) n2))))))
 
@@ -516,7 +520,7 @@
       (fail (located scope (format "({name} ...) takes {(len (variant-fields name scope))} field(s), got {count}"))))
     (else true)))
 
-(sig analyse-special (Fn (String (List Form) Scope Int) (Tup Expr Int)))
+(sig analyse-special (Fn (String (Seq Node) Scope Int) (Tup Expr Int)))
 (defn analyse-special (head args scope n)
   (cond
     ((= head "if") (an-if args scope n))
@@ -536,7 +540,7 @@
       (fail (located scope (format "{head} is only allowed at top level"))))
     (else (fail (located scope (format "{head} is not supported by the Candy translator yet"))))))
 
-(sig an-if (Fn ((List Form) Scope Int) (Tup Expr Int)))
+(sig an-if (Fn ((Seq Node) Scope Int) (Tup Expr Int)))
 (defn an-if (args scope n)
   (let (((Tup parts n1) (analyse-all args scope n)))
     (cond
@@ -544,10 +548,10 @@
       ((= (len parts) 3) (Tup (If (at parts 0) (at parts 1) (at parts 2) (get scope here) ANY) n1))
       (else (fail (located scope "if: expected (if test then else?)"))))))
 
-(sig is-else (Fn (Form) Bool))
-(defn is-else (form) (= (sym-name form) "else"))
+(sig is-else (Fn (Node) Bool))
+(defn is-else (form) (= (node.name form) "else"))
 
-(sig an-do (Fn ((List Form) Scope Int) (Tup Expr Int)))
+(sig an-do (Fn ((Seq Node) Scope Int) (Tup Expr Int)))
 (defn an-do (args scope n)
   (let (((Tup body n1) (analyse-all args scope n)))
     (cond
@@ -556,47 +560,47 @@
       (else (Tup (Do body (get scope here) ANY) n1)))))
 
 ;; (let ((name init)*) body): sequential bindings, as nested applied Lambdas.
-(sig an-let (Fn ((List Form) Scope Int) (Tup Expr Int)))
+(sig an-let (Fn ((Seq Node) Scope Int) (Tup Expr Int)))
 (defn an-let (args scope n)
   (cond
-    ((or (!= (len args) 2) (not (is-list-form (at args 0))))
+    ((or (!= (seq.len args) 2) (not (is-list-form (seq.at args 0))))
       (fail (located scope "let: expected (let ((name init)*) body)")))
-    (else (let-nest (list-items (at args 0)) (at args 1) scope n))))
+    (else (let-nest (node.items (seq.at args 0)) (seq.at args 1) scope n))))
 
-(sig is-list-form (Fn (Form) Bool))
+(sig is-list-form (Fn (Node) Bool))
 (defn is-list-form (form)
   (match form
-    ((Lst _ _) true)
+    ((Group _ _ _ _) true)
     (else false)))
 
 ;; `bindings`, then `body`: each (name init) an applied Lambda round the rest, ((fn (name)
 ;; rest) init), and each (pattern init) a one-clause MatchE on its init (expr.let); the
 ;; old ((a b) init) is an error, since `patterns` (a tuple's pattern is (Tup a b)).
-(sig let-nest (Fn ((List Form) Form Scope Int) (Tup Expr Int)))
+(sig let-nest (Fn ((Seq Node) Node Scope Int) (Tup Expr Int)))
 (defn let-nest (bindings body scope n)
-  (if (= (len bindings) 0)
+  (if (= (seq.len bindings) 0)
     (analyse-expr body scope n)
-    (let ((items (list-items (at bindings 0)))
+    (let ((items (node.items (seq.at bindings 0)))
           (pos (get scope here)))
-      (if (!= (len items) 2)
+      (if (!= (seq.len items) 2)
         (fail (located scope "let: binding must be (name init)"))
-        (let (((Tup init n1) (analyse-expr (at items 1) scope n))
-              (target (at items 0)))
+        (let (((Tup init n1) (analyse-expr (seq.at items 1) scope n))
+              (target (seq.at items 0)))
           (match target
-            ((Lst names _)
-              (let ((head (if (> (len names) 0) (sym-name (at names 0)) "")))
+            ((Group names _ _ _)
+              (let ((head (if (> (seq.len names) 0) (node.name (seq.at names 0)) "")))
                 (if (and (!= head "") (not (is-pattern-head head scope)))
-                  (fail (located scope (format "let: a tuple's pattern is (Tup {(string.join (map sym-name names) \" \")}), not a list of names")))
+                  (fail (located scope (format "let: a tuple's pattern is (Tup {(string.join (seq.to-list (seq.map node.name names)) \" \")}), not a list of names")))
                   (let (((Tup pat inner n2 _seen) (analyse-pattern target scope n1 "let" NO_NAMES))
                         (checked (must-match-all pat "let: the pattern" target))
-                        ((Tup more n3) (let-nest (rest bindings) body inner n2)))
+                        ((Tup more n3) (let-nest (seq.drop 1 bindings) body inner n2)))
                     (Tup (MatchE init (List (Clause pat more)) empty-list pos ANY) n3)))))
             (else
-              (let ((name (sym-name target))
-                    (loc (Local name n1 (form-pos target) ANY)))
+              (let ((name (node.name target))
+                    (loc (Local name n1 (node.pos target) ANY)))
                 (if (or (= name "") (is-special name (get scope builtins)))
                   (fail (located scope "let name must be a name, not a special form"))
-                  (let (((Tup more n2) (let-nest (rest bindings) body (bind-local scope name loc) (+ n1 1))))
+                  (let (((Tup more n2) (let-nest (seq.drop 1 bindings) body (bind-local scope name loc) (+ n1 1))))
                     (Tup (Call (Lambda (List loc) more pos ANY) (List init) pos ANY) n2)))))))))))
 
 ;; No names, typed: a fold's start (mypy types a literal one by its shape, [[B184]]).
@@ -611,29 +615,29 @@
 ;; Fail unless `pat` (written `form`) matches every value, as a let's or a parameter's
 ;; must (`what` is it, for the error): taking a value apart that may not match is a
 ;; match's.
-(sig must-match-all (Fn (Pat String Form) Bool))
+(sig must-match-all (Fn (Pat String Node) Bool))
 (defn must-match-all (pat what form)
   (or (irrefutable pat)
-      (fail (++ (pos-text (form-pos form)) what " doesn't match every value: take it apart with match"))))
+      (fail (++ (pos-text (node.pos form)) what " doesn't match every value: take it apart with match"))))
 
-(sig an-fn (Fn ((List Form) Scope Int) (Tup Expr Int)))
+(sig an-fn (Fn ((Seq Node) Scope Int) (Tup Expr Int)))
 (defn an-fn (args scope n)
-  (if (!= (len args) 2)
+  (if (!= (seq.len args) 2)
     (fail (located scope "fn: expected (fn (args+) body), with exactly one body form"))
-    (let (((Tup params inner n1 wraps) (bind-params (list-items (at args 0)) scope n))
-          ((Tup body n2) (analyse-expr (at args 1) inner n1)))
+    (let (((Tup params inner n1 wraps) (bind-params (node.items (seq.at args 0)) scope n))
+          ((Tup body n2) (analyse-expr (seq.at args 1) inner n1)))
       (if (= (len params) 0)
         (fail (located scope "fn arguments: at least one is needed"))
         (Tup (Lambda params (with-param-pats wraps body (get scope here)) (get scope here) ANY) n2)))))
 
 ;; (the Type expr): its type resolved and checked as a sig's is, so that a function type
 ;; may end with (Rest t), and then only for a fn, which takes a rest parameter (expr.the).
-(sig an-the (Fn ((List Form) Scope Int) (Tup Expr Int)))
+(sig an-the (Fn ((Seq Node) Scope Int) (Tup Expr Int)))
 (defn an-the (args scope n)
-  (let ((written (analyse-type (at args 0)))
+  (let ((written (analyse-type (seq.at args 0)))
         (checked (check-sig-type written scope))
         (t (rename-type written (get scope names)))
-        ((Tup e n1) (analyse-expr (at args 1) scope n)))
+        ((Tup e n1) (analyse-expr (seq.at args 1) scope n)))
     (if (and (is-variadic t) (not (is-fn-expr e)))
       (fail (located scope "the: only a fn takes a rest parameter, (Rest t)"))
       (Tup (The t e (get scope here) ANY) n1))))
@@ -646,56 +650,56 @@
     ((The _ inner _ _) (is-fn-expr inner))
     (else false)))
 
-(sig an-tup (Fn ((List Form) Scope Int) (Tup Expr Int)))
+(sig an-tup (Fn ((Seq Node) Scope Int) (Tup Expr Int)))
 (defn an-tup (args scope n)
-  (if (= (len args) 0)
+  (if (= (seq.len args) 0)
     (fail (located scope "Tup: needs at least one item"))
     (let (((Tup items n1) (analyse-all args scope n)))
       (Tup (Tuple items (get scope here) ANY) n1))))
 
 ;; (List item*): a list, its items one type (the checker's); (List) is the empty list.
-(sig an-list (Fn ((List Form) Scope Int) (Tup Expr Int)))
+(sig an-list (Fn ((Seq Node) Scope Int) (Tup Expr Int)))
 (defn an-list (args scope n)
   (let (((Tup items n1) (analyse-all args scope n)))
     (Tup (ListOf items (get scope here) ANY) n1)))
 
-(sig an-get (Fn ((List Form) Scope Int) (Tup Expr Int)))
+(sig an-get (Fn ((Seq Node) Scope Int) (Tup Expr Int)))
 (defn an-get (args scope n)
-  (if (or (!= (len args) 2) (= (sym-name (at args 1)) ""))
+  (if (or (!= (seq.len args) 2) (= (node.name (seq.at args 1)) ""))
     (fail (located scope "get: expected (get obj field)"))
-    (let (((Tup obj n1) (analyse-expr (at args 0) scope n)))
-      (Tup (Field obj (sym-name (at args 1)) (get scope here) ANY) n1))))
+    (let (((Tup obj n1) (analyse-expr (seq.at args 0) scope n)))
+      (Tup (Field obj (node.name (seq.at args 1)) (get scope here) ANY) n1))))
 
-(sig an-assoc (Fn ((List Form) Scope Int) (Tup Expr Int)))
+(sig an-assoc (Fn ((Seq Node) Scope Int) (Tup Expr Int)))
 (defn an-assoc (args scope n)
-  (if (< (len args) 3)
+  (if (< (seq.len args) 3)
     (fail (located scope "assoc: expected (assoc obj field value ...)"))
-    (let (((Tup obj n1) (analyse-expr (at args 0) scope n))
-          ((Tup fields n2) (assoc-fields (rest args) scope n1 empty-list)))
+    (let (((Tup obj n1) (analyse-expr (seq.at args 0) scope n))
+          ((Tup fields n2) (assoc-fields (seq.drop 1 args) scope n1 empty-list)))
       (Tup (Assoc obj fields (get scope here) ANY) n2))))
 
 (sig assoc-fields
-  (Fn ((List Form) Scope Int (List (Tup String Expr))) (Tup (List (Tup String Expr)) Int)))
+  (Fn ((Seq Node) Scope Int (List (Tup String Expr))) (Tup (List (Tup String Expr)) Int)))
 (defn assoc-fields (forms scope n acc)
   (cond
-    ((= (len forms) 0) (Tup acc n))
-    ((= (len forms) 1) (fail (located scope "assoc: expected (assoc obj field value ...)")))
+    ((= (seq.len forms) 0) (Tup acc n))
+    ((= (seq.len forms) 1) (fail (located scope "assoc: expected (assoc obj field value ...)")))
     (else
-    (let ((field (sym-name (at forms 0)))
-          ((Tup val n1) (analyse-expr (at forms 1) scope n)))
+    (let ((field (node.name (seq.at forms 0)))
+          ((Tup val n1) (analyse-expr (seq.at forms 1) scope n)))
       (if (= field "")
         (fail (located scope "assoc field must be a name"))
-        (assoc-fields (drop 2 forms) scope n1 (++ acc (List (Tup field val)))))))))
+        (assoc-fields (seq.drop 2 forms) scope n1 (++ acc (List (Tup field val)))))))))
 
 ;; (match subject (pattern expr)+ (else expr)?): the clauses tried in order, the first
 ;; that matches taken (match.patterns), every value matched by one, none never reached.
-(sig an-match (Fn ((List Form) Scope Int) (Tup Expr Int)))
+(sig an-match (Fn ((Seq Node) Scope Int) (Tup Expr Int)))
 (defn an-match (args scope n)
-  (if (< (len args) 2)
+  (if (< (seq.len args) 2)
     (fail (located scope "match: expected (match subject (pattern expr)+ (else expr)?)"))
-    (let (((Tup subject n1) (analyse-expr (at args 0) scope n))
-          ((Tup m n2) (match-clauses (rest args) scope n1 (MatchE subject empty-list empty-list (get scope here) ANY) ""))
-          (checked (check-coverage (rest args) m scope)))
+    (let (((Tup subject n1) (analyse-expr (seq.at args 0) scope n))
+          ((Tup m n2) (match-clauses (seq.drop 1 args) scope n1 (MatchE subject empty-list empty-list (get scope here) ANY) ""))
+          (checked (check-coverage (seq.drop 1 args) m scope)))
       (Tup m n2))))
 
 ;; What a pattern can be, for an error.
@@ -705,38 +709,38 @@
 ;; The pattern `form`, its names bound in `scope` (each once: `seen` has those so far),
 ;; and the next local's number; `what` (match, let) starts an error. A variant's or a
 ;; record's module is resolved here (global-ref), so Core names it as it is defined.
-(sig analyse-pattern (Fn (Form Scope Int String (List String)) (Tup Pat Scope Int (List String))))
+(sig analyse-pattern (Fn (Node Scope Int String (List String)) (Tup Pat Scope Int (List String))))
 (defn analyse-pattern (form scope n what seen)
   (match form
-    ((Sym name pos)
+    ((Sym name pos _)
       (cond
         ((= name "_") (Tup PWild scope n seen))
         ;; A variant's or a record's name is Capitalised, so a lower-case one is a binding,
         ;; which shadows an import's names, listed or not (B301; programs.shadowing).
         ((and (not (is-binding-name name)) (!= (use-error name scope) "")) (fail (located scope (use-error name scope))))
-        ((or (is-variant name scope) (is-record name scope)) (con-pattern name empty-list scope n what seen))
+        ((or (is-variant name scope) (is-record name scope)) (con-pattern name seq.empty scope n what seen))
         ((contains name seen) (fail (located scope (format "{what}: names in a pattern must be different"))))
         ((is-special name (get scope builtins)) (fail (located scope (format "{what} name must be a name, not a special form"))))
         (else
           (let ((loc (Local name n pos ANY))) (Tup (PBind loc) (bind-local scope name loc) (+ n 1) (++ seen (List name)))))))
-    ((Lst items _)
-      (let ((head (if (> (len items) 0) (sym-name (at items 0)) "")))
+    ((Group items _ _ _)
+      (let ((head (if (> (seq.len items) 0) (node.name (seq.at items 0)) "")))
         (cond
           ((= head "Tup")
-            (if (= (len items) 1)
+            (if (= (seq.len items) 1)
               (fail (located scope (format "{what}: a (Tup p+) pattern needs at least one item")))
-              (let (((Tup pats sc k sn) (analyse-patterns (rest items) scope n what seen))) (Tup (PTup pats) sc k sn))))
+              (let (((Tup pats sc k sn) (analyse-patterns (seq.drop 1 items) scope n what seen))) (Tup (PTup pats) sc k sn))))
           ((= head "") (fail (located scope (format "{what}: {PATTERN_HELP}"))))
           ((!= (use-error head scope) "") (fail (located scope (use-error head scope))))
-          ((or (is-variant head scope) (is-record head scope)) (con-pattern head (rest items) scope n what seen))
+          ((or (is-variant head scope) (is-record head scope)) (con-pattern head (seq.drop 1 items) scope n what seen))
           (else (fail (located scope (format "{what}: {head} is not a variant of a sum type")))))))
-    (else (Tup (PLit (Lit form ANY)) scope n seen))))
+    (else (Tup (PLit (Lit (node.to-form form) ANY)) scope n seen))))
 
 ;; `forms`' patterns, in order, as analyse-pattern.
-(sig analyse-patterns (Fn ((List Form) Scope Int String (List String)) (Tup (List Pat) Scope Int (List String))))
+(sig analyse-patterns (Fn ((Seq Node) Scope Int String (List String)) (Tup (List Pat) Scope Int (List String))))
 (defn analyse-patterns (forms scope n what seen)
   (let (((Tup last pats)
-          (map-acc
+          (seq.map-acc
             (fn (state f)
               (let (((Tup sc k sn) state)
                     ((Tup p sc1 k1 sn1) (analyse-pattern f sc k what sn)))
@@ -744,14 +748,14 @@
             (Tup scope n seen)
             forms))
         ((Tup sc k sn) last))
-    (Tup pats sc k sn)))
+    (Tup (seq.to-list pats) sc k sn)))
 
 ;; The variant's or record's pattern `(name arg ...)`, one pattern per field.
-(sig con-pattern (Fn (String (List Form) Scope Int String (List String)) (Tup Pat Scope Int (List String))))
+(sig con-pattern (Fn (String (Seq Node) Scope Int String (List String)) (Tup Pat Scope Int (List String))))
 (defn con-pattern (name args scope n what seen)
   (let ((record (is-record name scope))
         (fields (if record (record-fields name scope) (variant-fields name scope))))
-    (if (!= (len args) (len fields))
+    (if (!= (seq.len args) (len fields))
       (fail (located scope (format "{what}: {name} has {(len fields)} field(s), so the pattern needs that many names")))
       (let (((Tup pats sc k sn) (analyse-patterns args scope n what seen))
             ((Tup module own) (global-ref name (get scope names))))
@@ -782,9 +786,9 @@
     (else false)))
 
 ;; The variant a clause's pattern `form` names at its top, as written, or "".
-(sig pattern-variant (Fn (Form Scope) String))
+(sig pattern-variant (Fn (Node Scope) String))
 (defn pattern-variant (form scope)
-  (let ((head (match form ((Lst items _) (if (> (len items) 0) (sym-name (at items 0)) "")) (else (sym-name form)))))
+  (let ((head (match form ((Group items _ _ _) (if (> (seq.len items) 0) (node.name (seq.at items 0)) "")) (else (node.name form)))))
     (if (is-variant head scope) head "")))
 
 ;; Fail unless every value is matched by a clause of `m` (made from `forms`) or its else,
@@ -792,13 +796,13 @@
 ;; is left if its pattern is irrefutable, and all of a variant if it names the variant
 ;; with irrefutable patterns for its fields; a literal covers nothing, *lasting*
 ;; (doc/hl_rqmt/patterns.md, Question 3).
-(sig check-coverage (Fn ((List Form) Expr Scope) Bool))
+(sig check-coverage (Fn ((Seq Node) Expr Scope) Bool))
 (defn check-coverage (forms m scope)
   (match m
     ((MatchE _ clauses default _ _)
-      (let ((pairs (zip (take (len clauses) forms) clauses))
+      (let ((pairs (seq.zip (seq.take (len clauses) forms) (seq.from clauses)))
             ((Tup done covered)
-              (fold
+              (seq.fold
                 (fn (state fc)
                   (let (((Tup all-done cov) state)
                         ((Tup f c) fc)
@@ -806,13 +810,13 @@
                         (v (pattern-variant (first-item f) scope)))
                     (cond
                       ((or all-done (and (!= v "") (contains (bare-name v) cov)))
-                        (fail (++ (pos-text (form-pos f)) "match: this clause is never reached: a clause above it matches all it does")))
+                        (fail (++ (pos-text (node.pos f)) "match: this clause is never reached: a clause above it matches all it does")))
                       ((irrefutable p) (Tup true cov))
                       ((and (!= v "") (all irrefutable (con-args p))) (Tup false (++ cov (List (bare-name v)))))
                       (else state))))
                 (Tup false NO_NAMES)
                 pairs))
-            (first-v (fold (fn (acc f) (if (= acc "") (pattern-variant (first-item f) scope) acc)) "" (take (len clauses) forms)))
+            (first-v (seq.fold (fn (acc f) (if (= acc "") (pattern-variant (first-item f) scope) acc)) "" (seq.take (len clauses) forms)))
             (siblings (if (= first-v "") empty-list (sibling-variants first-v scope)))
             (missing (filter (fn (s) (not (contains (bare-name s) covered))) siblings)))
         (cond
@@ -831,28 +835,28 @@
 
 ;; The clauses, added to `m` (a MatchE) one by one; `sum` is the sum of the variants seen
 ;; at the clauses' tops so far, which may not mix.
-(sig match-clauses (Fn ((List Form) Scope Int Expr String) (Tup Expr Int)))
+(sig match-clauses (Fn ((Seq Node) Scope Int Expr String) (Tup Expr Int)))
 (defn match-clauses (forms scope n m sum)
-  (if (= (len forms) 0)
+  (if (= (seq.len forms) 0)
     (Tup m n)
-    (let ((items (list-items (at forms 0))))
+    (let ((items (node.items (seq.at forms 0))))
       (cond
-        ((!= (len items) 2) (fail (located scope "match: clause must be (pattern expr)")))
-        ((is-else (at items 0))
-          (if (or (> (len forms) 1) (= (len (match-clause-list m)) 0))
+        ((!= (seq.len items) 2) (fail (located scope "match: clause must be (pattern expr)")))
+        ((is-else (seq.at items 0))
+          (if (or (> (seq.len forms) 1) (= (len (match-clause-list m)) 0))
             (fail (located scope "match: (else expr) must be the last clause, after a pattern"))
-            (let (((Tup e n1) (analyse-expr (at items 1) scope n)))
+            (let (((Tup e n1) (analyse-expr (seq.at items 1) scope n)))
               (Tup (set-default m e) n1))))
         (else
-          (let ((v (pattern-variant (at items 0) scope))
+          (let ((v (pattern-variant (seq.at items 0) scope))
                 (vsum (if (= v "") "" (variant-sum v scope)))
                 (mixed
                   (if (and (!= sum "") (!= vsum "") (!= sum vsum))
                     (fail (located scope (format "match: clauses mix variants of {sum} and {vsum}")))
                     true))
-                ((Tup pat inner n1 _seen) (analyse-pattern (at items 0) scope n "match" NO_NAMES))
-                ((Tup body n2) (analyse-expr (at items 1) inner n1)))
-            (match-clauses (rest forms) scope n2 (add-clause m (Clause pat body)) (if (= vsum "") sum vsum))))))))
+                ((Tup pat inner n1 _seen) (analyse-pattern (seq.at items 0) scope n "match" NO_NAMES))
+                ((Tup body n2) (analyse-expr (seq.at items 1) inner n1)))
+            (match-clauses (seq.drop 1 forms) scope n2 (add-clause m (Clause pat body)) (if (= vsum "") sum vsum))))))))
 
 (sig match-clause-list (Fn (Expr) (List Clause)))
 (defn match-clause-list (m)
@@ -878,21 +882,21 @@
 ;; macro code (expand.cdy) has Form, so only it can quote. Quoted forms are NOWHERE, so
 ;; that an expansion takes the position of its call; so are the Exprs that build them,
 ;; which have no form of their own.
-(sig an-quo (Fn ((List Form) Scope Int) (Tup Expr Int)))
+(sig an-quo (Fn ((Seq Node) Scope Int) (Tup Expr Int)))
 (defn an-quo (args scope n)
   (let ((checked (needs-form "quo" scope)))
-    (if (!= (len args) 1)
+    (if (!= (seq.len args) 1)
       (fail (located scope "quo: expected (quo form)"))
-      (Tup (quoted (at args 0)) n))))
+      (Tup (quoted (seq.at args 0)) n))))
 
 ;; (quasi form): like quo, but (unq e) puts in e's value (a Form), and (unq-sp e) in a
 ;; list splices in e's items (a (List Form)).
-(sig an-quasi (Fn ((List Form) Scope Int) (Tup Expr Int)))
+(sig an-quasi (Fn ((Seq Node) Scope Int) (Tup Expr Int)))
 (defn an-quasi (args scope n)
   (let ((checked (needs-form "quasi" scope)))
-    (if (!= (len args) 1)
+    (if (!= (seq.len args) 1)
       (fail (located scope "quasi: expected (quasi form)"))
-      (quasi-form (at args 0) scope n))))
+      (quasi-form (seq.at args 0) scope n))))
 
 (sig needs-form (Fn (String Scope) Bool))
 (defn needs-form (what scope)
@@ -904,45 +908,45 @@
 (sig FORM String)
 (def FORM "form")
 
-(sig quoted (Fn (Form) Expr))
+(sig quoted (Fn (Node) Expr))
 (defn quoted (form)
   (match form
-    ((Sym name _) (Call (Global FORM "Sym" NOWHERE ANY) (List (Lit (Txt name NOWHERE) ANY) (Global FORM "NOWHERE" NOWHERE ANY)) NOWHERE ANY))
-    ((Lst items _) (Call (Global FORM "Lst" NOWHERE ANY) (List (form-list (map quoted items)) (Global FORM "NOWHERE" NOWHERE ANY)) NOWHERE ANY))
-    (else (Call (Global FORM (literal-variant form) NOWHERE ANY) (List (Lit form ANY) (Global FORM "NOWHERE" NOWHERE ANY)) NOWHERE ANY))))
+    ((Sym name _ _) (Call (Global FORM "Sym" NOWHERE ANY) (List (Lit (form.Txt name NOWHERE) ANY) (Global FORM "NOWHERE" NOWHERE ANY)) NOWHERE ANY))
+    ((Group items _ _ _) (Call (Global FORM "Lst" NOWHERE ANY) (List (form-list (seq.to-list (seq.map quoted items))) (Global FORM "NOWHERE" NOWHERE ANY)) NOWHERE ANY))
+    (else (Call (Global FORM (literal-variant form) NOWHERE ANY) (List (Lit (node.to-form form) ANY) (Global FORM "NOWHERE" NOWHERE ANY)) NOWHERE ANY))))
 
 
 ;; A (List Form) of `items` (Exprs that make Forms).
 (sig form-list (Fn ((List Expr)) Expr))
 (defn form-list (items) (if (= (len items) 0) (Prim "empty-list" NOWHERE ANY) (ListOf items NOWHERE ANY)))
 
-(sig literal-variant (Fn (Form) String))
+(sig literal-variant (Fn (Node) String))
 (defn literal-variant (form)
   (match form
-    ((Txt _ _) "Txt")
-    ((IntLit _ _) "IntLit")
-    ((LongLit _ _) "LongLit")
-    ((ByteLit _ _) "ByteLit")
-    ((FloatLit _ _) "FloatLit")
-    ((DoubleLit _ _) "DoubleLit")
-    ((CharLit _ _) "CharLit")
-    ((BoolLit _ _) "BoolLit")
+    ((Txt _ _ _) "Txt")
+    ((IntLit _ _ _) "IntLit")
+    ((LongLit _ _ _) "LongLit")
+    ((ByteLit _ _ _) "ByteLit")
+    ((FloatLit _ _ _) "FloatLit")
+    ((DoubleLit _ _ _) "DoubleLit")
+    ((CharLit _ _ _) "CharLit")
+    ((BoolLit _ _ _) "BoolLit")
     (else (fail "quo: not a literal"))))
 
 ;; The head of `form` if it is a list starting with a symbol, else "".
-(sig head-name (Fn (Form) String))
-(defn head-name (form) (sym-name (first-item form)))
+(sig head-name (Fn (Node) String))
+(defn head-name (form) (node.name (first-item form)))
 
 ;; A form inside quasi.
-(sig quasi-form (Fn (Form Scope Int) (Tup Expr Int)))
+(sig quasi-form (Fn (Node Scope Int) (Tup Expr Int)))
 (defn quasi-form (form scope n)
   (let ((head (head-name form))
-        (here (at-pos scope (form-pos form))))
+        (here (at-pos scope (node.pos form))))
     (cond
       ((= head "unq") (unq-arg form here n))
       ((= head "unq-sp") (fail (located here "unq-sp: only inside a list in quasi")))
       ((= head "quasi") (fail (located here "quasi: a quasi inside a quasi isn't supported yet")))
-      ((is-list-form form) (quasi-list (list-items form) here n))
+      ((is-list-form form) (quasi-list (node.items form) here n))
       (else (Tup (quoted (hygienic form scope)) n)))))
 
 ;; The symbol `form` in a template, qualified if it names a built-in value every file sees
@@ -955,15 +959,15 @@
 ;; (doc/hl_rqmt/macros_2.md, "Hygiene for module names"). A macro file's own name, a
 ;; helper, which runs only while translating, is an error. A special form's, a macro's
 ;; and a local's names stay as written; any other form is itself.
-(sig hygienic (Fn (Form Scope) Form))
+(sig hygienic (Fn (Node Scope) Node))
 (defn hygienic (form scope)
   (match form
-    ((Sym name pos)
+    ((Sym name pos _)
       (let ((names (get scope names)))
         (cond
           ((names-own name names) (module-name form (map.at names name) scope))
           ((and (is-everyones name (get scope builtins)) (not (map.has (get scope macros) name)))
-            (Sym (++ "system." name) pos))
+            (Sym (++ "system." name) pos seq.empty))
           (else form))))
     (else form)))
 
@@ -977,17 +981,17 @@
 
 ;; The template's symbol `form`, which names `e`, an entry of its module's table: as
 ;; hygienic says.
-(sig module-name (Fn (Form Entry Scope) Form))
+(sig module-name (Fn (Node Entry Scope) Node))
 (defn module-name (form e scope)
   (let ((m (entry-module e))
-        (name (sym-name form))
-        (pos (form-pos form)))
+        (name (node.name form))
+        (pos (node.pos form)))
     (cond
-      ((is-prelude-name e) (Sym (++ "prelude." name) pos))
+      ((is-prelude-name e) (Sym (++ "prelude." name) pos seq.empty))
       ((and (!= (get scope helpers) "") (= m (get scope helpers)))
         (fail
           (format "{(pos-text pos)}{name}: a helper of {m}, which runs only while translating, can't be in a template; unquote its result")))
-      ((map.has (get scope marks) m) (Sym (++ "__" (++ m (++ "." (entry-name e)))) pos))
+      ((map.has (get scope marks) m) (Sym (++ "__" (++ m (++ "." (entry-name e)))) pos seq.empty))
       (else form))))
 
 ;; Whether `e` is a name the prelude defines: a value, a type or a variant (`rest`,
@@ -1005,32 +1009,32 @@
 (def PRELUDE "prelude")
 
 ;; The e of (unq e) or (unq-sp e), analysed.
-(sig unq-arg (Fn (Form Scope Int) (Tup Expr Int)))
+(sig unq-arg (Fn (Node Scope Int) (Tup Expr Int)))
 (defn unq-arg (form scope n)
-  (let ((items (list-items form)))
-    (if (!= (len items) 2)
+  (let ((items (node.items form)))
+    (if (!= (seq.len items) 2)
       (fail (located scope (format "{(head-name form)}: expected ({(head-name form)} expr)")))
-      (analyse-expr (at items 1) scope n))))
+      (analyse-expr (seq.at items 1) scope n))))
 
 ;; A list in quasi: its items, with the (unq-sp e) ones spliced in. The parts are runs
 ;; of plain items (each a ListOf) and spliced lists, joined with ++.
-(sig quasi-list (Fn ((List Form) Scope Int) (Tup Expr Int)))
+(sig quasi-list (Fn ((Seq Node) Scope Int) (Tup Expr Int)))
 (defn quasi-list (items scope n)
   (let (((Tup parts n1) (quasi-parts items scope n empty-list empty-list))
         (here (get scope here)))
     (Tup (Call (Global FORM "Lst" NOWHERE ANY) (List (join-parts parts here) (Global FORM "NOWHERE" NOWHERE ANY)) here ANY) n1)))
 
 (sig quasi-parts
-  (Fn ((List Form) Scope Int (List Expr) (List Expr)) (Tup (List Expr) Int)))
+  (Fn ((Seq Node) Scope Int (List Expr) (List Expr)) (Tup (List Expr) Int)))
 (defn quasi-parts (items scope n run parts)
-  (if (= (len items) 0)
+  (if (= (seq.len items) 0)
     (Tup (close-run run parts (get scope here)) n)
-    (let ((item (at items 0)))
+    (let ((item (seq.at items 0)))
       (if (= (head-name item) "unq-sp")
-        (let (((Tup e n1) (unq-arg item (at-pos scope (form-pos item)) n)))
-          (quasi-parts (rest items) scope n1 empty-list (++ (close-run run parts (get scope here)) (List e))))
+        (let (((Tup e n1) (unq-arg item (at-pos scope (node.pos item)) n)))
+          (quasi-parts (seq.drop 1 items) scope n1 empty-list (++ (close-run run parts (get scope here)) (List e))))
         (let (((Tup e n1) (quasi-form item scope n)))
-          (quasi-parts (rest items) scope n1 (++ run (List e)) parts))))))
+          (quasi-parts (seq.drop 1 items) scope n1 (++ run (List e)) parts))))))
 
 (sig close-run (Fn ((List Expr) (List Expr) Pos) (List Expr)))
 (defn close-run (run parts pos) (if (= (len run) 0) parts (++ parts (List (ListOf run pos ANY)))))
@@ -1049,25 +1053,25 @@
 (defn is-lower (name)
   (and (> (string.len name) 0) (>= (string.slice name 0 1) "a") (<= (string.slice name 0 1) "z")))
 
-(sig analyse-type (Fn (Form) CType))
+(sig analyse-type (Fn (Node) CType))
 (defn analyse-type (form)
   (match form
     ;; A qualified name is a type's (shapes.Shape), not a type variable.
     ;; A name is a built-in type's until rename-type finds the module that defines it.
-    ((Sym name _) (if (and (is-lower name) (not (has-dot name))) (TVar name) (TCon SYSTEM name empty-list)))
-    ((Lst items _)
+    ((Sym name _ _) (if (and (is-lower name) (not (has-dot name))) (TVar name) (TCon SYSTEM name empty-list)))
+    ((Group items _ _ _)
       (cond
-        ((= (len items) 0) (fail (++ (pos-text (form-pos form)) "bad type ()")))
-        ((= (sym-name (at items 0)) "Fn")
-          (if (= (len items) 3)
-            (TFn (map analyse-type (list-items (at items 1))) (analyse-type (at items 2)))
-            (fail (++ (pos-text (form-pos form)) "bad function type: expected (Fn (Arg+) Ret)"))))
-        ((= (sym-name (at items 0)) "Rest")
-          (if (= (len items) 2)
-            (TCon SYSTEM "Rest" (List (analyse-type (at items 1))))
-            (fail (++ (pos-text (form-pos form)) "bad rest type: expected (Rest Type)"))))
-        (else (TCon SYSTEM (sym-name (at items 0)) (map analyse-type (rest items))))))
-    (else (fail (++ (pos-text (form-pos form)) "bad type")))))
+        ((= (seq.len items) 0) (fail (++ (pos-text (node.pos form)) "bad type ()")))
+        ((= (node.name (seq.at items 0)) "Fn")
+          (if (= (seq.len items) 3)
+            (TFn (seq.to-list (seq.map analyse-type (node.items (seq.at items 1)))) (analyse-type (seq.at items 2)))
+            (fail (++ (pos-text (node.pos form)) "bad function type: expected (Fn (Arg+) Ret)"))))
+        ((= (node.name (seq.at items 0)) "Rest")
+          (if (= (seq.len items) 2)
+            (TCon SYSTEM "Rest" (List (analyse-type (seq.at items 1))))
+            (fail (++ (pos-text (node.pos form)) "bad rest type: expected (Rest Type)"))))
+        (else (TCon SYSTEM (node.name (seq.at items 0)) (seq.to-list (seq.map analyse-type (seq.drop 1 items)))))))
+    (else (fail (++ (pos-text (node.pos form)) "bad type")))))
 
 ;; --- constraint variables (spec/25-checking.md, checking.constraints) ---
 
@@ -1159,21 +1163,21 @@
    (defined (Map String Bool))))
 
 ;; The names that def and defn define, so that any form can refer to them.
-(sig top-names (Fn ((List Form)) (Map String Bool)))
+(sig top-names (Fn ((Seq Node)) (Map String Bool)))
 (defn top-names (forms)
-  (fold
+  (seq.fold
     (fn (acc form)
-      (let ((items (list-items form))
-            (head (if (> (len items) 1) (sym-name (at items 0)) "")))
+      (let ((items (node.items form))
+            (head (if (> (seq.len items) 1) (node.name (seq.at items 0)) "")))
         (cond
-          ((or (= head "def") (= head "defn")) (add-name (sym-name (at items 1)) (form-pos (at items 1)) acc))
-          ((and (= head "deft") (is-sum-body (drop 2 items)))
+          ((or (= head "def") (= head "defn")) (add-name (node.name (seq.at items 1)) (node.pos (seq.at items 1)) acc))
+          ((and (= head "deft") (is-sum-body (seq.drop 2 items)))
             ;; A sum's own name is a type, but in Python it is a name like the others.
             (add-names
-              (variant-names (drop 2 items))
-              (form-pos (at items 1))
-              (map.set (add-name (deft-name (at items 1)) (form-pos (at items 1)) acc) (deft-name (at items 1)) false)))
-          ((= head "deft") (add-name (deft-name (at items 1)) (form-pos (at items 1)) acc))
+              (variant-names (seq.drop 2 items))
+              (node.pos (seq.at items 1))
+              (map.set (add-name (deft-name (seq.at items 1)) (node.pos (seq.at items 1)) acc) (deft-name (seq.at items 1)) false)))
+          ((= head "deft") (add-name (deft-name (seq.at items 1)) (node.pos (seq.at items 1)) acc))
           (else acc))))
     map.empty
     forms))
@@ -1192,36 +1196,36 @@
 
 ;; Whether a deft body (what follows the name) lists variants, not one field list: each
 ;; variant starts with a symbol, (Circle ...) or (Leaf); a field list starts with a list.
-(sig is-sum-body (Fn ((List Form)) Bool))
+(sig is-sum-body (Fn ((Seq Node)) Bool))
 (defn is-sum-body (body)
-  (and (> (len body) 0) (all-variant-forms body)))
+  (and (> (seq.len body) 0) (all-variant-forms body)))
 
-(sig all-variant-forms (Fn ((List Form)) Bool))
+(sig all-variant-forms (Fn ((Seq Node)) Bool))
 (defn all-variant-forms (body)
   (cond
-    ((= (len body) 0) true)
-    ((= (sym-name (first-item (at body 0))) "") false)
-    (else (all-variant-forms (rest body)))))
+    ((= (seq.len body) 0) true)
+    ((= (node.name (first-item (seq.at body 0))) "") false)
+    (else (all-variant-forms (seq.drop 1 body)))))
 
-(sig first-item (Fn (Form) Form))
+(sig first-item (Fn (Node) Node))
 (defn first-item (form)
-  (let ((items (list-items form)))
-    (if (= (len items) 0) (Lst empty-list NOWHERE) (at items 0))))
+  (let ((items (node.items form)))
+    (if (= (seq.len items) 0) (Group seq.empty NOWHERE seq.empty seq.empty) (seq.at items 0))))
 
-(sig variant-names (Fn ((List Form)) (List String)))
+(sig variant-names (Fn ((Seq Node)) (List String)))
 (defn variant-names (body)
-  (map (fn (v) (sym-name (first-item v))) body))
+  (seq.to-list (seq.map (fn (v) (node.name (first-item v))) body)))
 
-(sig field-names (Fn ((List Form)) (List String)))
+(sig field-names (Fn ((Seq Node)) (List String)))
 (defn field-names (fields)
-  (map (fn (field) (sym-name (first-item field))) fields))
+  (seq.to-list (seq.map (fn (field) (node.name (first-item field))) fields)))
 
 ;; The name in (deft Name ...) or (deft (Name a b) ...).
-(sig deft-name (Fn (Form) String))
+(sig deft-name (Fn (Node) String))
 (defn deft-name (form)
   (match form
-    ((Lst items _) (if (= (len items) 0) "" (sym-name (at items 0))))
-    (else (sym-name form))))
+    ((Group items _ _ _) (if (= (seq.len items) 0) "" (node.name (seq.at items 0))))
+    (else (node.name form))))
 
 ;; --- the built-ins (special.cdy and system.cdy, doc/hl_rqmt/symbol_table.md) ---
 
@@ -1271,7 +1275,7 @@
 ;; (deft (Name a ...))). They are checked against `spellings`, the target's spellings, both
 ;; ways: each needs an entry of its kind there, and every entry needs a declaration.
 (sig read-builtins
-  (Fn ((List Form) (List (Tup String (List Form))) (Map String (Tup String String String))) (Map String Builtin)))
+  (Fn ((Seq Node) (List (Tup String (Seq Node))) (Map String (Tup String String String))) (Map String Builtin)))
 (defn read-builtins (decls files spellings)
   (let ((builtins
           (fold
@@ -1307,19 +1311,19 @@
 (sig TYPE_KINDS (List String))
 (def TYPE_KINDS (List "type"))
 
-(sig read-decls (Fn ((List Form) (Map String (Tup String String String))) (Map String Builtin)))
+(sig read-decls (Fn ((Seq Node) (Map String (Tup String String String))) (Map String Builtin)))
 (defn read-decls (forms spellings)
-  (fold
+  (seq.fold
     (fn (acc form)
-      (let ((items (list-items form))
-            (head (if (> (len items) 0) (sym-name (at items 0)) ""))
-            (name (if (> (len items) 1) (sym-name (at items 1)) ""))
-            (where (pos-text (form-pos form)))
+      (let ((items (node.items form))
+            (head (if (> (seq.len items) 0) (node.name (seq.at items 0)) ""))
+            (name (if (> (seq.len items) 1) (node.name (seq.at items 1)) ""))
+            (where (pos-text (node.pos form)))
             (decl
               (cond
                 ((= name "") (Tup "" Special))
-                ((and (= head "special") (= (len items) 2)) (Tup "special" Special))
-                ((and (= head "special") (= (len items) 3) (shape-read (at items 2) where))
+                ((and (= head "special") (= (seq.len items) 2)) (Tup "special" Special))
+                ((and (= head "special") (= (seq.len items) 3) (shape-read (seq.at items 2) where))
                   (Tup "special" Special))
                 (else (Tup "" Special))))
             ((Tup class kind) decl))
@@ -1337,7 +1341,7 @@
     forms))
 
 ;; Whether `form` is a shape (syntax.cdy); an error if it isn't.
-(sig shape-read (Fn (Form String) Bool))
+(sig shape-read (Fn (Node String) Bool))
 (defn shape-read (form where) (>= (len (read-shape form where)) 0))
 
 (sig kinds-of (Fn (String) (List String)))
@@ -1351,15 +1355,15 @@
 ;; declarations (the rest of it is ordinary Candy). system.cdy's types every file sees;
 ;; another's, a host type (`(deft HostFn)`, types.host), only its importers, and its own
 ;; sigs, which name it, name it as the module's (own-types).
-(sig read-sigs (Fn (String (List Form) (Map String (Tup String String String)) (Map String Builtin)) (Map String Builtin)))
+(sig read-sigs (Fn (String (Seq Node) (Map String (Tup String String String)) (Map String Builtin)) (Map String Builtin)))
 (defn read-sigs (file all spellings start)
-  (fold
+  (seq.fold
     (fn (acc form)
-      (let ((items (list-items form))
-            (head (if (> (len items) 0) (sym-name (at items 0)) ""))
-            (name (if (and (contains (len items) (List 3 4)) (= head "sig")) (sym-name (at items 1)) ""))
+      (let ((items (node.items form))
+            (head (if (> (seq.len items) 0) (node.name (seq.at items 0)) ""))
+            (name (if (and (contains (seq.len items) (List 3 4)) (= head "sig")) (node.name (seq.at items 1)) ""))
             (key (builtin-key (path-stem file) name))
-            (where (++ (pos-text (form-pos form)) file)))
+            (where (++ (pos-text (node.pos form)) file)))
         (cond
           ((and (= head "deft") (= file "system.cdy")) (read-type form items where spellings "" acc))
           ((and (= head "interface") (= file "system.cdy")) (read-iface items where acc))
@@ -1369,32 +1373,32 @@
           ((map.has acc key) (fail (format "{where}: {name} is already declared")))
           ((and (not (contains key ELABORATED)) (not (contains (spelling-kind spellings key) (++ TYPED_KINDS OPERATOR_KINDS))))
             (fail (format "{where}: {key} has no Python mapping in spelling.py")))
-          ((= (len items) 4)
-            (map.set acc key (Typed (own-types (builtin-where (analyse-type (at items 2)) (at items 3) where acc) (path-stem file) acc) (path-stem file))))
-          (else (map.set acc key (Typed (own-types (analyse-type (at items 2)) (path-stem file) acc) (path-stem file)))))))
+          ((= (seq.len items) 4)
+            (map.set acc key (Typed (own-types (builtin-where (analyse-type (seq.at items 2)) (seq.at items 3) where acc) (path-stem file) acc) (path-stem file))))
+          (else (map.set acc key (Typed (own-types (analyse-type (seq.at items 2)) (path-stem file) acc) (path-stem file)))))))
     start
     (if (= file "system.cdy") all (declarations all))))
 
 ;; A declaration module's declarations among its `forms` (doc/hl_rqmt/stdlib.md, Question
 ;; 2): each sig of a name no def or defn of the module defines, a built-in, and each
 ;; bodiless deft, `(deft Name)`; its other forms are ordinary Candy (definitions).
-(sig declarations (Fn ((List Form)) (List Form)))
+(sig declarations (Fn ((Seq Node)) (Seq Node)))
 (defn declarations (forms)
-  (let ((defined (def-names forms))) (filter (fn (form) (is-declaration-form form defined)) forms)))
+  (let ((defined (def-names forms))) (seq.filter (fn (form) (is-declaration-form form defined)) forms)))
 
 ;; A declaration module's `forms` but its declarations: ordinary Candy.
-(sig definitions (Fn ((List Form)) (List Form)))
+(sig definitions (Fn ((Seq Node)) (Seq Node)))
 (defn definitions (forms)
-  (let ((defined (def-names forms))) (filter (fn (form) (not (is-declaration-form form defined))) forms)))
+  (let ((defined (def-names forms))) (seq.filter (fn (form) (not (is-declaration-form form defined))) forms)))
 
 ;; Whether `form` is a declaration, `defined` holding the names the module defines.
-(sig is-declaration-form (Fn (Form (Map String Bool)) Bool))
+(sig is-declaration-form (Fn (Node (Map String Bool)) Bool))
 (defn is-declaration-form (form defined)
-  (let ((items (list-items form))
-        (head (if (> (len items) 0) (sym-name (at items 0)) "")))
+  (let ((items (node.items form))
+        (head (if (> (seq.len items) 0) (node.name (seq.at items 0)) "")))
     (cond
-      ((= head "sig") (not (and (contains (len items) (List 3 4)) (map.has defined (sym-name (at items 1))))))
-      ((= head "deft") (= (len items) 2))
+      ((= head "sig") (not (and (contains (seq.len items) (List 3 4)) (map.has defined (node.name (seq.at items 1))))))
+      ((= head "deft") (= (seq.len items) 2))
       (else false))))
 
 ;; `t`, a sig's type in the declaration module `stem`, with each type that module declares
@@ -1419,59 +1423,59 @@
 ;; `acc` with the built-in type `form`, a bodiless (deft Name) or (deft (Name a ...)): its
 ;; arity is its number of type variables. `where` is its position and file, and `stem` the
 ;; module's, "" for system.cdy (whose types are keyed by their names).
-(sig read-type (Fn (Form (List Form) String (Map String (Tup String String String)) String (Map String Builtin)) (Map String Builtin)))
+(sig read-type (Fn (Node (Seq Node) String (Map String (Tup String String String)) String (Map String Builtin)) (Map String Builtin)))
 (defn read-type (form items where spellings stem acc)
-  (let ((header (if (= (len items) 2) (at items 1) form))
+  (let ((header (if (= (seq.len items) 2) (seq.at items 1) form))
         (parts
           ;; The list clause first: Python types the match's temporary by its first
           ;; assignment ([[B185]]).
-          (match header ((Lst xs _) xs) ((Sym _ _) (List header)) (else empty-list)))
-        (name (if (> (len parts) 0) (sym-name (at parts 0)) ""))
+          (match header ((Group xs _ _ _) xs) ((Sym _ _ _) (seq.from (List header))) (else seq.empty)))
+        (name (if (> (seq.len parts) 0) (node.name (seq.at parts 0)) ""))
         (key (if (= stem "") name (global-key stem name)))
-        (tvars (if (> (len parts) 0) (rest parts) empty-list)))
+        (tvars (if (> (seq.len parts) 0) (seq.drop 1 parts) seq.empty)))
     (cond
       ((or (= name "") (is-lower name) (not (all-lower tvars)))
         (fail (++ where ": expected (deft Name) or (deft (Name a ...))")))
       ((map.has acc key) (fail (format "{where}: {name} is already declared")))
       ((not (contains (spelling-kind spellings key) TYPE_KINDS))
         (fail (format "{where}: {key} has no Python type in spelling.py")))
-      (else (map.set acc key (BType (len tvars)))))))
+      (else (map.set acc key (BType (seq.len tvars)))))))
 
 ;; `acc` with the built-in interface `items`, (interface (Name a)), one of
 ;; IFACE_CONSTRAINTS.
-(sig read-iface (Fn ((List Form) String (Map String Builtin)) (Map String Builtin)))
+(sig read-iface (Fn ((Seq Node) String (Map String Builtin)) (Map String Builtin)))
 (defn read-iface (items where acc)
-  (let ((head (if (= (len items) 2) (list-items (at items 1)) empty-list))
-        (name (if (= (len head) 2) (sym-name (at head 0)) "")))
+  (let ((head (if (= (seq.len items) 2) (node.items (seq.at items 1)) seq.empty))
+        (name (if (= (seq.len head) 2) (node.name (seq.at head 0)) "")))
     (cond
       ((not (map.has IFACE_CONSTRAINTS name)) (fail (++ where ": expected (interface (Name a)), a built-in interface")))
       ((map.has acc name) (fail (format "{where}: {name} is already declared")))
       (else (map.set acc name BIface)))))
 
 ;; A built-in's type with its sig's `(where (I a) ...)`, each a built-in interface.
-(sig builtin-where (Fn (CType Form String (Map String Builtin)) CType))
+(sig builtin-where (Fn (CType Node String (Map String Builtin)) CType))
 (defn builtin-where (t form where acc)
-  (let ((items (list-items form))
+  (let ((items (node.items form))
         (cs
-          (if (and (> (len items) 1) (= (sym-name (at items 0)) "where"))
-            (map
+          (if (and (> (seq.len items) 1) (= (node.name (seq.at items 0)) "where"))
+            (seq.map
               (fn (p)
-                (let ((ps (list-items p))
-                      (iface (if (= (len ps) 2) (sym-name (at ps 0)) "")))
+                (let ((ps (node.items p))
+                      (iface (if (= (seq.len ps) 2) (node.name (seq.at ps 0)) "")))
                   (if (and (map.has IFACE_CONSTRAINTS iface) (map.has acc iface))
-                    (Tup (map.at IFACE_CONSTRAINTS iface) (sym-name (at ps 1)))
+                    (Tup (map.at IFACE_CONSTRAINTS iface) (node.name (seq.at ps 1)))
                     (fail (++ where ": a built-in's where names built-in interfaces declared above it")))))
-              (rest items))
+              (seq.drop 1 items))
             (fail (++ where ": expected (sig name Type (where (Interface a) ...))")))))
-    (with-constraints t cs where)))
+    (with-constraints t (seq.to-list cs) where)))
 
 ;; Whether every one of `forms` is a lowercase name (a type variable).
-(sig all-lower (Fn ((List Form)) Bool))
+(sig all-lower (Fn ((Seq Node)) Bool))
 (defn all-lower (forms)
   (cond
-    ((= (len forms) 0) true)
-    ((not (is-lower (sym-name (at forms 0)))) false)
-    (else (all-lower (rest forms)))))
+    ((= (seq.len forms) 0) true)
+    ((not (is-lower (node.name (seq.at forms 0)))) false)
+    (else (all-lower (seq.drop 1 forms)))))
 
 ;; The built-ins elaborate.cdy writes as something else, so no target spells them: a
 ;; number type's `zero` and `one`, each its literal or its dictionary's field.
@@ -1495,57 +1499,57 @@
 (deft Exports ((stem String) (names (Map String Entry)) (privates (Map String Bool))))
 
 ;; What `forms` define, as the module `stem`.
-(sig module-exports (Fn ((List Form) String) Exports))
+(sig module-exports (Fn ((Seq Node) String) Exports))
 (defn module-exports (forms stem)
   (let ((names (module-names forms stem)))
     (Exports stem names (private-names forms names map.empty))))
 
 ;; What the declaration module `stem` declares among its `forms` (its declarations, each a
 ;; bodiless sig, as read-builtins checked): each a built-in, `Declared`.
-(sig declared-exports (Fn ((List Form) String) Exports))
+(sig declared-exports (Fn ((Seq Node) String) Exports))
 (defn declared-exports (forms stem) (Exports stem (declared-names (declarations forms) stem map.empty) map.empty))
 
 ;; What the declaration module `stem` exports: `own`, what its definitions define, with
 ;; what its `forms`' declarations declare, each `Declared`.
-(sig with-declared (Fn (Exports (List Form) String) Exports))
+(sig with-declared (Fn (Exports (Seq Node) String) Exports))
 (defn with-declared (own forms stem)
   (assoc own names (declared-names (declarations forms) stem (get own names))))
 
 ;; `start` with the names `forms` declare, in the declaration module `stem`: a sig's, and a
 ;; bodiless deft's, `(deft Name)` or a generic one's, `(deft (Name a ...))`. (A parameter,
 ;; not a literal empty-map: mypy types a fold's start by its shape, [[B184]].)
-(sig declared-names (Fn ((List Form) String (Map String Entry)) (Map String Entry)))
+(sig declared-names (Fn ((Seq Node) String (Map String Entry)) (Map String Entry)))
 (defn declared-names (forms stem start)
-  (fold
-    (fn (acc form) (let ((name (declared-name-of (at (list-items form) 1)))) (map.set acc name (Declared stem name))))
+  (seq.fold
+    (fn (acc form) (let ((name (declared-name-of (seq.at (node.items form) 1)))) (map.set acc name (Declared stem name))))
     start
     forms))
 
 ;; The name a declaration's second item gives: a name, or a generic type's `(Name a ...)`.
-(sig declared-name-of (Fn (Form) String))
+(sig declared-name-of (Fn (Node) String))
 (defn declared-name-of (form)
   (match form
-    ((Lst items _) (if (> (len items) 0) (sym-name (at items 0)) ""))
-    (else (sym-name form))))
+    ((Group items _ _ _) (if (> (seq.len items) 0) (node.name (seq.at items 0)) ""))
+    (else (node.name form))))
 
 ;; `start` with the names `forms`' `(private a b)`s keep in the module, which `names` are
 ;; what it defines; a private type's variants are private too. Each must be a name it
 ;; defines, other than a variant, and listed once.
-(sig private-names (Fn ((List Form) (Map String Entry) (Map String Bool)) (Map String Bool)))
+(sig private-names (Fn ((Seq Node) (Map String Entry) (Map String Bool)) (Map String Bool)))
 (defn private-names (forms names start)
-  (fold
+  (seq.fold
     (fn (acc form)
-      (let ((items (list-items form)))
-        (if (and (> (len items) 0) (= (sym-name (at items 0)) "private"))
-          (fold (fn (acc1 item) (add-private item names acc1)) acc (rest items))
+      (let ((items (node.items form)))
+        (if (and (> (seq.len items) 0) (= (node.name (seq.at items 0)) "private"))
+          (seq.fold (fn (acc1 item) (add-private item names acc1)) acc (seq.drop 1 items))
           acc)))
     start
     forms))
 
-(sig add-private (Fn (Form (Map String Entry) (Map String Bool)) (Map String Bool)))
+(sig add-private (Fn (Node (Map String Entry) (Map String Bool)) (Map String Bool)))
 (defn add-private (item names acc)
-  (let ((name (sym-name item))
-        (where (pos-text (form-pos item))))
+  (let ((name (node.name item))
+        (where (pos-text (node.pos item))))
     (cond
       ((= name "") (fail (++ where "private: expected (private name ...)")))
       ((not (map.has names name)) (fail (format "{where}private: {name} isn't defined in this file")))
@@ -1559,16 +1563,16 @@
 
 ;; The table of the names `forms` define (see module-exports). A name defined twice is an
 ;; error, at the second.
-(sig module-names (Fn ((List Form) String) (Map String Entry)))
+(sig module-names (Fn ((Seq Node) String) (Map String Entry)))
 (defn module-names (forms stem)
-  (fold
+  (seq.fold
     (fn (acc form)
-      (let ((items (list-items form))
-            (head (if (> (len items) 1) (sym-name (at items 0)) "")))
+      (let ((items (node.items form))
+            (head (if (> (seq.len items) 1) (node.name (seq.at items 0)) "")))
         (cond
           ((or (= head "def") (= head "defn"))
-            (let ((name (sym-name (at items 1))))
-              (add-entry name (form-pos (at items 1)) (Value stem name) acc)))
+            (let ((name (node.name (seq.at items 1))))
+              (add-entry name (node.pos (seq.at items 1)) (Value stem name) acc)))
           ((= head "deft") (add-deft items stem acc))
           ((= head "interface") (add-interface items stem acc))
           (else acc))))
@@ -1576,13 +1580,13 @@
     forms))
 
 ;; `acc` with the interface `items` defines: its name, and its operations' (each a Value).
-(sig add-interface (Fn ((List Form) String (Map String Entry)) (Map String Entry)))
+(sig add-interface (Fn ((Seq Node) String (Map String Entry)) (Map String Entry)))
 (defn add-interface (items stem acc)
-  (let ((head (list-items (at items 1)))
-        (name (if (= (len head) 2) (sym-name (at head 0)) ""))
-        (tvar (if (= (len head) 2) (sym-name (at head 1)) ""))
-        (ops (interface-ops (drop 2 items)))
-        (pos (form-pos (at items 1))))
+  (let ((head (node.items (seq.at items 1)))
+        (name (if (= (seq.len head) 2) (node.name (seq.at head 0)) ""))
+        (tvar (if (= (seq.len head) 2) (node.name (seq.at head 1)) ""))
+        (ops (interface-ops (seq.drop 2 items)))
+        (pos (node.pos (seq.at items 1))))
     (if (= name "")
       acc
       (fold
@@ -1591,38 +1595,38 @@
         ops))))
 
 ;; The names an interface's body `forms` declare, (sig op Type) each.
-(sig interface-ops (Fn ((List Form)) (List String)))
+(sig interface-ops (Fn ((Seq Node)) (List String)))
 (defn interface-ops (forms)
   (concat
-    (map
+    (seq.to-list (seq.map
       (fn (f)
-        (let ((items (list-items f)))
-          (if (and (= (len items) 3) (= (sym-name (at items 0)) "sig") (!= (sym-name (at items 1)) ""))
-            (List (sym-name (at items 1)))
+        (let ((items (node.items f)))
+          (if (and (= (seq.len items) 3) (= (node.name (seq.at items 0)) "sig") (!= (node.name (seq.at items 1)) ""))
+            (List (node.name (seq.at items 1)))
             empty-list)))
-      forms)))
+      forms))))
 
 ;; `acc` with the deft `items` defines: a record, or a sum and its variants.
-(sig add-deft (Fn ((List Form) String (Map String Entry)) (Map String Entry)))
+(sig add-deft (Fn ((Seq Node) String (Map String Entry)) (Map String Entry)))
 (defn add-deft (items stem acc)
-  (let ((name (deft-name (at items 1)))
-        (pos (form-pos (at items 1)))
-        (arity (match (at items 1) ((Lst xs _) (- (len xs) 1)) (else 0)))
-        (body (drop 2 items)))
+  (let ((name (deft-name (seq.at items 1)))
+        (pos (node.pos (seq.at items 1)))
+        (arity (match (seq.at items 1) ((Group xs _ _ _) (- (seq.len xs) 1)) (else 0)))
+        (body (seq.drop 2 items)))
     (if (is-sum-body body)
-      (fold
+      (seq.fold
         (fn (acc1 v)
-          (let ((v-items (list-items v))
-                (vname (sym-name (at v-items 0)))
-                (fields (if (= (len v-items) 2) (field-names (list-items (at v-items 1))) empty-list)))
+          (let ((v-items (node.items v))
+                (vname (node.name (seq.at v-items 0)))
+                (fields (if (= (seq.len v-items) 2) (field-names (node.items (seq.at v-items 1))) empty-list)))
             (add-entry vname pos (VariantOf stem vname name fields (variant-names body)) acc1)))
         (add-entry name pos (Sum stem name arity (variant-names body)) acc)
         body)
       (add-entry name pos (Record stem name arity (record-field-names body)) acc))))
 
 ;; A record deft's field names, from its body, `(((field Type) ...))`.
-(sig record-field-names (Fn ((List Form)) (List String)))
-(defn record-field-names (body) (if (= (len body) 1) (field-names (list-items (at body 0))) empty-list))
+(sig record-field-names (Fn ((Seq Node)) (List String)))
+(defn record-field-names (body) (if (= (seq.len body) 1) (field-names (node.items (seq.at body 0))) empty-list))
 
 ;; `acc` with `name` as `e`; `pos` is where it is defined, for the error.
 (sig add-entry (Fn (String Pos Entry (Map String Entry)) (Map String Entry)))
@@ -1636,18 +1640,18 @@
 ;; `forms`, one program on its own (a macro program), its module "", which imports
 ;; `imports` implicitly (translator); `builtins` are the built-ins (read-builtins).
 (sig analyse-program
-  (Fn ((List Form) (List Import) (Map String Builtin) (Map String Macro) Bool) (List Top)))
+  (Fn ((Seq Node) (List Import) (Map String Builtin) (Map String Macro) Bool) (List Top)))
 (defn analyse-program (forms imports builtins macros quoting)
   (analyse-module forms (module-exports forms "") imports map.empty builtins macros quoting ""))
 
 ;; An import, as analysis sees it: the imported module's exports, where the import is, and
 ;; the names it lists, if it lists any (include.cdy's Imp).
-(deft Import ((exports Exports) (pos Pos) (only (Maybe (List Form)))))
+(deft Import ((exports Exports) (pos Pos) (only (Maybe (Seq Node)))))
 
 ;; The module `forms`, which exports `own`. It imports `imports`; `elsewhere` has the names
 ;; the program's other modules define.
 (sig analyse-module
-  (Fn ((List Form) Exports (List Import) (Map String String) (Map String Builtin) (Map String Macro) Bool String)
+  (Fn ((Seq Node) Exports (List Import) (Map String String) (Map String Builtin) (Map String Macro) Bool String)
       (List Top)))
 (defn analyse-module (forms own imports elsewhere builtins macros quoting helpers)
   (let ((names (with-own (with-imports imports (with-system builtins (elsewhere-entries elsewhere))) own))
@@ -1728,10 +1732,10 @@
   (let ((ex (get imp exports)))
     (match (get imp only)
       ((Some forms)
-        (fold
+        (seq.fold
           (fn (acc form)
-            (let ((name (sym-name form))
-                  (where (pos-text (form-pos form))))
+            (let ((name (node.name form))
+                  (where (pos-text (node.pos form))))
               (cond
                 ((not (map.has (get ex names) name))
                   (fail (format "{where}import: {(get ex stem)} doesn't define {name}")))
@@ -1834,21 +1838,21 @@
 (defn rename-types (types names)
   (map (fn (t) (rename-type t names)) types))
 
-(sig def-names (Fn ((List Form)) (Map String Bool)))
+(sig def-names (Fn ((Seq Node)) (Map String Bool)))
 (defn def-names (forms)
-  (fold
+  (seq.fold
     (fn (acc form)
-      (let ((items (list-items form))
-            (head (if (> (len items) 1) (sym-name (at items 0)) "")))
-        (if (or (= head "def") (= head "defn")) (map.set acc (sym-name (at items 1)) true) acc)))
+      (let ((items (node.items form))
+            (head (if (> (seq.len items) 1) (node.name (seq.at items 0)) "")))
+        (if (or (= head "def") (= head "defn")) (map.set acc (node.name (seq.at items 1)) true) acc)))
     map.empty
     forms))
 
-(sig analyse-tops (Fn ((List Form) Scope Prog) Prog))
+(sig analyse-tops (Fn ((Seq Node) Scope Prog) Prog))
 (defn analyse-tops (forms scope prog)
-  (if (= (len forms) 0)
+  (if (= (seq.len forms) 0)
     prog
-    (analyse-tops (rest forms) scope (analyse-top (at forms 0) scope prog))))
+    (analyse-tops (seq.drop 1 forms) scope (analyse-top (seq.at forms 0) scope prog))))
 
 (sig add-top (Fn (Prog Top Int) Prog))
 (defn add-top (prog top n) (assoc prog out (++ (get prog out) (List top)) n n))
@@ -1856,15 +1860,15 @@
 (sig mark-defined (Fn (Prog String) Prog))
 (defn mark-defined (prog name) (assoc prog defined (map.set (get prog defined) name true)))
 
-(sig analyse-top (Fn (Form Scope Prog) Prog))
+(sig analyse-top (Fn (Node Scope Prog) Prog))
 (defn analyse-top (form scope prog)
-  (let ((items (list-items form))
-        (head (if (> (len items) 0) (sym-name (at items 0)) ""))
-        (here (at-pos scope (form-pos form))))
+  (let ((items (node.items form))
+        (head (if (> (seq.len items) 0) (node.name (seq.at items 0)) ""))
+        (here (at-pos scope (node.pos form))))
     (cond
-      ((and (contains head (List "def" "defn")) (> (len items) 1) (map.has (get scope macros) (sym-name (at items 1))))
-        (fail (located here (format "{(sym-name (at items 1))} is a macro, so it can't be defined"))))
-      ((and (= head "deft") (> (len items) 1) (!= (macro-named (deft-names items) scope) ""))
+      ((and (contains head (List "def" "defn")) (> (seq.len items) 1) (map.has (get scope macros) (node.name (seq.at items 1))))
+        (fail (located here (format "{(node.name (seq.at items 1))} is a macro, so it can't be defined"))))
+      ((and (= head "deft") (> (seq.len items) 1) (!= (macro-named (deft-names items) scope) ""))
         (fail (located here (format "{(macro-named (deft-names items) scope)} is a macro, so it can't be defined"))))
       ((= head "sig") (top-sig items here prog))
       ((= head "def") (top-def items here prog))
@@ -1878,10 +1882,10 @@
           (add-top prog (TExpr e) n))))))
 
 ;; The names the deft `items` defines: its type's, and a sum's variants'.
-(sig deft-names (Fn ((List Form)) (List String)))
+(sig deft-names (Fn ((Seq Node)) (List String)))
 (defn deft-names (items)
-  (let ((body (drop 2 items)))
-    (++ (List (deft-name (at items 1))) (if (is-sum-body body) (variant-names body) empty-list))))
+  (let ((body (seq.drop 2 items)))
+    (++ (List (deft-name (seq.at items 1))) (if (is-sum-body body) (variant-names body) empty-list))))
 
 ;; The first of `names` that is a macro's, or "".
 (sig macro-named (Fn ((List String) Scope) String))
@@ -1889,9 +1893,9 @@
   (let ((found (filter (fn (name) (map.has (get scope macros) name)) names)))
     (if (= (len found) 0) "" (at found 0))))
 
-(sig top-sig (Fn ((List Form) Scope Prog) Prog))
+(sig top-sig (Fn ((Seq Node) Scope Prog) Prog))
 (defn top-sig (items scope prog)
-  (let ((name (if (contains (len items) (List 3 4)) (sym-name (at items 1)) "")))
+  (let ((name (if (contains (seq.len items) (List 3 4)) (node.name (seq.at items 1)) "")))
     (cond
       ((= name "") (fail (located scope "sig: expected (sig name Type)")))
       ((not (map.has (get prog defs) name))
@@ -1899,11 +1903,11 @@
       ((map.has (get prog defined) name) (fail (located scope (format "sig for {name} comes after its definition"))))
       ((map.has (get prog sigs) name) (fail (located scope (format "more than one sig for {name}"))))
       (else
-        (let ((t (analyse-type (at items 2)))
+        (let ((t (analyse-type (seq.at items 2)))
               (checked (check-sig-type t scope))
               (with-sig (assoc prog sigs (map.set (get prog sigs) name t))))
-          (if (= (len items) 4)
-            (let ((preds (where-preds (at items 3) (type-var-names t) scope))
+          (if (= (seq.len items) 4)
+            (let ((preds (where-preds (seq.at items 3) (type-var-names t) scope))
                   (builtin (filter is-builtin-pred preds))
                   (renames (constraint-renames t builtin (format "sig {name}") scope))
                   (users (map (fn (p) (Pred (get p iface) (rename-tvars (get p t) renames))) (filter (fn (p) (not (is-builtin-pred p))) preds)))
@@ -1938,20 +1942,20 @@
 
 ;; A sig's (where (I a) ...): each a constraint on one of `tvars`, the sig's type's
 ;; variables.
-(sig where-preds (Fn (Form (List String) Scope) (List Pred)))
+(sig where-preds (Fn (Node (List String) Scope) (List Pred)))
 (defn where-preds (form scope-tvars scope)
-  (let ((items (list-items form)))
-    (if (or (< (len items) 2) (!= (sym-name (at items 0)) "where"))
+  (let ((items (node.items form)))
+    (if (or (< (seq.len items) 2) (!= (node.name (seq.at items 0)) "where"))
       (fail (located scope "sig: expected (sig name Type (where (Interface a) ...))"))
-      (map (fn (p) (pred-of p scope-tvars "where" "one of the sig's type variables" scope)) (rest items)))))
+      (seq.to-list (seq.map (fn (p) (pred-of p scope-tvars "where" "one of the sig's type variables" scope)) (seq.drop 1 items))))))
 
 ;; The constraint `(I a)`, `a` one of `tvars` (`whose`, for the error); `what` (where,
 ;; requires) starts an error.
-(sig pred-of (Fn (Form (List String) String String Scope) Pred))
+(sig pred-of (Fn (Node (List String) String String Scope) Pred))
 (defn pred-of (form tvars what whose scope)
-  (let ((items (list-items form))
-        (iface (if (= (len items) 2) (sym-name (at items 0)) ""))
-        (tvar (if (= (len items) 2) (sym-name (at items 1)) "")))
+  (let ((items (node.items form))
+        (iface (if (= (seq.len items) 2) (node.name (seq.at items 0)) ""))
+        (tvar (if (= (seq.len items) 2) (node.name (seq.at items 1)) "")))
     (cond
       ((or (= iface "") (= tvar "")) (fail (located scope (format "{what}: a constraint is (Interface a)"))))
       ((not (contains tvar tvars)) (fail (located scope (format "{what}: {tvar} isn't {whose}"))))
@@ -1999,12 +2003,12 @@
     ((TFn params ret) (++ (concat (map all-type-vars params)) (all-type-vars ret)))))
 
 ;; (interface (Name tvar) (requires (I tvar) ...) (sig op Type) ...).
-(sig top-interface (Fn ((List Form) Scope Prog) Prog))
+(sig top-interface (Fn ((Seq Node) Scope Prog) Prog))
 (defn top-interface (items scope prog)
-  (let ((head (list-items (at items 1)))
-        (name (if (= (len head) 2) (sym-name (at head 0)) ""))
-        (tvar (if (= (len head) 2) (sym-name (at head 1)) ""))
-        (body (drop 2 items)))
+  (let ((head (node.items (seq.at items 1)))
+        (name (if (= (seq.len head) 2) (node.name (seq.at head 0)) ""))
+        (tvar (if (= (seq.len head) 2) (node.name (seq.at head 1)) ""))
+        (body (seq.drop 2 items)))
     (cond
       ((or (= name "") (= tvar ""))
         (fail (located scope "interface: expected (interface (Name a) (sig op Type) ...)")))
@@ -2013,37 +2017,37 @@
       ((= (len (interface-ops body)) 0)
         (fail (located scope (format "interface {name}: needs at least one operation, (sig op Type)"))))
       (else
-        (let ((requires (concat (map (fn (f) (interface-requires f name tvar scope)) body)))
-              (ops (concat (map (fn (f) (interface-op f name tvar scope)) body))))
+        (let ((requires (concat (seq.to-list (seq.map (fn (f) (interface-requires f name tvar scope)) body))))
+              (ops (concat (seq.to-list (seq.map (fn (f) (interface-op f name tvar scope)) body)))))
           (add-top prog (TInterface "" name tvar requires ops (get scope here)) (get prog n)))))))
 
 ;; The constraints a body form `(requires (I tvar) ...)` adds; none for a sig.
-(sig interface-requires (Fn (Form String String Scope) (List Pred)))
+(sig interface-requires (Fn (Node String String Scope) (List Pred)))
 (defn interface-requires (form name tvar scope)
-  (let ((items (list-items form))
-        (head (if (> (len items) 0) (sym-name (at items 0)) "")))
+  (let ((items (node.items form))
+        (head (if (> (seq.len items) 0) (node.name (seq.at items 0)) "")))
     (cond
       ((= head "sig") empty-list)
-      ((and (= head "requires") (> (len items) 1))
-        (map
+      ((and (= head "requires") (> (seq.len items) 1))
+        (seq.to-list (seq.map
           (fn (p)
             (let ((pr (pred-of p (List tvar) (format "interface {name}: requires") (format "its type variable, {tvar}") scope)))
               (if (is-builtin-key (get pr iface))
                 (fail (located scope (format "interface {name}: requires {(key-base (get pr iface))}, a built-in interface: not yet")))
                 pr)))
-          (rest items)))
+          (seq.drop 1 items))))
       (else
         (fail (located scope (format "interface {name}: expected (sig op Type) or (requires (Interface {tvar}) ...)")))))))
 
 ;; The operation a body form `(sig op Type)` declares, its type checked as a sig's and
 ;; holding `tvar`; none for a requires.
-(sig interface-op (Fn (Form String String Scope) (List (Tup String CType))))
+(sig interface-op (Fn (Node String String Scope) (List (Tup String CType))))
 (defn interface-op (form name tvar scope)
-  (let ((items (list-items form)))
-    (if (= (sym-name (at items 0)) "requires")
+  (let ((items (node.items form)))
+    (if (= (node.name (seq.at items 0)) "requires")
       empty-list
-      (let ((op (if (= (len items) 3) (sym-name (at items 1)) ""))
-            (t (if (= op "") ANY (analyse-type (at items 2))))
+      (let ((op (if (= (seq.len items) 3) (node.name (seq.at items 1)) ""))
+            (t (if (= op "") ANY (analyse-type (seq.at items 2))))
             (checked (and (!= op "") (check-sig-type t scope))))
         (cond
           ((= op "") (fail (located scope (format "interface {name}: expected (sig op Type)"))))
@@ -2055,17 +2059,17 @@
 ;; operation of the interface, each once (their types are the checker's); the type a
 ;; type, its arguments type variables, each once (*for now*, Question 7); defined in the
 ;; module of the interface or of the type (the orphan rule, Question 8).
-(sig top-instance (Fn ((List Form) Scope Prog) Prog))
+(sig top-instance (Fn ((Seq Node) Scope Prog) Prog))
 (defn top-instance (items scope prog)
-  (let ((head (list-items (at items 1)))
-        (iname (if (= (len head) 2) (sym-name (at head 0)) "")))
+  (let ((head (node.items (seq.at items 1)))
+        (iname (if (= (seq.len head) 2) (node.name (seq.at head 0)) "")))
     (if (= iname "")
       (fail (located scope "instance: expected (instance (Interface Type) (defn op ...) ...)"))
       (let ((key (interface-key iname scope))
             (builtin (if (is-builtin-key key) (fail (located scope (format "instance {iname}: {iname} is built in; its instances are the built-in types'"))) true))
             (entry (map.at (get scope names) iname))
             (ops (match entry ((Interface _ _ _ ops) ops) (else empty-list)))
-            (written (analyse-type (at head 1)))
+            (written (analyse-type (seq.at head 1)))
             (checked (check-type written scope))
             (t (rename-type written (get scope names)))
             (tname (instance-type-name t iname scope))
@@ -2074,7 +2078,7 @@
               (if (or (= (entry-module entry) (get scope module)) (= (tcon-module t) (get scope module)))
                 true
                 (fail (located scope (format "{what}: an instance is defined with its interface or its type")))))
-            ((Tup defs n1) (instance-defs (drop 2 items) ops what scope (get prog n))))
+            ((Tup defs n1) (instance-defs (seq.drop 2 items) ops what scope (get prog n))))
         (add-top prog (TInstance (get scope module) key t defs (get scope here)) n1)))))
 
 ;; The name of an instance's type `t`, which must be a type whose arguments are type
@@ -2093,36 +2097,36 @@
 (defn tcon-module (t) (match t ((TCon m _ _) m) (else "")))
 
 ;; An instance's definitions, analysed, each an operation of `ops`, all of them once.
-(sig instance-defs (Fn ((List Form) (List String) String Scope Int) (Tup (List Top) Int)))
+(sig instance-defs (Fn ((Seq Node) (List String) String Scope Int) (Tup (List Top) Int)))
 (defn instance-defs (forms ops what scope n)
-  (let ((names (map (fn (f) (let ((items (list-items f))) (if (> (len items) 1) (sym-name (at items 1)) ""))) forms))
-        (unknown (filter (fn (x) (not (contains x ops))) names))
-        (twice (filter (fn (x) (> (len (filter (fn (y) (= y x)) names)) 1)) names))
-        (missing (filter (fn (x) (not (contains x names))) ops)))
+  (let ((names (seq.map (fn (f) (let ((items (node.items f))) (if (> (seq.len items) 1) (node.name (seq.at items 1)) ""))) forms))
+        (unknown (seq.filter (fn (x) (not (contains x ops))) names))
+        (twice (seq.filter (fn (x) (> (seq.len (seq.filter (fn (y) (= y x)) names)) 1)) names))
+        (missing (filter (fn (x) (not (contains x (seq.to-list names)))) ops)))
     (cond
-      ((> (len unknown) 0) (fail (located scope (format "{what}: {(at unknown 0)} is not an operation of the interface"))))
-      ((> (len twice) 0) (fail (located scope (format "{what}: {(at twice 0)} is defined twice"))))
+      ((> (seq.len unknown) 0) (fail (located scope (format "{what}: {(seq.at unknown 0)} is not an operation of the interface"))))
+      ((> (seq.len twice) 0) (fail (located scope (format "{what}: {(seq.at twice 0)} is defined twice"))))
       ((> (len missing) 0) (fail (located scope (format "{what}: no definition of {(at missing 0)}"))))
       (else
-        (let (((Tup k defs) (map-acc (fn (k f) (let (((Tup d k1) (instance-def f what scope k))) (Tup k1 d))) n forms)))
-          (Tup defs k))))))
+        (let (((Tup k defs) (seq.map-acc (fn (k f) (let (((Tup d k1) (instance-def f what scope k))) (Tup k1 d))) n forms)))
+          (Tup (seq.to-list defs) k))))))
 
 ;; One of an instance's definitions, (defn op (params) body) or (def op init).
-(sig instance-def (Fn (Form String Scope Int) (Tup Top Int)))
+(sig instance-def (Fn (Node String Scope Int) (Tup Top Int)))
 (defn instance-def (form what scope n)
-  (let ((items (list-items form))
-        (head (if (> (len items) 0) (sym-name (at items 0)) ""))
-        (here (at-pos scope (form-pos form))))
+  (let ((items (node.items form))
+        (head (if (> (seq.len items) 0) (node.name (seq.at items 0)) ""))
+        (here (at-pos scope (node.pos form))))
     (cond
-      ((and (= head "defn") (= (len items) 4))
-        (let (((Tup params inner n1 wraps) (bind-params (list-items (at items 2)) here n))
-              ((Tup body0 n2) (analyse-expr (at items 3) inner n1)))
+      ((and (= head "defn") (= (seq.len items) 4))
+        (let (((Tup params inner n1 wraps) (bind-params (node.items (seq.at items 2)) here n))
+              ((Tup body0 n2) (analyse-expr (seq.at items 3) inner n1)))
           (if (= (len params) 0)
             (fail (located here (format "{what}: at least one argument is needed")))
-            (Tup (TDefn (get scope module) (sym-name (at items 1)) params (with-param-pats wraps body0 (get here here)) ANY (get here here)) n2))))
-      ((and (= head "def") (= (len items) 3))
-        (let (((Tup init n1) (analyse-expr (at items 2) here n)))
-          (Tup (TDef (get scope module) (sym-name (at items 1)) init ANY (get here here)) n1)))
+            (Tup (TDefn (get scope module) (node.name (seq.at items 1)) params (with-param-pats wraps body0 (get here here)) ANY (get here here)) n2))))
+      ((and (= head "def") (= (seq.len items) 3))
+        (let (((Tup init n1) (analyse-expr (seq.at items 2) here n)))
+          (Tup (TDef (get scope module) (node.name (seq.at items 1)) init ANY (get here here)) n1)))
       (else (fail (located here (format "{what}: expected (defn op (args+) body) or (def op init)")))))))
 
 ;; A sig's type, checked: a function type's last argument may be `(Rest t)` (a rest
@@ -2188,26 +2192,26 @@
 
 ;; (deft Name ((field Type)+)) or (deft (Name a b) ((field Type)+)): a record type.
 ;; A sum, (deft Name variant+), lists its variants instead: (Circle ((r Double))) or (Leaf).
-(sig top-deft (Fn ((List Form) Scope Prog) Prog))
+(sig top-deft (Fn ((Seq Node) Scope Prog) Prog))
 (defn top-deft (items scope prog)
-  (let ((name (if (> (len items) 1) (deft-name (at items 1)) ""))
-        (tvar-forms (if (> (len items) 1) (rest (list-items (at items 1))) empty-list))
-        (tvars (map sym-name tvar-forms))
+  (let ((name (if (> (seq.len items) 1) (deft-name (seq.at items 1)) ""))
+        (tvar-forms (if (> (seq.len items) 1) (seq.drop 1 (node.items (seq.at items 1))) seq.empty))
+        (tvars (seq.to-list (seq.map node.name tvar-forms)))
         (dup (repeated tvar-forms empty-list 0))
-        (body (drop 2 items))
-        (field-forms (if (= (len items) 3) (list-items (at items 2)) empty-list)))
+        (body (seq.drop 2 items))
+        (field-forms (if (= (seq.len items) 3) (node.items (seq.at items 2)) seq.empty)))
     (cond
       ((= name "") (fail (located scope "deft: expected (deft Name ((field Type)+)) or (deft Name variant+)")))
       ((not (is-upper name)) (fail (located scope (format "deft: type names are Capitalised, not {name}"))))
       ((>= dup 0)
         (fail
-          (++ (pos-text (form-pos (at tvar-forms dup)))
+          (++ (pos-text (node.pos (seq.at tvar-forms dup)))
              (format "deft {name}: type variables must be different ({(at tvars dup)})"))))
       ((is-sum-body body)
         (let ((variants (deft-variants name body))
               (checked (check-variants variants scope)))
           (add-top prog (TDeftSum "" name tvars variants) (get prog n))))
-      ((= (len field-forms) 0) (fail (located scope "deft: expected (deft Name ((field Type)+))")))
+      ((= (seq.len field-forms) 0) (fail (located scope "deft: expected (deft Name ((field Type)+))")))
       (else
         (let ((fields (deft-fields (format "deft {name}") field-forms))
               (checked (check-fields fields scope)))
@@ -2228,19 +2232,19 @@
     ((check-fields (get (at variants 0) fields) scope) (check-variants (rest variants) scope))
     (else false)))
 
-(sig deft-variants (Fn (String (List Form)) (List Variant)))
+(sig deft-variants (Fn (String (Seq Node)) (List Variant)))
 (defn deft-variants (sum body)
-  (map
+  (seq.to-list (seq.map
     (fn (form)
-      (let ((v-items (list-items form))
-            (name (sym-name (at v-items 0))))
+      (let ((v-items (node.items form))
+            (name (node.name (seq.at v-items 0))))
         (cond
-          ((not (is-upper name)) (fail (++ (pos-text (form-pos form)) (format "deft: variant names are Capitalised, not {name}"))))
-          ((= (len v-items) 1) (Variant name empty-list))
-          ((and (= (len v-items) 2) (> (len (list-items (at v-items 1))) 0))
-            (Variant name (deft-fields (format "deft {sum}, variant {name}") (list-items (at v-items 1)))))
-          (else (fail (++ (pos-text (form-pos form)) "deft: variant must be (Name) or (Name ((field Type)+))"))))))
-    body))
+          ((not (is-upper name)) (fail (++ (pos-text (node.pos form)) (format "deft: variant names are Capitalised, not {name}"))))
+          ((= (seq.len v-items) 1) (Variant name empty-list))
+          ((and (= (seq.len v-items) 2) (> (seq.len (node.items (seq.at v-items 1))) 0))
+            (Variant name (deft-fields (format "deft {sum}, variant {name}") (node.items (seq.at v-items 1)))))
+          (else (fail (++ (pos-text (node.pos form)) "deft: variant must be (Name) or (Name ((field Type)+))"))))))
+    body)))
 
 ;; Whether `name`, in a pattern, can only be a name it binds: not qualified, and not
 ;; Capitalised, as a variant's or a record's is.
@@ -2253,19 +2257,19 @@
 
 
 ;; The fields of `owner` ("deft V", or "deft S, variant A", for its errors).
-(sig deft-fields (Fn (String (List Form)) (List (Tup String CType))))
+(sig deft-fields (Fn (String (Seq Node)) (List (Tup String CType))))
 (defn deft-fields (owner forms)
-  (fold
+  (seq.fold
     (fn (acc form)
-      (let ((items (list-items form)))
+      (let ((items (node.items form)))
         (cond
-          ((or (!= (len items) 2) (= (sym-name (at items 0)) ""))
-            (fail (++ (pos-text (form-pos form)) "deft: field must be (name Type)")))
-          ((!= (name-error (sym-name (at items 0))) "")
-            (fail (++ (pos-text (form-pos form)) (format "{owner}: {(name-error (sym-name (at items 0)))}"))))
-          ((has-field (sym-name (at items 0)) acc)
-            (fail (++ (pos-text (form-pos form)) (format "{owner}: field names must be different ({(sym-name (at items 0))})"))))
-          (else (++ acc (List (Tup (sym-name (at items 0)) (analyse-type (at items 1)))))))))
+          ((or (!= (seq.len items) 2) (= (node.name (seq.at items 0)) ""))
+            (fail (++ (pos-text (node.pos form)) "deft: field must be (name Type)")))
+          ((!= (name-error (node.name (seq.at items 0))) "")
+            (fail (++ (pos-text (node.pos form)) (format "{owner}: {(name-error (node.name (seq.at items 0)))}"))))
+          ((has-field (node.name (seq.at items 0)) acc)
+            (fail (++ (pos-text (node.pos form)) (format "{owner}: field names must be different ({(node.name (seq.at items 0))})"))))
+          (else (++ acc (List (Tup (node.name (seq.at items 0)) (analyse-type (seq.at items 1)))))))))
     empty-list
     forms))
 
@@ -2275,12 +2279,12 @@
   (any (fn (f) (let (((Tup field _t) f)) (= field name))) fields))
 
 ;; The index of the first of `forms` (from `i`) whose name one before it has, or -1.
-(sig repeated (Fn ((List Form) (List String) Int) Int))
+(sig repeated (Fn ((Seq Node) (List String) Int) Int))
 (defn repeated (forms seen i)
   (cond
-    ((= i (len forms)) -1)
-    ((contains (sym-name (at forms i)) seen) i)
-    (else (repeated forms (++ seen (List (sym-name (at forms i)))) (+ i 1)))))
+    ((= i (seq.len forms)) -1)
+    ((contains (node.name (seq.at forms i)) seen) i)
+    (else (repeated forms (++ seen (List (node.name (seq.at forms i)))) (+ i 1)))))
 
 (sig needs-sig (Fn (String Prog Scope) CType))
 (defn needs-sig (name prog scope)
@@ -2288,26 +2292,26 @@
     (map.at (get prog sigs) name)
     (fail (located scope (format "{name} needs a (sig {name} Type) before its definition")))))
 
-(sig top-def (Fn ((List Form) Scope Prog) Prog))
+(sig top-def (Fn ((Seq Node) Scope Prog) Prog))
 (defn top-def (items scope prog)
-  (if (!= (len items) 3)
+  (if (!= (seq.len items) 3)
     (fail (located scope "def: expected (def name init); the initial value is required"))
-    (let ((name (sym-name (at items 1)))
+    (let ((name (node.name (seq.at items 1)))
           (t (needs-sig name prog scope))
-          ((Tup init n) (analyse-expr (at items 2) scope (get prog n))))
+          ((Tup init n) (analyse-expr (seq.at items 2) scope (get prog n))))
       (if (and (is-variadic t) (not (is-fn-expr init)))
         (fail (located scope (format "def {name}: only a fn takes a rest parameter, (Rest t)")))
         (mark-defined (add-top prog (TDef "" name init t (get scope here)) n) name)))))
 
-(sig top-defn (Fn ((List Form) Scope Prog) Prog))
+(sig top-defn (Fn ((Seq Node) Scope Prog) Prog))
 (defn top-defn (items scope prog)
-  (if (!= (len items) 4)
+  (if (!= (seq.len items) 4)
     (fail (located scope "defn: expected (defn name (args+) body), with exactly one body form"))
-    (let ((name (sym-name (at items 1)))
+    (let ((name (node.name (seq.at items 1)))
           (t (needs-sig name prog scope))
-          (arg-forms (list-items (at items 2)))
+          (arg-forms (node.items (seq.at items 2)))
           ((Tup params inner n1 wraps) (bind-params arg-forms scope (get prog n)))
-          ((Tup body0 n2) (analyse-expr (at items 3) inner n1))
+          ((Tup body0 n2) (analyse-expr (seq.at items 3) inner n1))
           (body (with-param-pats wraps body0 (get scope here))))
       (cond
         ((= (len params) 0) (fail (located scope (format "defn {name}: at least one argument is needed"))))
@@ -2349,26 +2353,26 @@
 ;; parameter is a name or an irrefutable pattern (`(Tup a b)`, `(Vec x y)`), which takes
 ;; its argument apart; all the names are one pattern list, so each but `_` is there once
 ;; (B8).
-(sig bind-params (Fn ((List Form) Scope Int) (Tup (List Expr) Scope Int (List (Tup Expr Pat)))))
+(sig bind-params (Fn ((Seq Node) Scope Int) (Tup (List Expr) Scope Int (List (Tup Expr Pat)))))
 (defn bind-params (forms scope n)
   (let (((Tup last out)
-          (map-acc
+          (seq.map-acc
             (fn (s form)
               (let (((Tup sc k seen) s))
                 (match form
-                  ((Lst _ _)
-                    (let ((loc (Local (format "_arg{k}") k (form-pos form) ANY))
+                  ((Group _ _ _ _)
+                    (let ((loc (Local (format "_arg{k}") k (node.pos form) ANY))
                           ((Tup p sc1 k1 seen1) (analyse-pattern form sc (+ k 1) "a parameter" seen))
                           (checked (must-match-all p "a parameter's pattern" form)))
                       (Tup (Tup sc1 k1 seen1) (Tup loc (List (Tup loc p))))))
                   (else
-                    (let ((name (sym-name form))
-                          (loc (Local name k (form-pos form) ANY)))
+                    (let ((name (node.name form))
+                          (loc (Local name k (node.pos form) ANY)))
                       (cond
                         ((= name "") (fail (located sc "a parameter must be a name or a pattern")))
                         ((and (!= name "_") (contains name seen))
                           (fail
-                            (++ (pos-text (form-pos form)) (format "names in a pattern must be different: {name} is a parameter twice"))))
+                            (++ (pos-text (node.pos form)) (format "names in a pattern must be different: {name} is a parameter twice"))))
                         (else
                           (Tup
                             (Tup (bind-local sc name loc) (+ k 1) (if (= name "_") seen (++ seen (List name))))
@@ -2377,10 +2381,10 @@
             forms))
         ((Tup sc k _seen) last))
     (Tup
-      (map (fn (o) (let (((Tup l _ps) o)) l)) out)
+      (seq.to-list (seq.map (fn (o) (let (((Tup l _ps) o)) l)) out))
       sc
       k
-      (concat (map (fn (o) (let (((Tup _l ps) o)) ps)) out)))))
+      (concat (seq.to-list (seq.map (fn (o) (let (((Tup _l ps) o)) ps)) out))))))
 
 ;; No pattern parameters, typed (mypy types a literal empty list by its shape, [[B184]]).
 (sig NO_PARAM_PATS (List (Tup Expr Pat)))

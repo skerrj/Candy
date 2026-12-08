@@ -4,11 +4,9 @@
 ;;; self-host-py; see the grammar there). Like tst/cdy/read_sexpr.cdy it walks the text by
 ;;; position, so it needs no closures. An error fails with its line and column. Each node
 ;;; keeps the comments just before it (its notes), and a group those before its `)`; those
-;;; after a file's last node are dropped, *for now* ([[B300]]). The front end reads Forms
-;;; till it reads nodes (kernel_tree.md, step 3): read-forms, read-source and read-hole
-;;; give the nodes as Forms (node.to-form).
+;;; after a file's last node are dropped, *for now* ([[B300]]).
 
-(import form (Form Pos NOWHERE pos-text))
+(import form (Pos NOWHERE pos-text))
 (import node (Node Sym Group Txt IntLit LongLit ByteLit FloatLit DoubleLit CharLit BoolLit))
 (import seq (Seq))
 (import string ())
@@ -18,24 +16,18 @@
 (defn read-nodes (file text)
   (read-all (Source file (line-starts text 0 (List 0)) (Pos file 1 1)) text 0 seq.empty))
 
-(sig read-forms (Fn (String) (List Form)))
-(defn read-forms (text) (forms-of (read-all (Source "" empty-list NOWHERE) text 0 seq.empty)))
 
-;; The forms in `text`, from the file `file` ("" for none), with their positions.
-(sig read-source (Fn (String String) (List Form)))
-(defn read-source (file text) (forms-of (read-nodes file text)))
+;; The nodes in `text`, with no positions (NOWHERE).
+(sig read-text-nodes (Fn (String) (Seq Node)))
+(defn read-text-nodes (text) (read-all (Source "" empty-list NOWHERE) text 0 seq.empty))
 
-;; The forms in a `format` hole's text, whose first character is at `where` (NOWHERE: no
-;; positions, as read-forms).
-(sig read-hole (Fn (String Pos) (List Form)))
+;; The nodes in a `format` hole's text, whose first character is at `where` (NOWHERE: no
+;; positions, as read-text-nodes).
+(sig read-hole (Fn (String Pos) (Seq Node)))
 (defn read-hole (text where)
   (if (= (get where line) 0)
-    (read-forms text)
-    (forms-of (read-all (Source (get where file) (line-starts text 0 (List 0)) where) text 0 seq.empty))))
-
-;; `nodes` as Forms, their notes dropped.
-(sig forms-of (Fn ((Seq Node)) (List Form)))
-(defn forms-of (nodes) (seq.to-list (seq.map node.to-form nodes)))
+    (read-text-nodes text)
+    (read-all (Source (get where file) (line-starts text 0 (List 0)) where) text 0 seq.empty)))
 
 ;; What the reader knows about its text: the file it came from, where each line starts
 ;; (its offsets, in order), to give each form a Pos, and where the text starts in the file
