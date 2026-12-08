@@ -4,6 +4,7 @@ kernel's sequence, ``seq``, and its nodes as the reader makes them, through T1."
 import re
 import subprocess
 import sys
+import tracemalloc
 from pathlib import Path
 from types import ModuleType
 
@@ -189,3 +190,32 @@ def test_table_collisions() -> None:
 def test_table_at_missing() -> None:
     with pytest.raises(CandyFail, match='^table.at: no key "x"$'):
         kernel.table_at(kernel.TABLE_EMPTY, "x")
+
+
+def cond_program(clauses: int) -> str:
+    """A function of one ``cond`` of ``clauses`` clauses: each an ``if`` in the one before's
+    ``else``, as deep as it is long."""
+    tests = " ".join(f"((= x {i}) {i})" for i in range(clauses))
+    return f"(sig f (Fn (Int) Int))\n(defn f (x) (cond {tests} (else -1)))\n(put (f 7))"
+
+
+def peak_memory(t1: ModuleType, source: str) -> int:
+    """The most memory translating ``source`` held at once, in bytes, the translation's own
+    allocations (every thread's)."""
+    tracemalloc.start()
+    try:
+        translate_with(t1, source)
+        return tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+
+
+def test_memory_is_linear(t1: ModuleType) -> None:
+    """A program four times as long takes about four times the memory to translate, not
+    sixteen: the checker's tables are the kernel's, a set sharing all but a path with the
+    table before (kernel_structures.md, step 2; B69). The epic's exit test's third
+    condition, its memory half."""
+    # Measured: 1.8 MB and 5.8 MB; with the checker's tables dicts, copied at each set,
+    # 4.9 MB and 59 MB. (Small sizes: tracemalloc makes a deep translation slow.)
+    small, large = peak_memory(t1, cond_program(150)), peak_memory(t1, cond_program(600))
+    assert large < 6 * small, (small, large)

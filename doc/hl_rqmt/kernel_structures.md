@@ -193,6 +193,22 @@ after is the translator's own code, an ordinary step.
 2. **[[B303]] The checker's tables:** `Ctx` and `St` onto `table`. The 1000, 2000 and 5000
    `cond`s measured again; a test that memory grows linearly (the peak at 2000 at most
    about twice 1000's), beside `test_deep_programs`.
+   *Done. As built:* every `Map` of `check.cdy`'s onto `table` but the built-ins', which
+   `core.cdy` makes (step 3's); `elaborate.cdy`'s too, since it reads the checker's
+   (`Info`, `put-vars`), ahead of step 3. `St`'s three lists built an item at a time
+   (`pending`, `compared`, `wanted`, each `++`'d at every level) are tables too, keyed by
+   number (`log-add`, `log-items`), so an added item shares the rest.
+   - **Measured** (`bin`, before and after): a `cond` of 5000 clauses 6.4 s and 4.1 GB,
+     now 2.1 s and 130 MB; 5000 nested `if`s 5.6 s and 4.1 GB, now 1.4 s and 131 MB (an
+     empty program 0.2 s and 72 MB). The time left is mostly the `cond` macro on the
+     interpreter and the reader, the exit test's 1 s branch 3's and 4's.
+   - **The test** is `test_memory_is_linear` (`test_kernel.py`), a ratio, not the
+     2000-against-1000 peak: under `tracemalloc` a deep translation's time grows with its
+     square (64 s at 2000), so it measures 150 and 600 clauses, 1.8 and 5.8 MB, and asks
+     less than six times; the old checker took 4.9 and 59 MB.
+   - **Covariant:** `Table` is covariant in its values, as `Mapping` (`Map`'s spelling)
+     is, so mypy takes a table of tuples where one of `Sequence`s is asked (a
+     `(List a)` parameter); written with `TypeVar`s, since type parameters infer it.
 3. **[[B304]] The other tables:** `core.cdy`'s scopes and names, `elaborate.cdy`,
    `py_emit.cdy`, `expand.cdy`, `cdyc.cdy`, `include.cdy`, `syntax.cdy`; no `map.` left in
    the kernel's code.

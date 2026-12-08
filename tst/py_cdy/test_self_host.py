@@ -34,6 +34,7 @@ from typing import Any, cast
 
 import pytest
 
+from cdy_rt import kernel
 from cdy_rt.primitives import CandyFail
 from cdy_rt.spelling import SPELLINGS
 from self_host import (
@@ -337,7 +338,7 @@ def nested_calls(depth: int) -> str:
     ("src", "ends"),
     [
         # Each clause an if in the else of the one before: seven frames a clause in analysis.
-        # (Sizes kept small for the tests' time: the checker's maps are copied, B69.)
+        # (Sizes kept small for the tests' time.)
         (
             "(sig f (Fn (Int) Int))\n(defn f (x) (cond "
             + " ".join(f"((= x {i}) {i})" for i in range(1000))
@@ -683,7 +684,7 @@ def test_unsolved_types(
     path = tmp_path / "unsolved.cdy"
     path.write_text(UNSOLVED, encoding="utf-8")
     types = {  # a type variable's number depends on what the prelude holds: tN
-        re.sub(r"\bt\d+\b", "tN", candy(t1, "check.show")(n.t, {}))
+        re.sub(r"\bt\d+\b", "tN", candy(t1, "check.show")(n.t, kernel.TABLE_EMPTY))
         for n in typed_core(t1, path)
         if isinstance(n, candy(t1, "core.Local")) and n.name == local
     }

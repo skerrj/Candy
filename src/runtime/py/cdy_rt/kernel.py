@@ -2,8 +2,8 @@
 translator's own, apart from the library's ``List`` and ``Map``, which a program uses
 (``primitives.py``). Standard library only, as the rest of the runtime."""
 
-from collections.abc import Callable, Sequence
-from typing import Any
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any, Generic, TypeVar
 
 from cdy_rt.primitives import CandyFail, show_any
 
@@ -46,13 +46,20 @@ class _Collision:  # pylint: disable=too-few-public-methods
         self.entries = entries
 
 
-class Table[K, V]:  # pylint: disable=too-few-public-methods
+_K = TypeVar("_K")
+_V_co = TypeVar("_V_co", covariant=True)
+
+
+class Table(Generic[_K, _V_co]):  # noqa: UP046  # pylint: disable=too-few-public-methods
     """The kernel's map: ``small``, its dict while it is small, else ``None`` and ``root``
-    its trie; its number of keys; and the next key's order (in the trie)."""
+    its trie; its number of keys; and the next key's order (in the trie). Covariant in its
+    values, as ``Mapping`` is: a table is never changed, so a table of tuples is a table of
+    ``Sequence``s, as Python spells a ``(List a)`` parameter. (Type parameters, ``[K, V]``,
+    can't say so: they infer it, and the slots are writable.)"""
 
     __slots__ = ("next", "root", "size", "small")
 
-    def __init__(self, small: dict[K, V] | None, root: Any, size: int, next_: int) -> None:
+    def __init__(self, small: Mapping[_K, _V_co] | None, root: Any, size: int, next_: int) -> None:
         self.small = small
         self.root = root
         self.size = size

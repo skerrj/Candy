@@ -32,3 +32,6 @@ Long-term fix: in `doc/hl_rqmt/mutation_optimization.md`. From `doc/tech_debt.md
   depth, 0.4 GB at 1000, 1.3 GB at 2000 and 7.9 GB at 5000 (15 s), the checker's state
   threaded through maps each level holds a copy of (`map_set` the top of a profile). A
   `let` of 5000 bindings is 0.5 GB. Persistent maps would fix it.
+- 2026-12-08, Claude: the checker's part fixed in `kernel-structures` step 2 ([[B303]]):
+  its tables persistent, its lists logs; a 5000-clause `cond` 130 MB, 2.1 s. The
+  accumulator loops stay, for the kernel's sequence ([[B305]]).
