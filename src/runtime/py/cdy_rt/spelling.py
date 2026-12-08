@@ -220,7 +220,7 @@ STRING: Spellings = {
 # reads as Candy data (each entry a pair, its text and kind; doc/hl_rqmt/symbol_table.md).
 # schmuz read its table through ``op-tab-*`` functions.
 TRANSLATOR: Spellings = {
-    "translator.spellings": value(f"{SPELLING_MODULE}.SPELLINGS"),
+    "translator.spellings": value(f"{KERNEL_MODULE}.SPELLINGS"),
 }
 
 # Macros (doc/hl_rqmt/host_macros.md): the translator calls a macro, which runs on the

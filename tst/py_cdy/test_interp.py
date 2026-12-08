@@ -5,10 +5,11 @@ import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
-from typing import Any, cast
+from typing import cast
 
 import pytest
 
+from cdy_rt import kernel
 from cdy_rt.primitives import CandyFail
 
 # Every kind of Core expression and top-level form: a record and a sum, `get` and `assoc`,
@@ -116,18 +117,16 @@ def test_interpret_usage(t1_path: Path) -> None:
 
 
 def test_every_declared_builtin_is_interpreted(t1: ModuleType) -> None:
-    builtins = dict(t1.expand__library_builtins(None))
+    builtins = t1.expand__library_builtins(None)  # a table, the kernel's map
     t1.interp_builtins__check_interp_builtins(builtins)
     assert len(t1.interp_builtins__BUILTINS) == 77  # and 4 values: nil, empty-list, ...
-    declared: dict[str, Any] = {
-        **builtins,
-        "zz": t1.core__Typed(t1.core__TFn((), t1.core__ANY), "system"),
-    }
+    zz = t1.core__Typed(t1.core__TFn((), t1.core__ANY), "system")
     with pytest.raises(CandyFail, match="no built-in for zz"):
-        t1.interp_builtins__check_interp_builtins(declared)
-    del builtins["len"]
+        t1.interp_builtins__check_interp_builtins(kernel.table_set(builtins, "zz", zz))
+    pairs = kernel.table_keys(builtins), kernel.table_values(builtins)
+    without_len = kernel.table_from([kv for kv in zip(*pairs, strict=True) if kv[0] != "len"])
     with pytest.raises(CandyFail, match="a built-in nothing declares: len"):
-        t1.interp_builtins__check_interp_builtins(builtins)
+        t1.interp_builtins__check_interp_builtins(without_len)
 
 
 # `show` and `text` of every kind of value, by the value (Question 3), against the Python

@@ -10,7 +10,7 @@
 
 ;; --- the spellings (each built-in's Python text and kind, and an operator's function as
 ;; a value) ---
-(sig spellings (Map String (Tup String String String)))
+(sig spellings (table.Table String (Tup String String String)))
 
 ;; --- macros (functions on Forms, run on the interpreter) ---
 ;; `f` applied to `args`, a panic or a host error in it starting with `where` (a macro's

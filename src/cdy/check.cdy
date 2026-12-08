@@ -28,7 +28,7 @@
   ((globals (Table String CType))
    (shapes (Table String Shape))
    (sums (Table String Shape))
-   (builtins (Map String Builtin))
+   (builtins (Table String Builtin))
    (here Pos)
    (env (Table String CType))
    (narrowed (Table String String))
@@ -102,7 +102,7 @@
 
 ;; `tops`, a whole program (every module's, each name with its module), if it
 ;; type-checks; else fail with every type error, a line each ([[B134]]).
-(sig type-check (Fn ((List Top) (Map String Builtin)) (List Top)))
+(sig type-check (Fn ((List Top) (Table String Builtin)) (List Top)))
 (defn type-check (tops0 builtins)
   (let ((tops tops0)
         (instance-errors (check-instances tops (top-ifaces tops)))
@@ -320,7 +320,7 @@
   (let ((t (pos-text pos))) (if (< (string.len t) 2) t (string.slice t 0 (- (string.len t) 2)))))
 
 ;; `tops` typed, and the type errors in them, in order.
-(sig check-program (Fn ((List Top) (Map String Builtin)) (Tup (List Top) (List String))))
+(sig check-program (Fn ((List Top) (Table String Builtin)) (Tup (List Top) (List String))))
 (defn check-program (tops builtins)
   (let ((ifaces (top-ifaces tops))
         (ctx
@@ -675,8 +675,8 @@
 ;; A built-in as a value: its type, instantiated (an operator's too: system.cdy).
 (sig prim-type (Fn (String Ctx St) Res))
 (defn prim-type (name ctx st)
-  (if (map.has (get ctx builtins) name)
-    (match (map.at (get ctx builtins) name)
+  (if (table.has (get ctx builtins) name)
+    (match (table.at (get ctx builtins) name)
       ((Typed type _) (instantiate type st))
       (else (Res ANY st)))
     (Res ANY st)))
@@ -1401,7 +1401,7 @@
 
 (sig bind-listed (Fn (String String CType (Table String CType)) (Tup Bool (Table String CType))))
 (defn bind-listed (v c t subst)
-  (let ((takes (map.at CONSTRAINTS c)))
+  (let ((takes (table.at CONSTRAINTS c)))
     (match t
       ((TCon m name _)
         (cond
@@ -1417,7 +1417,7 @@
             ((within c oc) (Tup true (table.set subst other (TVar v))))
             ((within oc c) (Tup true (table.set subst v t)))
             (else
-              (let ((both (filter (fn (x) (contains x (map.at CONSTRAINTS oc))) takes)))
+              (let ((both (filter (fn (x) (contains x (table.at CONSTRAINTS oc))) takes)))
                 (if (and (= (len both) 1) (!= (at both 0) "List"))
                   (Tup true (table.set (table.set subst v (tcon (at both 0))) other (tcon (at both 0))))
                   (Tup false subst)))))))

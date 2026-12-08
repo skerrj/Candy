@@ -6,6 +6,8 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Generic, TypeVar
 
 from cdy_rt.primitives import CandyFail, show_any
+from cdy_rt.spelling import SPELLINGS as _SPELLINGS
+from cdy_rt.spelling import Spelling
 
 # --- the kernel's map (table.cdy) ---
 #
@@ -211,3 +213,9 @@ def table_from[K, V](pairs: Sequence[tuple[K, V]]) -> Table[K, V]:
 def table_size[K, V](t: Table[K, V]) -> int:
     """The number of keys in ``t``."""
     return t.size
+
+
+# --- the spellings, as the translator reads them (translator.spellings) ---
+
+SPELLINGS: Table[str, Spelling] = table_from(tuple(_SPELLINGS.items()))
+"""``spelling.py``'s ``SPELLINGS``, made a table once, when the translator loads."""

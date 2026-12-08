@@ -12,6 +12,8 @@
 (import core (Builtin Typed CType TFn))
 (import interp)
 (import map ())
+(import table (Table))
+(import seq ())
 (import string ())
 (import math ())
 (import translator (fresh-name))
@@ -20,9 +22,9 @@
 
 ;; The declared built-ins that `builtins` (library-builtins) holds and the table doesn't,
 ;; and those the table holds that nothing declares: an internal error, either.
-(sig check-interp-builtins (Fn ((Map String Builtin)) Unit))
+(sig check-interp-builtins (Fn ((Table String Builtin)) Unit))
 (defn check-interp-builtins (builtins)
-  (let ((declared (filter (fn (key) (is-interpreted (map.at builtins key))) (map.keys builtins)))
+  (let ((declared (filter (fn (key) (is-interpreted (table.at builtins key))) (seq.to-list (table.keys builtins))))
         (missing (filter (fn (key) (not (map.has BUILTINS key))) declared))
         (extra (filter (fn (key) (not (contains key declared))) (map.keys BUILTINS)))
         (none (string.join missing ", "))

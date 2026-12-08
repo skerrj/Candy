@@ -62,7 +62,8 @@ persistent, so a `set` no longer copies the whole table; its lists move onto the
   go in branch 4; this branch measures the time and leaves the target to the epic's end.
 - **The interpreter and the tools** (`interp.cdy`, `interp_builtins.cdy`,
   `interp_macros.cdy`, `spec_runner.cdy`): they run programs, and their values model the
-  library's `List` and `Map`, so those stay theirs (Question 4).
+  library's `List` and `Map`, so those stay theirs (Question 4; [[B308]], what that
+  costs and when to decide again).
 - **[[B300]]** (a file's last comments dropped), the kinds' names ([[B293]], branch 3).
 
 ## Proposal
@@ -212,6 +213,21 @@ after is the translator's own code, an ordinary step.
 3. **[[B304]] The other tables:** `core.cdy`'s scopes and names, `elaborate.cdy`,
    `py_emit.cdy`, `expand.cdy`, `cdyc.cdy`, `include.cdy`, `syntax.cdy`; no `map.` left in
    the kernel's code.
+   *Done. As built:* every `Map` in `syntax`, `include`, `expand`, `core`, `check`
+   (the built-ins'), `py_emit` and `cdyc` onto `table`, renamed in code only (not in
+   strings or comments; a `format` hole's by hand), then the `List`/`Seq` mismatches the
+   checker listed wrapped (13). No `map.` call is left in the kernel's code.
+   - **Where a map came in:** `translator.spellings`, a built-in, is typed
+     `table.Table` (`translator.cdy`); on Python `kernel.py` makes `spelling.py`'s
+     `SPELLINGS` a table once, when it loads (`kernel.SPELLINGS`), so `kernel.py` imports
+     `spelling.py`. The library copied beside `bin` first, for the new type.
+   - **Where one goes out:** the interpreter's `check-interp-builtins` takes the
+     built-ins as a table; the interpreter's own tables stay `Map`s, as it isn't the
+     kernel ([[B308]]). Four tests read a kernel map as a dict, now a table.
+   - **Measured:** the 5000-deep programs as after step 2 (2.2 s and 1.5 s, 130 MB);
+     translating the translator 2.44 s against 2.28 s, 7% slower: a trie's read is
+     slower than a dict's (657,000 of them, 0.56 s of 8.4 s profiled), many a `has` then
+     an `at` of the same key. Left for now: steps 4 and 5 change the hot paths.
 4. **[[B305]] The lists:** Core's and the passes' onto `Seq`, pass by pass (Core's types
    and `core.cdy`, then `check`, `elaborate`, `lower`, `py_emit`), each a commit; the
    reader building each group once; `test_kernel_uses_no_library`.

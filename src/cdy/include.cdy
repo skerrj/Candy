@@ -15,6 +15,7 @@
 (import translator)
 (import string ())
 (import map ())
+(import table (Table))
 
 ;; --- modules ---
 
@@ -58,15 +59,15 @@
 
 ;; True, unless two of `modules` (a program's but its top module) share a stem, which
 ;; their names' prefix comes from.
-(sig unique-stems (Fn ((List Module) (Map String String)) Bool))
+(sig unique-stems (Fn ((List Module) (Table String String)) Bool))
 (defn unique-stems (modules start)
   (let ((_seen
           (fold
             (fn (seen m)
               (let ((stem (get m stem)))
-                (if (map.has seen stem)
-                  (fail (format "import: two modules are named {stem}: {(map.at seen stem)} and {(get m path)}"))
-                  (map.set seen stem (get m path)))))
+                (if (table.has seen stem)
+                  (fail (format "import: two modules are named {stem}: {(table.at seen stem)} and {(get m path)}"))
+                  (table.set seen stem (get m path)))))
             start
             modules)))
     true))
@@ -90,12 +91,12 @@
     (and (> (seq.len items) 0) (= (node.name (seq.at items 0)) "import"))))
 
 ;; Each special form's shape, as special.cdy declares it (syntax.cdy), read once.
-(sig SHAPES (Map String (List Syntax)))
+(sig SHAPES (Table String (List Syntax)))
 (def SHAPES (let ((path (library-path "special.cdy"))) (declared-shapes (read-nodes path (slurp path)))))
 
 ;; import's shape.
 (sig import-shape (Fn (Unit) (List Syntax)))
-(defn import-shape (_) (map.at SHAPES "import"))
+(defn import-shape (_) (table.at SHAPES "import"))
 
 ;; The import `form`'s module and the names it lists, if any, checked against `shape`.
 (sig import-parts (Fn ((List Syntax) Node) (Tup String (Maybe (Seq Node)))))
@@ -121,7 +122,7 @@
       (let ((parts (string.split key ".")))
         (if (or (!= (len parts) 2) (= (at parts 0) "") (contains (at parts 0) acc)) acc (++ acc (List (at parts 0))))))
     empty-list
-    (map.keys spellings)))
+    (seq.to-list (table.keys spellings))))
 
 ;; Whether `name` (an import's) is a declaration module's.
 (sig is-declaration-name (Fn (String) Bool))

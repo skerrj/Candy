@@ -22,6 +22,7 @@
 (import interp_macros)
 (import translator)
 (import map ())
+(import table (Table))
 (import string ())
 (import spec_runner ())
 
@@ -31,7 +32,7 @@
 ;; read-program), the top module last, as one Python module. Each module is analysed on
 ;; its own, seeing what it imports; then their definitions are type-checked (check.cdy),
 ;; lowered and emitted together.
-(sig translate-ready (Fn ((List Ready) (Map String Builtin)) String))
+(sig translate-ready (Fn ((List Ready) (Table String Builtin)) String))
 (defn translate-ready (ready builtins)
   (python-of (elaborate (type-check (program-tops ready builtins) builtins)) (top-stem ready)))
 
@@ -45,7 +46,7 @@
 ;; translation's names come from its program alone, not from the translations before it
 ;; (macros.gensym, *lasting*): once, not at each load of macro code, since a module's
 ;; loads can come between its expansions.
-(sig expander (Fn ((Map String Builtin)) Expander))
+(sig expander (Fn ((Table String Builtin)) Expander))
 (defn expander (builtins)
   (do
     (restart-fresh-names nil)
@@ -63,14 +64,14 @@
 ;; translator, and use no macros, so they are expanded with none (for their `format`s):
 ;; loading them needs no macros, and so no cycle with the prelude's macros
 ;; (prelude_macros.cdy).
-(sig macro-base (Fn ((Map String Builtin)) MacroBase))
+(sig macro-base (Fn ((Table String Builtin)) MacroBase))
 (defn macro-base (builtins)
   (let ((prelude-path (library-path "prelude.cdy"))
-        (prelude-forms (expand-all (read-nodes prelude-path (slurp prelude-path)) map.empty))
+        (prelude-forms (expand-all (read-nodes prelude-path (slurp prelude-path)) table.empty))
         (prelude-exports (module-exports prelude-forms "prelude"))
         (translator (declaration-exports "translator"))
         (form-path (library-path "form.cdy"))
-        (form-forms (expand-all (seq.filter (fn (f) (not (is-import f))) (read-nodes form-path (slurp form-path))) map.empty))
+        (form-forms (expand-all (seq.filter (fn (f) (not (is-import f))) (read-nodes form-path (slurp form-path))) table.empty))
         (form-exports (module-exports form-forms "form")))
     (MacroBase
       (macro-imports form-exports translator)
@@ -78,7 +79,7 @@
         (Loaded
           (path-resolve prelude-path)
           prelude-exports
-          (analyse-module prelude-forms prelude-exports empty-list map.empty builtins map.empty false ""))
+          (analyse-module prelude-forms prelude-exports empty-list table.empty builtins table.empty false ""))
         (Loaded
           (path-resolve form-path)
           form-exports
@@ -86,7 +87,7 @@
             form-forms
             form-exports
             (List (Import prelude-exports NOWHERE None) (Import translator NOWHERE None))
-            map.empty builtins map.empty false ""))))))
+            table.empty builtins table.empty false ""))))))
 
 ;; What the library's declaration module `name` declares, its built-ins.
 (sig declaration-exports (Fn (String) Exports))
@@ -116,15 +117,15 @@
 ;; loaded on the interpreter (load-macro-tops), its macros the functions of its
 ;; defmacros.
 (sig load-macro-file
-  (Fn ((Map String Builtin) MacroBase) (Fn (String Expander (List String)) (Tup MacroFile Expander))))
+  (Fn ((Table String Builtin) MacroBase) (Fn (String Expander (List String)) (Tup MacroFile Expander))))
 (defn load-macro-file (builtins base)
   (fn (path ex loading)
     (let ((key (path-resolve path))
-          (base-seen (keys-seen (get base modules) map.empty))
+          (base-seen (keys-seen (get base modules) table.empty))
           (p (run-module key (read-nodes path (slurp path)) (path-dir path) empty-list true loading (Reading empty-list base-seen ex)))
           (ready (get (get p r) done))
           (ex2 (get (get p r) ex))
-          (builtins-checked (unique-names (get p defs) builtins map.empty))
+          (builtins-checked (unique-names (get p defs) builtins table.empty))
           (forms (seq.append (get p kept) (macro-program (get p defs) builtins)))
           (files (get (get p imported) files))
           (deps (add-loaded (concat (map (fn (f) (get f modules)) files)) empty-list))
@@ -142,7 +143,7 @@
                    key
                    exports
                    (analyse-module
-                     forms exports own-imports map.empty builtins macros true stem)))))
+                     forms exports own-imports table.empty builtins macros true stem)))))
           (all (add-loaded mine deps))
           (run (load-macro-tops builtins (++ (get base modules) all) empty-list)))
       (Tup
@@ -157,13 +158,13 @@
 
 ;; `start` with the keys of the modules `loaded`, as read already. (A parameter, not a
 ;; literal empty map: mypy types a fold's start by its shape, [[B184]].)
-(sig keys-seen (Fn ((List Loaded) (Map String Bool)) (Map String Bool)))
-(defn keys-seen (loaded start) (fold (fn (m l) (map.set m (get l key) true)) start loaded))
+(sig keys-seen (Fn ((List Loaded) (Table String Bool)) (Table String Bool)))
+(defn keys-seen (loaded start) (fold (fn (m l) (table.set m (get l key) true)) start loaded))
 
 ;; The module `r`, which a macro file imports, analysed as macro code, since it runs only
 ;; while translating: it can quote, and sees what macro code imports implicitly, as the
 ;; macro file does (`base`), besides its own imports (`by-key`'s).
-(sig macro-module (Fn (Ready MacroBase (Map String Exports) (Map String Builtin)) Loaded))
+(sig macro-module (Fn (Ready MacroBase (Table String Exports) (Table String Builtin)) Loaded))
 (defn macro-module (r base by-key builtins)
   (let ((m (get r module))
         (macros (get r macros)))
@@ -174,7 +175,7 @@
         (get r forms)
         (get r exports)
         (++ (imported (get m imports) by-key) (implicit-imports base (get m imports) by-key))
-        map.empty
+        table.empty
         builtins
         macros
         true
@@ -187,7 +188,7 @@
 ;; giving the function each defn is, by its name. The file's run-time names (`run-time`)
 ;; are names macro code can't call, each with its error (core.cdy's RUN_TIME).
 (sig load-own-macros
-  (Fn ((Map String Builtin) MacroBase) (Fn ((Seq Node) (List MacroFile) (List String)) (Fn (String) (Fn ((List form.Form)) form.Form)))))
+  (Fn ((Table String Builtin) MacroBase) (Fn ((Seq Node) (List MacroFile) (List String)) (Fn (String) (Fn ((List form.Form)) form.Form)))))
 (defn load-own-macros (builtins base)
   (fn (forms files run-time)
     (let ((deps (add-loaded (concat (map (fn (f) (get f modules)) files)) empty-list))
@@ -196,20 +197,20 @@
       (load-macro-tops
         builtins
         (++ (get base modules) deps)
-        (analyse-module forms (module-exports forms "") imports (run-time-elsewhere run-time) builtins map.empty true "")))))
+        (analyse-module forms (module-exports forms "") imports (run-time-elsewhere run-time) builtins table.empty true "")))))
 
 ;; The names `run-time` as defined elsewhere, by a file's run-time code (RUN_TIME).
-(sig run-time-elsewhere (Fn ((List String)) (Map String String)))
-(defn run-time-elsewhere (run-time) (fold (fn (m n) (map.set m n RUN_TIME)) NO_ELSEWHERE run-time))
+(sig run-time-elsewhere (Fn ((List String)) (Table String String)))
+(defn run-time-elsewhere (run-time) (fold (fn (m n) (table.set m n RUN_TIME)) NO_ELSEWHERE run-time))
 
-(sig NO_ELSEWHERE (Map String String))
-(def NO_ELSEWHERE map.empty)
+(sig NO_ELSEWHERE (Table String String))
+(def NO_ELSEWHERE table.empty)
 
 ;; The macro program of the modules `loaded` and the definitions `tops`, type-checked as a
 ;; program is (check.cdy; doc/hl_rqmt/host_macros.md, "What checking macro code checks")
 ;; and loaded on the interpreter (interp_macros.cdy): the function each of its defns is, by
 ;; its key (global-key).
-(sig load-macro-tops (Fn ((Map String Builtin) (List Loaded) (List Top)) (Fn (String) (Fn ((List form.Form)) form.Form))))
+(sig load-macro-tops (Fn ((Table String Builtin) (List Loaded) (List Top)) (Fn (String) (Fn ((List form.Form)) form.Form))))
 (defn load-macro-tops (builtins loaded tops)
   (macro-runner (elaborate (type-check (++ (concat (map (fn (l) (get l tops)) loaded)) tops) builtins))))
 
@@ -219,15 +220,15 @@
   (fold (fn (acc l) (if (any (fn (m) (= (get m key) (get l key))) acc) acc (++ acc (List l)))) start loaded))
 
 ;; `start` with the exports of the modules `loaded`, by key.
-(sig loaded-exports (Fn ((List Loaded) (Map String Exports)) (Map String Exports)))
+(sig loaded-exports (Fn ((List Loaded) (Table String Exports)) (Table String Exports)))
 (defn loaded-exports (loaded start)
-  (fold (fn (m l) (map.set m (get l key) (get l exports))) start loaded))
+  (fold (fn (m l) (table.set m (get l key) (get l exports))) start loaded))
 
 ;; Macro code's implicit imports (`base`'s), but those of a module its `imps` import by
 ;; name already (a macro file's `(import string)`).
-(sig implicit-imports (Fn (MacroBase (List Imp) (Map String Exports)) (List Import)))
+(sig implicit-imports (Fn (MacroBase (List Imp) (Table String Exports)) (List Import)))
 (defn implicit-imports (base imps by-key)
-  (let ((stems (map (fn (imp) (get (map.at by-key (get imp key)) stem)) imps)))
+  (let ((stems (map (fn (imp) (get (table.at by-key (get imp key)) stem)) imps)))
     (filter (fn (i) (not (contains (get (get i exports) stem) stems))) (get base imports))))
 
 ;; An import of each of the macro files `files`, its own module (the last of its modules).
@@ -239,19 +240,19 @@
 
 ;; The definitions of the program `ready`, analysed (see translate-ready); not yet
 ;; type-checked (check.cdy).
-(sig program-tops (Fn ((List Ready) (Map String Builtin)) (List Top)))
+(sig program-tops (Fn ((List Ready) (Table String Builtin)) (List Top)))
 (defn program-tops (ready builtins)
   (analyse-modules ready (exports-by-key ready) (elsewhere-names (exports-of ready)) builtins))
 
-(sig exports-by-key (Fn ((List Ready)) (Map String Exports)))
+(sig exports-by-key (Fn ((List Ready)) (Table String Exports)))
 (defn exports-by-key (ready)
-  (fold (fn (m r) (map.set m (get (get r module) key) (get r exports))) map.empty ready))
+  (fold (fn (m r) (table.set m (get (get r module) key) (get r exports))) table.empty ready))
 
 (sig exports-of (Fn ((List Ready)) (List Exports)))
 (defn exports-of (ready) (map (fn (r) (get r exports)) ready))
 
 ;; The definitions of all the modules, in order.
-(sig analyse-modules (Fn ((List Ready) (Map String Exports) (Map String String) (Map String Builtin)) (List Top)))
+(sig analyse-modules (Fn ((List Ready) (Table String Exports) (Table String String) (Table String Builtin)) (List Top)))
 (defn analyse-modules (ready by-key elsewhere builtins)
   (concat
     (map
@@ -269,9 +270,9 @@
       ready)))
 
 ;; Each import, with its module's exports.
-(sig imported (Fn ((List Imp) (Map String Exports)) (List Import)))
+(sig imported (Fn ((List Imp) (Table String Exports)) (List Import)))
 (defn imported (imps by-key)
-  (map (fn (imp) (Import (map.at by-key (get imp key)) (get imp pos) (get imp only))) imps))
+  (map (fn (imp) (Import (table.at by-key (get imp key)) (get imp pos) (get imp only))) imps))
 
 ;; Loads the Candy file at `path` as a macro file, on the interpreter, as import-macros
 ;; does: its top-level expressions run as it loads. For a test of macro code
@@ -288,7 +289,7 @@
 (sig python-of (Fn ((List Top) String) String))
 (defn python-of (tops top)
   (let ((stmts (lower-program tops 0))
-        (globals (global-names tops (Env map.empty map.empty map.empty (generic-variants tops) spellings map.empty (deft-field-types tops) top)))
+        (globals (global-names tops (Env table.empty table.empty table.empty (generic-variants tops) spellings table.empty (deft-field-types tops) top)))
         (env (bind-locals (bound-locals stmts empty-list) globals)))
     (++ HEADER
        (emit-imports PY_IMPORTS)
@@ -349,7 +350,7 @@
 ;; The program `ready`, the top module last, made ready to interpret: checked,
 ;; elaborated, and its top module's stem; first the interpreter's built-ins checked
 ;; against the declared ones (interp_builtins.cdy).
-(sig interpretable (Fn ((List Ready) (Map String Builtin)) (Tup (List Top) String)))
+(sig interpretable (Fn ((List Ready) (Table String Builtin)) (Tup (List Top) String)))
 (defn interpretable (ready builtins)
   (do
     (check-interp-builtins builtins)

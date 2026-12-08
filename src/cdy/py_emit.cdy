@@ -8,6 +8,8 @@
 (import lower)
 (import string ())
 (import map ())
+(import table (Table))
+(import seq ())
 
 ;; Python names: top-level names (by key, core.cdy's global-key -> Python name), locals
 ;; (Local id -> Python name), and the Python names already taken where new locals are
@@ -17,13 +19,13 @@
 ;; variant's fields whose type has a type variable (`generic`'s). `fields`: by key, as
 ;; `deft-field-types` gives them. `top`: the top module, whose names have no prefix.
 (deft Env
-  ((globals (Map String String))
-   (locals (Map Int String))
-   (taken (Map String Bool))
-   (generic (Map String (List String)))
-   (spellings (Map String (Tup String String String)))
-   (narrowed (Map Int (Tup String (List String))))
-   (fields (Map String (List CType)))
+  ((globals (Table String String))
+   (locals (Table Int String))
+   (taken (Table String Bool))
+   (generic (Table String (List String)))
+   (spellings (Table String (Tup String String String)))
+   (narrowed (Table Int (Tup String (List String))))
+   (fields (Table String (List CType)))
    (top String)))
 
 (sig HEADER String)
@@ -54,12 +56,12 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 (def PY_IMPORTS (List "math" "cdy_rt.spelling" "cdy_rt.primitives" "cdy_rt.kernel"))
 
 ;; The names `names` as a set (each mapped to true).
-(sig name-set (Fn ((List String)) (Map String Bool)))
-(defn name-set (names) (fold (fn (acc n) (map.set acc n true)) map.empty names))
+(sig name-set (Fn ((List String)) (Table String Bool)))
+(defn name-set (names) (fold (fn (acc n) (table.set acc n true)) table.empty names))
 
 ;; Python names a Candy name must not take: Python's keywords and built-ins (Python 3.14's
 ;; `keyword.kwlist` and `dir(builtins)`), and the modules generated code imports.
-(sig PY_RESERVED (Map String Bool))
+(sig PY_RESERVED (Table String Bool))
 (def PY_RESERVED
   (name-set
     (++
@@ -96,8 +98,8 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
       (List "math" "cdy_rt"))))
 
 ;; The characters py-mangle spells as letters.
-(sig MANGLED (Map String String))
-(def MANGLED (map.set (map.set (map.set map.empty "-" "_") "?" "_p") "!" "_x"))
+(sig MANGLED (Table String String))
+(def MANGLED (table.set (table.set (table.set table.empty "-" "_") "?" "_p") "!" "_x"))
 
 ;; A Candy name as a Python identifier: `-` to `_`, `?` to `_p`, `!` to `_x`, any other
 ;; character but an ASCII letter, digit or `_` to `_uXXXX`; a reserved name, or one
@@ -105,7 +107,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 (sig py-mangle (Fn (String) String))
 (defn py-mangle (name)
   (let ((out (mangle-chars name 0 "")))
-    (if (or (map.has PY_RESERVED out) (string.starts-with out "_cdy_")) (++ out "_") out)))
+    (if (or (table.has PY_RESERVED out) (string.starts-with out "_cdy_")) (++ out "_") out)))
 
 (sig mangle-chars (Fn (String Int String) String))
 (defn mangle-chars (name i acc)
@@ -117,7 +119,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 (defn mangle-char (ch)
   (cond
     ((or (<= "a" ch "z") (<= "A" ch "Z") (<= "0" ch "9") (= ch "_")) ch)
-    ((map.has MANGLED ch) (map.at MANGLED ch))
+    ((table.has MANGLED ch) (table.at MANGLED ch))
     (else (++ "_u" (hex (string.code ch) 4)))))
 
 (sig HEX_DIGITS String)
@@ -176,7 +178,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 
 ;; The Python name of module `module`'s top-level name `name`.
 (sig global-py (Fn (String String Env) String))
-(defn global-py (module name env) (map.at (get env globals) (global-key module name)))
+(defn global-py (module name env) (table.at (get env globals) (global-key module name)))
 
 (sig global-names (Fn ((List Top) Env) Env))
 (defn global-names (tops start)
@@ -189,20 +191,20 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
     (fn (env name)
       (let ((key (global-key module name))
             (py (py-global-name module name (get env top))))
-        (if (and (map.has (get env taken) py) (not (map.has (get env globals) key)))
+        (if (and (table.has (get env taken) py) (not (table.has (get env globals) key)))
           (fail
             (format
-              "{(candy-name (holder py (map.keys (get env globals)) (get env globals)) env)} and {(candy-name key env)} are one name in Python ({py})"))
+              "{(candy-name (holder py (seq.to-list (table.keys (get env globals))) (get env globals)) env)} and {(candy-name key env)} are one name in Python ({py})"))
           (assoc env
-            globals (map.set (get env globals) key py)
-            taken (map.set (get env taken) py true)))))
+            globals (table.set (get env globals) key py)
+            taken (table.set (get env taken) py true)))))
     start
     names))
 
 ;; The key in `names` whose Python name in `globals` is `py`.
-(sig holder (Fn (String (List String) (Map String String)) String))
+(sig holder (Fn (String (List String) (Table String String)) String))
 (defn holder (py names globals)
-  (with-default py (find (fn (n) (= (map.at globals n) py)) names)))
+  (with-default py (find (fn (n) (= (table.at globals n) py)) names)))
 
 ;; A top-level name, by its key, as its program wrote it: module `util`'s `greet` (key
 ;; `util.greet`) is `greet (from module util)`, the top module's just its name.
@@ -241,32 +243,32 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 
 ;; The variants of the generic sums in `tops`, by key, each with its fields whose
 ;; type has a type variable.
-(sig generic-variants (Fn ((List Top)) (Map String (List String))))
+(sig generic-variants (Fn ((List Top)) (Table String (List String))))
 (defn generic-variants (tops)
-  (fold (fn (m top) (generic-sum top m)) map.empty tops))
+  (fold (fn (m top) (generic-sum top m)) table.empty tops))
 
-(sig generic-sum (Fn (Top (Map String (List String))) (Map String (List String))))
+(sig generic-sum (Fn (Top (Table String (List String))) (Table String (List String))))
 (defn generic-sum (top acc)
   (match top
     ((TDeftSum module _ tvars variants)
       (if (= (len tvars) 0)
         acc
-        (fold (fn (m v) (map.set m (global-key module (get v name)) (generic-fields (get v fields)))) acc variants)))
+        (fold (fn (m v) (table.set m (global-key module (get v name)) (generic-fields (get v fields)))) acc variants)))
     (else acc)))
 
 ;; The field types of each record and variant in `tops`, and each sum's variants (as
 ;; types), by key: what `show-type` looks into for a function.
-(sig deft-field-types (Fn ((List Top)) (Map String (List CType))))
+(sig deft-field-types (Fn ((List Top)) (Table String (List CType))))
 (defn deft-field-types (tops)
-  (fold (fn (m top) (top-field-types top m)) map.empty tops))
+  (fold (fn (m top) (top-field-types top m)) table.empty tops))
 
-(sig top-field-types (Fn (Top (Map String (List CType))) (Map String (List CType))))
+(sig top-field-types (Fn (Top (Table String (List CType))) (Table String (List CType))))
 (defn top-field-types (top acc)
   (match top
-    ((TDeft module name _ fields) (map.set acc (global-key module name) (field-types fields)))
+    ((TDeft module name _ fields) (table.set acc (global-key module name) (field-types fields)))
     ((TDeftSum module name _ variants)
-      (fold (fn (m v) (map.set m (global-key module (get v name)) (field-types (get v fields))))
-        (map.set acc (global-key module name) (map (fn (v) (TCon module (get v name) empty-list)) variants))
+      (fold (fn (m v) (table.set m (global-key module (get v name)) (field-types (get v fields))))
+        (table.set acc (global-key module name) (map (fn (v) (TCon module (get v name) empty-list)) variants))
         variants))
     (else acc)))
 
@@ -277,8 +279,8 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 ;; A local's Python name, chosen when its scope was entered (bind-locals).
 (sig local-py (Fn (String Int Env) String))
 (defn local-py (name id env)
-  (if (map.has (get env locals) id)
-    (map.at (get env locals) id)
+  (if (table.has (get env locals) id)
+    (table.at (get env locals) id)
     (fail (format "internal error: emit: local {name} has no Python name"))))
 
 ;; Python names for locals bound in a new scope: each its own name, unless that is taken
@@ -289,13 +291,13 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
     (fn (env loc)
       (match loc
         ((Local name id _ _)
-          (if (map.has (get env locals) id)
+          (if (table.has (get env locals) id)
             env
             (let ((base (py-mangle name))
-                  (py (if (map.has (get env taken) base) (format "_cdy_{base}_{id}") base)))
+                  (py (if (table.has (get env taken) base) (format "_cdy_{base}_{id}") base)))
               (assoc env
-                locals (map.set (get env locals) id py)
-                taken (map.set (get env taken) py true)))))
+                locals (table.set (get env locals) id py)
+                taken (table.set (get env taken) py true)))))
         (else env)))
     start
     locs))
@@ -361,7 +363,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 (sig emit-obj (Fn (Expr Env) String))
 (defn emit-obj (obj env)
   (match obj
-    ((Local _ id _ _) (if (map.has (get env narrowed) id) (let (((Tup tmp _fields) (map.at (get env narrowed) id))) tmp) (emit-expr obj env)))
+    ((Local _ id _ _) (if (table.has (get env narrowed) id) (let (((Tup tmp _fields) (table.at (get env narrowed) id))) tmp) (emit-expr obj env)))
     (else (emit-expr obj env))))
 
 ;; A get: of a field with a type variable, on a local narrowed from a generic sum, cast to
@@ -372,7 +374,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
   (let ((text (format "{(emit-obj obj env)}.{(py-mangle field)}")))
     (match obj
       ((Local _ id _ _)
-        (if (and (map.has (get env narrowed) id) (let (((Tup _tmp fields) (map.at (get env narrowed) id))) (contains field fields)))
+        (if (and (table.has (get env narrowed) id) (let (((Tup _tmp fields) (table.at (get env narrowed) id))) (contains field fields)))
           (format "_cdy_cast('{(emit-type t env)}', {text})")
           text))
       (else text))))
@@ -433,8 +435,8 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 ;; into.
 (sig holds-fn (Fn (String Env (List String)) Bool))
 (defn holds-fn (name env seen)
-  (and (map.has (get env fields) name)
-       (any (fn (t) (field-holds-fn t env seen)) (map.at (get env fields) name))))
+  (and (table.has (get env fields) name)
+       (any (fn (t) (field-holds-fn t env seen)) (table.at (get env fields) name))))
 
 (sig field-holds-fn (Fn (CType Env (List String)) Bool))
 (defn field-holds-fn (t env seen)
@@ -641,7 +643,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
         ;; A host type (types.host): its spelling.py entry, by its key.
         ((is-host-key m (global-key m name) env)
           (emit-tcon (global-key m name) (emit-types args env) (get env spellings)))
-        (else (emit-tcon (spelled m name env) (emit-types args env) map.empty))))))
+        (else (emit-tcon (spelled m name env) (emit-types args env) table.empty))))))
 
 ;; Whether the type `key` of the module `m` is a host type (types.host): spelling.py spells
 ;; it by its key, which names its module (`translator.HostFn`), as it does no other type.
@@ -655,7 +657,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 ;; A built-in type's spelling.py entry (kind "type") is its Python text, with `{}` for its
 ;; arguments; `Tup` isn't declared (system.cdy), and a program's own type is its name
 ;; (`spelled`), with no spellings.
-(sig emit-tcon (Fn (String (List String) (Map String (Tup String String String))) String))
+(sig emit-tcon (Fn (String (List String) (Table String (Tup String String String))) String))
 (defn emit-tcon (name args spellings)
   (cond
     ((= (spelling-kind spellings name) "type") (string.replace (spelling-py spellings name) "{}" (comma-join args)))
@@ -681,7 +683,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 (defn emit-stmt (s level env)
   (match s
     ((SRecord m name tvars fields)
-      (let ((checked (check-py-fields (format "deft {(candy-name (global-key m name) env)}") fields map.empty)))
+      (let ((checked (check-py-fields (format "deft {(candy-name (global-key m name) env)}") fields table.empty)))
         (++ "\n"
            (line level
              (format "class {(global-py m name env)}{(type-params tvars)}(_cdy_NamedTuple):"))
@@ -695,7 +697,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
     ((SMatch temp subject cases default)
       (let ((t (emit-expr temp env))
             (val (emit-expr subject env))
-            (generic (map.has (get env generic) (case-key (at cases 0))))
+            (generic (table.has (get env generic) (case-key (at cases 0))))
             (typed (or generic (any (fn (c) (= (case-key c) "")) cases))))
         (++ (line level (if typed (format "{t} = {val}") (format "{t}: object = {val}")))
            (emit-match t cases default (and (not typed) (= (len default) 0)) "if" level env subject 0))))
@@ -801,7 +803,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 ;; and none starts with `_`, which NamedTuple forbids (for now, a leak: B113). `owner` names
 ;; them for the errors ("deft V", or "deft S, variant A"); `seen` maps each Python name so
 ;; far to its field.
-(sig check-py-fields (Fn (String (List (Tup String CType)) (Map String String)) Bool))
+(sig check-py-fields (Fn (String (List (Tup String CType)) (Table String String)) Bool))
 (defn check-py-fields (owner fields start)
   (let ((_seen
           (fold
@@ -809,11 +811,11 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
               (let (((Tup f _t) ft)
                     (py (py-mangle f)))
                 (cond
-                  ((map.has seen py)
-                    (fail (format "{owner}: fields {(map.at seen py)} and {f} are one name in Python ({py})")))
+                  ((table.has seen py)
+                    (fail (format "{owner}: fields {(table.at seen py)} and {f} are one name in Python ({py})")))
                   ((= (string.slice py 0 1) "_")
                     (fail (format "{owner}: field {f} can't start with _ in Python ({py})")))
-                  (else (map.set seen py f)))))
+                  (else (table.set seen py f)))))
             start
             fields)))
     true))
@@ -838,7 +840,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
   (string.join
     (map
       (fn (v)
-        (let ((checked (check-py-fields (format "deft {(candy-name (global-key module sum) env)}, variant {(get v name)}") (get v fields) map.empty))
+        (let ((checked (check-py-fields (format "deft {(candy-name (global-key module sum) env)}, variant {(get v name)}") (get v fields) table.empty))
               (head (format "class {(global-py module (get v name) env)}{(type-params (variant-tvars v tvars))}(_cdy_NamedTuple):"))
               (body (++ (emit-record-fields (get v fields) (+ level 1) env) (eq-methods (+ level 1))))
               (register (register-line module (get v name) tvars (get v fields) level env)))
@@ -919,7 +921,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
                 (simple (List (format "isinstance({at}, {cls})")))
                 (else (List (format "isinstance(({w} := {at}), {cls})")))))
             ((Tup ts bs k2)
-              (emit-sub-pats args (map (fn (f) (format "{w}.{(py-mangle f)}")) fields) temp (map.has (get env generic) (global-key m v)) k1 env)))
+              (emit-sub-pats args (map (fn (f) (format "{w}.{(py-mangle f)}")) fields) temp (table.has (get env generic) (global-key m v)) k1 env)))
         (Tup (++ test ts) bs k2)))
     (else (Tup empty-list empty-list k))))
 
@@ -948,8 +950,8 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
     ((Local _ id _ _)
       (if (= variant "")
         env
-        (let ((fields (if (map.has (get env generic) variant) (map.at (get env generic) variant) empty-list)))
-          (assoc env narrowed (map.set (get env narrowed) id (Tup subj fields))))))
+        (let ((fields (if (table.has (get env generic) variant) (table.at (get env generic) variant) empty-list)))
+          (assoc env narrowed (table.set (get env narrowed) id (Tup subj fields))))))
     (else env)))
 
 (sig emit-stmts (Fn ((List Stmt) Int Env) String))
@@ -983,7 +985,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 (defn emit-func (module name params body t level env)
   (match t
     ((TFn types ret)
-      (let ((inner (bind-locals (++ params (bound-locals body empty-list)) (assoc env locals map.empty)))
+      (let ((inner (bind-locals (++ params (bound-locals body empty-list)) (assoc env locals table.empty)))
             (tvars (type-vars (++ types (List ret)) empty-list))
             (tparams (type-params tvars))
             (args (comma-join (emit-params params types inner empty-list))))

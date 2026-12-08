@@ -12,6 +12,7 @@
 (import seq (Seq))
 (import string ())
 (import map ())
+(import table (Table))
 
 ;; A syntax category: `Name` (a symbol being defined or bound), `ModName` (a module path,
 ;; `lib/util`, a symbol), `Type` (a type), `Pattern` (a name or a pattern), `Expr` (an
@@ -116,13 +117,13 @@
 
 ;; Each special form's shape, as special.cdy (its forms, `decls`) declares it, by name; a
 ;; special form declared with no shape has none.
-(sig declared-shapes (Fn ((Seq Node)) (Map String (List Syntax))))
+(sig declared-shapes (Fn ((Seq Node)) (Table String (List Syntax))))
 (defn declared-shapes (decls)
   (seq.fold
     (fn (acc form)
       (let ((items (node.items form)))
         (if (and (= (seq.len items) 3) (= (node.name (seq.at items 0)) "special"))
-          (map.set acc (node.name (seq.at items 1)) (read-shape (seq.at items 2) (pos-text (node.pos form))))
+          (table.set acc (node.name (seq.at items 1)) (read-shape (seq.at items 2) (pos-text (node.pos form))))
           acc)))
-    map.empty
+    table.empty
     decls))
