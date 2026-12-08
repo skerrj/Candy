@@ -123,6 +123,7 @@ translator (Question 2), so a host runs no interpreter to translate.
    tree's boundary (`doc/hl_rqmt/kernel_tree.md`, "Where `Seq` stops"): Core's lists
    (a call's `Expr`s, patterns, a type's arguments), the shapes (`Syntax`) and the
    tables' lists of names, so that the exit test's second condition holds.
+   *HLD: `kernel_structures.md`* (accepted 2026-12-07, branch `kernel-structures`).
 3. **The syntax language and rule extensions:** a shape and a pattern on the left, a
    template on the right (Scheme's `syntax-rules`, Rust's `macro_rules!`; [[B257]]'s
    *pattern macros*), each rule compiled into the translator as a function; `cond`,

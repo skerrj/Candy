@@ -1,0 +1,17 @@
+# B305: kernel-structures step 4: the lists
+
+kind: task
+state: open
+priority: normal
+found: kernel-structures, 2026-12-07
+fixed:
+where: `src/cdy/core.cdy`, `src/cdy/check.cdy`, `src/cdy/elaborate.cdy`, `src/cdy/lower.cdy`, `src/cdy/py_emit.cdy`, `src/cdy/read.cdy`, `tst/`
+refs: 
+
+Step 4 of `doc/hl_rqmt/kernel_structures.md`: Core's and the later passes' `List`s onto
+`Seq`, a commit a pass; the reader building each group once;
+`test_kernel_uses_no_library`.
+
+## Notes
+
+- 2026-12-07, Claude: filed on the HLD's acceptance (the owner, 2026-12-07).
