@@ -1403,14 +1403,20 @@
 
 ;; `t`, a sig's type in the declaration module `stem`, with each type that module declares
 ;; (in `acc`, by builtin-key) named as its own: `(TCon "translator" "HostFn" ())`, as an
-;; importer's `HostFn` is (rename-type).
+;; importer's `HostFn` is (rename-type); and a type another declaration module declares,
+;; written qualified (`seq.Seq`), named as that module's.
 (sig own-types (Fn (CType String (Map String Builtin)) CType))
 (defn own-types (t stem acc)
   (match t
     ((TCon m n args)
       (let ((key (builtin-key stem n))
-            (own (and (= m SYSTEM) (!= stem SYSTEM) (is-builtin-type key acc))))
-        (TCon (if own stem m) n (map (fn (a) (own-types a stem acc)) args))))
+            (own (and (= m SYSTEM) (!= stem SYSTEM) (is-builtin-type key acc)))
+            (parts (string.split n "."))
+            (other (and (= m SYSTEM) (has-dot n) (= (len parts) 2)))
+            (owned-args (map (fn (a) (own-types a stem acc)) args)))
+        (cond
+          (other (TCon (at parts 0) (at parts 1) owned-args))
+          (else (TCon (if own stem m) n owned-args)))))
     ((TFn ps r) (TFn (map (fn (p) (own-types p stem acc)) ps) (own-types r stem acc)))
     (else t)))
 

@@ -166,6 +166,30 @@ after is the translator's own code, an ordinary step.
    order of `keys` kept; a test of each operation, and of a thousand sets keeping the old
    maps; measured against `map_set` (a set, an `at`, a copy kept); counted in
    `doc/porting.md`.
+   *Done. As built:* `src/cdy/table.cdy`, `(deft (Table k v))` and nine operations
+   (`empty`, `at`, `has`, `set`, `update`, `keys`, `values`, `from`, `size`), `keys` and
+   `values` a `seq.Seq`. On Python a new runtime module, `cdy_rt/kernel.py` (the
+   kernel's structures, standard library only; `primitives.py` would have passed
+   pylint's 1000 lines), which generated code imports too (`PY_IMPORTS`); spelled by
+   `spelling.py`'s `TABLE` (`kernel(...)`, `KERNEL_MODULE`). Like `seq`'s, its
+   built-ins are the translator's: out of the interpreter's table and
+   `library.builtins`' index.
+   - **Small tables a dict:** up to `SMALL` (8) keys a table is a dict copied whole,
+     past that a HAMT (a 32-way bitmap node a level, a `_Collision` for equal hashes),
+     each entry `(key, value, order)`, so `keys` keeps the order first set. Measured
+     (every version kept, as the checker's levels keep them): 10,000 sets 0.19 s and
+     10 MB against `map_set`'s 0.65 s and 1.3 GB; 1000, 13 ms and 0.8 MB against 7 ms
+     and 14 MB. A small table's set 320 ns against a dict copy's 200; a trie's read
+     about 300 ns against a dict's 23 (a small table's, a dict's). The reads are the
+     cost to watch in step 2's build.
+   - *Found and fixed:* a declaration module couldn't name another's type: `own-types`
+     (`core.cdy`) made any name not its own a `system` type, so `table.cdy`'s `(Seq k)`
+     wasn't `seq`'s. Now a qualified name, `seq.Seq`, is that module's type, and
+     `table.cdy` writes it so (a declaration file has no imports).
+   - Tests (`test_kernel.py`): each operation through T1; a thousand sets, each version
+     kept and unchanged; collisions; a missing key's panic. `doc/porting.md`: `table`'s
+     paragraph, its 9 built-ins and type, the spellings 136, `kernel.py`'s 8 functions
+     (a new row). Bootstrap: the library copied beside `bin` first; `bin` rebuilt.
 2. **[[B303]] The checker's tables:** `Ctx` and `St` onto `table`. The 1000, 2000 and 5000
    `cond`s measured again; a test that memory grows linearly (the peak at 2000 at most
    about twice 1000's), beside `test_deep_programs`.

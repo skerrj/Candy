@@ -51,7 +51,7 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
 
 ;; The modules every generated file imports: those spelling.py's spellings refer to.
 (sig PY_IMPORTS (List String))
-(def PY_IMPORTS (List "math" "cdy_rt.spelling" "cdy_rt.primitives"))
+(def PY_IMPORTS (List "math" "cdy_rt.spelling" "cdy_rt.primitives" "cdy_rt.kernel"))
 
 ;; The names `names` as a set (each mapped to true).
 (sig name-set (Fn ((List String)) (Map String Bool)))

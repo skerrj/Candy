@@ -108,7 +108,12 @@ import, declares what the translator needs from the host it runs on:
 `doc/hl_rqmt/kernel_tree.md`): a host type, `Seq`, for a node's children and the front
 end's lists of nodes, and the list's operations on it (`seq.len`, `seq.map` and the rest),
 apart from the library's `List` so either can change alone. On Python a tuple, spelled as
-the list's primitives.
+the list's primitives. `table.cdy` declares the kernel's map (since `kernel-structures`,
+`doc/hl_rqmt/kernel_structures.md`): a host type, `Table`, for the translator's tables,
+and the map's operations on it, persistent (`set` gives a new table sharing all but a
+path with the old one); on Python a hash array mapped trie, `cdy_rt/kernel.py`, the
+kernel's structures apart from the runtime's `primitives.py`, which generated code
+imports too.
 
 The library is read at run time from beside the translator (`bin/py/*.cdy`), *lasting*.
 The interpreter needs nothing more: its table (`src/cdy/interp_builtins.cdy`) is Candy,
@@ -163,9 +168,12 @@ Each part's size, as the files declare it today (`test_porting_counts` checks ea
 | `translator` types | 1 |
 | `seq` built-ins | 19 |
 | `seq` types | 1 |
+| `table` built-ins | 9 |
+| `table` types | 1 |
 | Core expressions | 15 |
 | Core patterns | 5 |
 | Core top-level forms | 8 |
-| Python spellings (`spelling.py`) | 126 |
+| Python spellings (`spelling.py`) | 136 |
 | Python runtime functions (`primitives.py`) | 121 |
+| Python kernel functions (`kernel.py`) | 8 |
 | interpreter table (`interp_builtins.cdy`) | 77 |

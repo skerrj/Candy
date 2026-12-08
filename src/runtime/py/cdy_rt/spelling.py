@@ -28,6 +28,7 @@ from typing import Literal, NamedTuple
 # ``PRIMITIVES_MODULE`` holds the primitives (``primitives.py``); ``SPELLING_MODULE`` is
 # this module, which the translator needs for ``spellings``.
 PRIMITIVES_MODULE = "cdy_rt.primitives"
+KERNEL_MODULE = "cdy_rt.kernel"
 SPELLING_MODULE = "cdy_rt.spelling"
 
 # How the translator renders a symbol:
@@ -64,6 +65,11 @@ def call(py: str) -> Spelling:
 def primitive(name: str) -> Spelling:
     """An entry for a call to a primitive in ``primitives.py``."""
     return call(f"{PRIMITIVES_MODULE}.{name}")
+
+
+def kernel(name: str) -> Spelling:
+    """An entry for a call to a function of the kernel's, in ``kernel.py``."""
+    return call(f"{KERNEL_MODULE}.{name}")
 
 
 def value(py: str) -> Spelling:
@@ -259,6 +265,21 @@ SEQ: Spellings = {
     "seq.find-index": primitive("list_find_index"),
 }
 
+# The kernel's map (table.cdy, doc/hl_rqmt/kernel_structures.md): a persistent table,
+# the Python host's in kernel.py.
+TABLE: Spellings = {
+    "table.Table": type_(f"{KERNEL_MODULE}.Table[{{}}]"),
+    "table.empty": value(f"{KERNEL_MODULE}.TABLE_EMPTY"),
+    "table.at": kernel("table_at"),
+    "table.has": kernel("table_has"),
+    "table.set": kernel("table_set"),
+    "table.update": kernel("table_update"),
+    "table.keys": kernel("table_keys"),
+    "table.values": kernel("table_values"),
+    "table.from": kernel("table_from"),
+    "table.size": kernel("table_size"),
+}
+
 INFRA: Spellings = {
     "fail": primitive("fail"),
 }
@@ -273,6 +294,7 @@ SPELLINGS: Spellings = MappingProxyType(
         **STRING,
         **TRANSLATOR,
         **SEQ,
+        **TABLE,
         **MACRO,
         **INFRA,
     }

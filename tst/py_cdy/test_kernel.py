@@ -7,6 +7,10 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
+import pytest
+
+from cdy_rt import kernel
+from cdy_rt.primitives import CandyFail
 from self_host import candy, translate_with
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -116,3 +120,72 @@ def test_front_end_reads_nodes() -> None:
         if "form.Form" in line
     ]
     assert sorted(set(bridge)) == ["cdyc", "core", "expand"]
+
+
+TABLE_PROGRAM = """\
+(import table (Table))
+(import seq ())
+(sig t (Table String Int))
+(def t (table.from (seq.from (List (Tup "b" 2) (Tup "a" 1) (Tup "b" 3)))))
+(sig u (table.Table String Int))
+(def u (table.set (table.set t "c" 4) "b" 5))
+(put (table.size t) (table.at t "b") (table.has t "a") (table.has t "z"))
+(put (seq.to-list (table.keys u)) (seq.to-list (table.values u)) (table.at t "b"))
+(put (table.at (table.update u "a" (fn (x) (* x 10))) "a") (table.size table.empty))
+"""
+
+TABLE_OUTPUT = """\
+2 3 true false
+(List "b" "a" "c") (List 5 1 4) 3
+10 0
+"""
+
+
+def test_table(t1: ModuleType, tmp_path: Path) -> None:
+    """``table``, the kernel's map (kernel_structures.md, step 1): each operation, the
+    keys in the order first set, an old table unchanged by a set."""
+    done = run(translate_with(t1, TABLE_PROGRAM), tmp_path, "table")
+    assert (done.returncode, done.stdout) == (0, TABLE_OUTPUT), done.stderr
+
+
+class Clash:
+    """A key whose hash is every other's: the trie's collisions."""
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    def __hash__(self) -> int:
+        return 7
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, Clash) and other.name == self.name
+
+
+def test_table_keeps_every_version() -> None:
+    """A thousand sets, each table kept: each still has what it had."""
+    versions = [kernel.TABLE_EMPTY]
+    for i in range(1000):
+        versions.append(kernel.table_set(versions[-1], f"k{i}", i))
+    for n, t in enumerate(versions):
+        assert kernel.table_size(t) == n
+        assert kernel.table_keys(t) == tuple(f"k{i}" for i in range(n))
+        assert all(kernel.table_at(t, f"k{i}") == i for i in range(0, n, 37))
+        assert not kernel.table_has(t, f"k{n}")
+    replaced = kernel.table_set(versions[-1], "k5", -5)
+    assert kernel.table_at(replaced, "k5") == -5 and kernel.table_at(versions[-1], "k5") == 5
+    assert kernel.table_keys(replaced) == kernel.table_keys(versions[-1])
+
+
+def test_table_collisions() -> None:
+    t: kernel.Table[Clash, int] = kernel.table_from(
+        [(Clash("a"), 1), (Clash("b"), 2), (Clash("c"), 3)]
+    )
+    t2 = kernel.table_set(t, Clash("b"), 20)
+    assert [k.name for k in kernel.table_keys(t2)] == ["a", "b", "c"]
+    assert kernel.table_values(t2) == (1, 20, 3) and kernel.table_values(t) == (1, 2, 3)
+    assert kernel.table_has(t, Clash("c")) and not kernel.table_has(t, Clash("d"))
+
+
+def test_table_at_missing() -> None:
+    with pytest.raises(CandyFail, match='^table.at: no key "x"$'):
+        kernel.table_at(kernel.TABLE_EMPTY, "x")

@@ -55,7 +55,7 @@ By kind, then priority.
 
 | Item | | Kind | State | Priority |
 |---|---|---|---|---|
-| [B302](B302-kernel-structures-table.md) | kernel-structures step 1: table | task | open | normal |
+| [B302](B302-kernel-structures-table.md) | kernel-structures step 1: table | task | review | normal |
 | [B303](B303-kernel-structures-the-checker-s-tables.md) | kernel-structures step 2: the checker's tables | task | open | normal |
 | [B304](B304-kernel-structures-the-other-tables.md) | kernel-structures step 3: the other tables | task | open | normal |
 | [B305](B305-kernel-structures-the-lists.md) | kernel-structures step 4: the lists | task | open | normal |
