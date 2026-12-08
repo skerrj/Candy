@@ -62,8 +62,9 @@ persistent, so a `set` no longer copies the whole table; its lists move onto the
   go in branch 4; this branch measures the time and leaves the target to the epic's end.
 - **The interpreter and the tools** (`interp.cdy`, `interp_builtins.cdy`,
   `interp_macros.cdy`, `spec_runner.cdy`): they run programs, and their values model the
-  library's `List` and `Map`, so those stay theirs (Question 4; [[B308]], what that
-  costs and when to decide again).
+  library's `List` and `Map`, so those stay theirs (Question 4). The kernel will come
+  with its own interpreter, on its structures (the owner, 2026-12-08; `byot.md`); till
+  then today's keeps the library's ([[B308]]).
 - **[[B300]]** (a file's last comments dropped), the kinds' names ([[B293]], branch 3).
 
 ## Proposal

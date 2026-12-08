@@ -188,6 +188,10 @@ Not in its scope; noted for what BYOT makes possible (the owner, 2026-12-06):
   types, on the kernel's tree and positions.
 - **A formatter**, the kernel's tree written back as source, its comments kept.
 - **A REPL**, the interpreter loading a kernel and an extension set.
+- **The kernel's own interpreter** (the owner, 2026-12-08): the kernel will come with
+  an interpreter of its own, on the kernel's structures (`table`, `Seq`), for running
+  programs and a REPL, not for translating (exit test 5 stands). Until then today's
+  interpreter keeps the library's `List` and `Map` ([[B308]]).
 - **A translator packaged:** today one is its directory (`bin/py/`, the library beside
   it); one built from a definition needs a form someone else can build or use.
 - **Versions:** a kernel and extension sets that others depend on are the first thing
