@@ -1,7 +1,7 @@
 # B301: A name bound in a pattern can't be an import's unlisted name
 
 kind: defect
-state: review
+state: done
 priority: low
 found: kernel-tree step 2, 2026-12-07
 fixed: kernel-tree, 2026-12-07
@@ -26,3 +26,4 @@ The repro is in `spec/10-programs.md` now, after [[programs.shadowing]]'s exampl
 - 2026-12-07, Claude: fixed in `kernel-tree` step 3, which binds `items`, `name` and
   `pos` in patterns, names `node` defines: `is-binding-name` (`core.cdy`), a lower-case
   unqualified name in a pattern a binding. Its own bootstrap step, `bin` first.
+- 2026-12-07, the owner: ticked in review.

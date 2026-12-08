@@ -18,7 +18,6 @@ By kind, then priority.
 | [B9](B9-nil-redefinable.md) | `nil` can be defined | defect | open | low |
 | [B13](B13-long-cond-value.md) | A `cond` of about 200 clauses, used as a value, doesn't compile | defect | open | low |
 | [B131](B131-errors-without-position.md) | Python-name errors have no position, and a format hole's column can be off | defect | open | low |
-| [B301](B301-pattern-name-unlisted.md) | A name bound in a pattern can't be an import's unlisted name | defect | review | low |
 
 ### leak
 
@@ -56,10 +55,6 @@ By kind, then priority.
 
 | Item | | Kind | State | Priority |
 |---|---|---|---|---|
-| [B296](B296-kernel-tree-seq.md) | kernel-tree step 1: `seq` | task | review | normal |
-| [B297](B297-kernel-tree-node.md) | kernel-tree step 2: `node` and the reader | task | review | normal |
-| [B298](B298-kernel-tree-front-end.md) | kernel-tree step 3: the front end onto `Node` and `Seq` | task | review | normal |
-| [B299](B299-kernel-tree-docs.md) | kernel-tree step 4: docs | task | review | normal |
 | [B1](B1-markdown-injection.md) | Highlight `candy` fences in Markdown, in the VS Code extension | task | open | low |
 
 ### idea
@@ -135,12 +130,11 @@ The open items, by the ids in their refs (spec rules, and sections of other docs
 - [macros.times](../spec/50-macros.md#macros.times): [B257](B257-macros-refactor.md)
 - [match.exhaustive](../spec/30-match.md#match.exhaustive): [B56](B56-match-temporary.md)
 - [match.form](../spec/30-match.md#match.form): [B56](B56-match-temporary.md), [B55](B55-match-isinstance.md)
-- [match.patterns](../spec/30-match.md#match.patterns): [B269](B269-kernel-syntax-extensions.md), [B301](B301-pattern-name-unlisted.md)
+- [match.patterns](../spec/30-match.md#match.patterns): [B269](B269-kernel-syntax-extensions.md)
 - [match.sum-types](../spec/30-match.md#match.sum-types): [B29](B29-records-are-tuples.md), [B136](B136-patterns-without-every-field.md)
-- [programs.import](../spec/10-programs.md#programs.import): [B108](B108-flat-builtins.md), [B187](B187-alias.md), [B256](B256-macro-file-or-module.md), [B301](B301-pattern-name-unlisted.md)
+- [programs.import](../spec/10-programs.md#programs.import): [B108](B108-flat-builtins.md), [B187](B187-alias.md), [B256](B256-macro-file-or-module.md)
 - [programs.prelude](../spec/10-programs.md#programs.prelude): [B68](B68-whole-prelude.md)
 - [programs.qualified](../spec/10-programs.md#programs.qualified): [B195](B195-field-syntax-dot.md)
-- [programs.shadowing](../spec/10-programs.md#programs.shadowing): [B301](B301-pattern-name-unlisted.md)
 - [syntax.comments](../spec/00-syntax.md#syntax.comments): [B94](B94-doc-strings.md)
 - [syntax.literals](../spec/00-syntax.md#syntax.literals): [B9](B9-nil-redefinable.md)
 - [syntax.names](../spec/00-syntax.md#syntax.names): [B195](B195-field-syntax-dot.md)
@@ -394,3 +388,8 @@ The open items, by the ids in their refs (spec rules, and sections of other docs
 | [B289](B289-translator-depth-trig.md) | translator-depth step 1: trigonometry at infinity | task | done | normal |
 | [B290](B290-translator-depth-deeply.md) | translator-depth step 2: a deep stack for the translator | task | done | normal |
 | [B291](B291-translator-depth-docs.md) | translator-depth step 3: docs | task | done | normal |
+| [B296](B296-kernel-tree-seq.md) | kernel-tree step 1: `seq` | task | done | normal |
+| [B297](B297-kernel-tree-node.md) | kernel-tree step 2: `node` and the reader | task | done | normal |
+| [B298](B298-kernel-tree-front-end.md) | kernel-tree step 3: the front end onto `Node` and `Seq` | task | done | normal |
+| [B299](B299-kernel-tree-docs.md) | kernel-tree step 4: docs | task | done | normal |
+| [B301](B301-pattern-name-unlisted.md) | A name bound in a pattern can't be an import's unlisted name | defect | done | low |

@@ -1,10 +1,10 @@
 # B298: kernel-tree step 3: the front end onto `Node` and `Seq`
 
 kind: task
-state: review
+state: done
 priority: normal
 found: kernel-tree, 2026-12-07
-fixed:
+fixed: kernel-tree, 2026-12-07
 where: `src/cdy/syntax.cdy`, `src/cdy/include.cdy`, `src/cdy/expand.cdy`, `src/cdy/core.cdy`, `src/cdy/interp_macros.cdy`, `src/cdy/cdyc.cdy`, `src/cdy/spec_runner.cdy`
 refs: 
 
@@ -19,3 +19,4 @@ in the front end, checked by a test.
   `core.cdy` on `Node` binds `items`, `name` and `pos` in patterns, which `node` defines.
 - 2026-12-07, Claude: done: the front end on `Node` and `Seq`, the bridge at
   `expand-call`; `seq.concat` added; `test_front_end_reads_nodes`.
+- 2026-12-07, the owner: ticked in review.
