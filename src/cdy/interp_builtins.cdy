@@ -32,13 +32,14 @@
       ((> (len extra) 0) (fail (format "internal error: interp: a built-in nothing declares: {stray}"))))))
 
 ;; Whether the interpreter must have the built-in `b`: a function or value a declaration
-;; module declares, but not `translator`'s, which only the translator needs; nor `nil`,
+;; module declares, but not `translator`'s or `seq`'s, which only the translator needs
+;; (no program it runs sees a node; macro code sees Forms); nor `nil`,
 ;; `empty-list`, `map.empty`, `math.PI`, `math.INF` and `math.NAN`, values interp.cdy's
 ;; prim-value gives.
 (sig is-interpreted (Fn (Builtin) Bool))
 (defn is-interpreted (b)
   (match b
-    ((Typed t m) (and (!= m "translator") (is-function t)))
+    ((Typed t m) (and (!= m "translator") (!= m "seq") (is-function t)))
     (else false)))
 
 (sig is-function (Fn (CType) Bool))

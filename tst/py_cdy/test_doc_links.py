@@ -162,9 +162,9 @@ def declared_builtins() -> tuple[str, ...]:
     """The built-ins the language's declaration modules declare, as a program names them:
     ``system``'s by their own names, another module's qualified (``string.len``). The
     declaration modules are those the runtime's spellings name (``include.cdy``,
-    ``declaration-modules``); ``translator``'s aren't the language's: ``translator.cdy``'s
-    comments specify them."""
-    modules = sorted({key.split(".")[0] for key in SPELLINGS if "." in key} - {"translator"})
+    ``declaration-modules``); ``translator``'s and ``seq``'s aren't the language's, but the
+    translator's: their files' comments specify them."""
+    modules = sorted({key.split(".")[0] for key in SPELLINGS if "." in key} - {"translator", "seq"})
     lib = ROOT / "src/cdy"
     return builtin_names((lib / "system.cdy").read_text(encoding="utf-8")) + tuple(
         f"{m}.{name}"
@@ -268,7 +268,7 @@ def variants(alias: typing.TypeAliasType) -> int:
 def porting_counts(t1: ModuleType) -> dict[str, int]:
     """Each row of ``doc/porting.md``'s counts, as the files have it."""
     system, math, string, map_ = (declared(m) for m in ("system", "math", "string", "map"))
-    translator = declared("translator")
+    translator, seq = declared("translator"), declared("seq")
     special = (CDY / "special.cdy").read_text(encoding="utf-8")
     functions = [
         f
@@ -285,6 +285,8 @@ def porting_counts(t1: ModuleType) -> dict[str, int]:
         "`map` built-ins": map_[0],
         "`translator` built-ins": translator[0],
         "`translator` types": translator[1],
+        "`seq` built-ins": seq[0],
+        "`seq` types": seq[1],
         "Core expressions": variants(t1.core__Expr),
         "Core patterns": variants(t1.core__Pat),
         "Core top-level forms": variants(t1.core__Top),

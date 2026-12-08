@@ -1,0 +1,44 @@
+;;; Seq: the kernel's sequence (doc/hl_rqmt/kernel_tree.md; the BYOT epic,
+;;; doc/hl_rqmt/byot.md): a node's children and the front end's lists of nodes, a type
+;;; apart from the library's List, so that either can change without the other. A
+;;; declaration module, as translator.cdy is: its bodiless sigs are built-ins the host
+;;; gives (spelling.py's `seq.` entries; on Python a Seq is a tuple, as a List is, for
+;;; now: branch 2 of the epic makes it a persistent vector). Only the translator and its
+;;; tools import it, by convention with no names unqualified, `(import seq ())`, and
+;;; write `seq.len`. Its operations are the list's, named the same, taking a Seq.
+;;; This file is read as it is, so it can't use macros.
+
+(deft (Seq a))
+
+;; --- making one ---
+(sig empty (Seq a))
+;; The items of `xs`, a list, as a Seq: where the front end meets a list.
+(sig from (Fn ((List a)) (Seq a)))
+;; The items of `xs`, a Seq, as a list: where the front end hands one to the library or
+;; to Core, which keep the library's List.
+(sig to-list (Fn ((Seq a)) (List a)))
+;; `a`'s items, then `b`'s.
+(sig append (Fn ((Seq a) (Seq a)) (Seq a)))
+;; Each of `xss`' items, in order.
+(sig concat (Fn ((Seq (Seq a))) (Seq a)))
+
+;; --- reading one ---
+(sig len (Fn ((Seq a)) Int))
+;; The item at `i`, counting from 0; past the end a panic, as the list's `at` is.
+(sig at (Fn ((Seq a) Int) a))
+;; The items from `start` up to `end`.
+(sig slice (Fn ((Seq a) Int Int) (Seq a)))
+(sig take (Fn (Int (Seq a)) (Seq a)))
+(sig drop (Fn (Int (Seq a)) (Seq a)))
+(sig reverse (Fn ((Seq a)) (Seq a)))
+(sig zip (Fn ((Seq a) (Seq b)) (Seq (Tup a b))))
+
+;; --- with a function, each item in order ---
+(sig map (Fn ((Fn (a) b) (Seq a)) (Seq b)))
+(sig filter (Fn ((Fn (a) Bool) (Seq a)) (Seq a)))
+(sig fold (Fn ((Fn (b a) b) b (Seq a)) b))
+(sig map-acc (Fn ((Fn (s a) (Tup s b)) s (Seq a)) (Tup s (Seq b))))
+(sig any (Fn ((Fn (a) Bool) (Seq a)) Bool))
+(sig all (Fn ((Fn (a) Bool) (Seq a)) Bool))
+;; The index of the first item `f` is true of, or -1.
+(sig find-index (Fn ((Fn (a) Bool) (Seq a)) Int))

@@ -208,7 +208,7 @@ FORMS = '(f (1 2l 3b 1.5f 2.5) "s" \\x true)\n(g)\n'
 
 
 def test_forms_cross_to_the_interpreter_and_back(t1: ModuleType) -> None:
-    forms = t1.read__read_source("t.cdy", FORMS)
+    forms = [t1.node__to_form(n) for n in t1.read__read_nodes("t.cdy", FORMS)]
     assert len(forms) == 2
     for form in forms:
         value = t1.interp_macros__form_value("form", form)

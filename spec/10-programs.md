@@ -143,6 +143,18 @@ implicitly ([[macros.macro-code]]).
 99 5 (List 2) 0
 ```
 
+A name a pattern binds is a local too, though an import leaves it qualified-only: a
+variant's or record's name is Capitalised, so a lower-case name in a pattern is always
+one it binds ([[match.patterns]]; [[B301]]).
+
+```candy run
+(import string ())
+(put (let (((Tup trim n) (Tup 1 2))) (+ trim n)))
+```
+```expect
+3
+```
+
 <a id="programs.def-order"></a>
 **Definition order:** a `def`'s initial value and a top-level expression run when the
 program starts, so each top-level name they use must be defined before them: a value

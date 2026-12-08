@@ -6,7 +6,9 @@
 ;;; Run it to translate a file: python bin/py/cdy_translator.py FILE.cdy [OUT.py] (`main`,
 ;;; at the end); or, with --interpret, to run one on the interpreter (interp.cdy).
 
-(import form)
+(import form (NOWHERE Macro gensym))
+(import node (Node Sym Group Txt IntLit LongLit ByteLit FloatLit DoubleLit CharLit BoolLit))
+(import seq (Seq))
 (import read)
 (import include)
 (import core)
@@ -64,11 +66,11 @@
 (sig macro-base (Fn ((Map String Builtin)) MacroBase))
 (defn macro-base (builtins)
   (let ((prelude-path (library-path "prelude.cdy"))
-        (prelude-forms (expand-all (read-source prelude-path (slurp prelude-path)) map.empty))
+        (prelude-forms (expand-all (read-nodes prelude-path (slurp prelude-path)) map.empty))
         (prelude-exports (module-exports prelude-forms "prelude"))
         (translator (declaration-exports "translator"))
         (form-path (library-path "form.cdy"))
-        (form-forms (expand-all (filter (fn (f) (not (is-import f))) (read-source form-path (slurp form-path))) map.empty))
+        (form-forms (expand-all (seq.filter (fn (f) (not (is-import f))) (read-nodes form-path (slurp form-path))) map.empty))
         (form-exports (module-exports form-forms "form")))
     (MacroBase
       (macro-imports form-exports translator)
@@ -89,7 +91,7 @@
 ;; What the library's declaration module `name` declares, its built-ins.
 (sig declaration-exports (Fn (String) Exports))
 (defn declaration-exports (name)
-  (let ((path (library-path (++ name ".cdy")))) (declared-exports (read-source path (slurp path)) name)))
+  (let ((path (library-path (++ name ".cdy")))) (declared-exports (read-nodes path (slurp path)) name)))
 
 ;; What macro code imports implicitly, besides the prelude, as a program does: form
 ;; (`Form`, its helpers, `gensym`), unqualified; translator, the library's (`gensym`
@@ -101,7 +103,7 @@
   (List
     (Import form NOWHERE None)
     (Import translator NOWHERE None)
-    (Import (declaration-exports "string") NOWHERE (Some empty-list))))
+    (Import (declaration-exports "string") NOWHERE (Some seq.empty))))
 
 ;; How a macro file is loaded (expand.cdy's Expander, `load-file`), with `builtins` and the
 ;; macro world's `base`: read as a program is (expand.cdy, run-module), its imports real,
@@ -119,11 +121,11 @@
   (fn (path ex loading)
     (let ((key (path-resolve path))
           (base-seen (keys-seen (get base modules) map.empty))
-          (p (run-module key (read-source path (slurp path)) (path-dir path) empty-list true loading (Reading empty-list base-seen ex)))
+          (p (run-module key (read-nodes path (slurp path)) (path-dir path) empty-list true loading (Reading empty-list base-seen ex)))
           (ready (get (get p r) done))
           (ex2 (get (get p r) ex))
           (builtins-checked (unique-names (get p defs) builtins map.empty))
-          (forms (++ (get p kept) (macro-program (get p defs) builtins)))
+          (forms (seq.append (get p kept) (macro-program (get p defs) builtins)))
           (files (get (get p imported) files))
           (deps (add-loaded (concat (map (fn (f) (get f modules)) files)) empty-list))
           (by-key (loaded-exports (++ (get base modules) deps) (exports-by-key ready)))
@@ -185,7 +187,7 @@
 ;; giving the function each defn is, by its name. The file's run-time names (`run-time`)
 ;; are names macro code can't call, each with its error (core.cdy's RUN_TIME).
 (sig load-own-macros
-  (Fn ((Map String Builtin) MacroBase) (Fn ((List Form) (List MacroFile) (List String)) (Fn (String) (Fn ((List Form)) Form)))))
+  (Fn ((Map String Builtin) MacroBase) (Fn ((Seq Node) (List MacroFile) (List String)) (Fn (String) (Fn ((List form.Form)) form.Form)))))
 (defn load-own-macros (builtins base)
   (fn (forms files run-time)
     (let ((deps (add-loaded (concat (map (fn (f) (get f modules)) files)) empty-list))
@@ -207,7 +209,7 @@
 ;; program is (check.cdy; doc/hl_rqmt/host_macros.md, "What checking macro code checks")
 ;; and loaded on the interpreter (interp_macros.cdy): the function each of its defns is, by
 ;; its key (global-key).
-(sig load-macro-tops (Fn ((Map String Builtin) (List Loaded) (List Top)) (Fn (String) (Fn ((List Form)) Form))))
+(sig load-macro-tops (Fn ((Map String Builtin) (List Loaded) (List Top)) (Fn (String) (Fn ((List form.Form)) form.Form))))
 (defn load-macro-tops (builtins loaded tops)
   (macro-runner (elaborate (type-check (++ (concat (map (fn (l) (get l tops)) loaded)) tops) builtins))))
 

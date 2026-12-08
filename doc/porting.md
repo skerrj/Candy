@@ -104,6 +104,12 @@ import, declares what the translator needs from the host it runs on:
 | `target-check` | the target's checker on what was written (section 3) |
 | `deeply` | the translator's passes on a deep stack, a program may nest far deeper than it may call ([[B288]]) |
 
+`seq.cdy`, a declaration module too, declares the kernel's sequence (since `kernel-tree`,
+`doc/hl_rqmt/kernel_tree.md`): a host type, `Seq`, for a node's children and the front
+end's lists of nodes, and the list's operations on it (`seq.len`, `seq.map` and the rest),
+apart from the library's `List` so either can change alone. On Python a tuple, spelled as
+the list's primitives.
+
 The library is read at run time from beside the translator (`bin/py/*.cdy`), *lasting*.
 The interpreter needs nothing more: its table (`src/cdy/interp_builtins.cdy`) is Candy,
 handing each built-in to the host's of the same name; it runs `fresh-name` too, for
@@ -155,9 +161,11 @@ Each part's size, as the files declare it today (`test_porting_counts` checks ea
 | `map` built-ins | 7 |
 | `translator` built-ins | 10 |
 | `translator` types | 1 |
+| `seq` built-ins | 19 |
+| `seq` types | 1 |
 | Core expressions | 15 |
 | Core patterns | 5 |
 | Core top-level forms | 8 |
-| Python spellings (`spelling.py`) | 106 |
+| Python spellings (`spelling.py`) | 126 |
 | Python runtime functions (`primitives.py`) | 121 |
 | interpreter table (`interp_builtins.cdy`) | 77 |

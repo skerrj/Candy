@@ -7,7 +7,9 @@
 ;;; expanding and including as one loop (read-program; doc/hl_rqmt/macros_2.md, "One
 ;;; loop"); this file finds what an import names, and the library.
 
-(import form)
+(import form (Pos NOWHERE pos-text))
+(import node (Node Sym Group Txt IntLit LongLit ByteLit FloatLit DoubleLit CharLit BoolLit))
+(import seq (Seq))
 (import read)
 (import syntax)
 (import translator)
@@ -19,11 +21,11 @@
 ;; A module: its file (as the user would write the path; "" for text that isn't from a
 ;; file), its key (the absolute path), its stem, its forms without its imports, and what it
 ;; imports.
-(deft Module ((path String) (key String) (stem String) (forms (List Form)) (imports (List Imp))))
+(deft Module ((path String) (key String) (stem String) (forms (Seq Node)) (imports (List Imp))))
 
 ;; An import: the imported module's key, where the import is, and the names it lists, if
 ;; it lists any (`(import m (a b))`), to make only those unqualified.
-(deft Imp ((key String) (pos Pos) (only (Maybe (List Form)))))
+(deft Imp ((key String) (pos Pos) (only (Maybe (Seq Node)))))
 
 ;; The prelude, as an import of the module `key`, unless it is the prelude or a declaration
 ;; module.
@@ -36,7 +38,7 @@
 ;; The library's directory: the translator's own (bin/py/; py_cdy/self_host.py copies the
 ;; library there).
 (sig library-dir (Fn (Unit) String))
-(defn library-dir (_) (module-dir (host-fn sym-name)))
+(defn library-dir (_) (module-dir (host-fn node.name)))
 
 ;; The path of the library file `name` (form.cdy, special.cdy, system.cdy, the prelude and
 ;; its macros), which is kept next to the translator.
@@ -71,39 +73,39 @@
 
 ;; (import-macros name) as (import-macros "path"), with `name.cdy` found in directory
 ;; `dir`; any other form as it is.
-(sig macro-import (Fn (Form String) Form))
+(sig macro-import (Fn (Node String) Node))
 (defn macro-import (form dir)
-  (let ((items (list-items form))
-        (pos (form-pos form)))
+  (let ((items (node.items form))
+        (pos (node.pos form)))
     (cond
-      ((or (= (len items) 0) (!= (sym-name (at items 0)) "import-macros")) form)
-      ((and (= (len items) 2) (!= (sym-name (at items 1)) ""))
-        (Lst (List (at items 0) (Txt (import-path "import-macros" dir (sym-name (at items 1)) pos) pos)) pos))
+      ((or (= (seq.len items) 0) (!= (node.name (seq.at items 0)) "import-macros")) form)
+      ((and (= (seq.len items) 2) (!= (node.name (seq.at items 1)) ""))
+        (Group (seq.from (List (seq.at items 0) (Txt (import-path "import-macros" dir (node.name (seq.at items 1)) pos) pos seq.empty))) pos seq.empty seq.empty))
       (else (fail (++ (pos-text pos) "import-macros: expected (import-macros name)"))))))
 
 ;; Whether `form` is an import, `(import ...)`.
-(sig is-import (Fn (Form) Bool))
+(sig is-import (Fn (Node) Bool))
 (defn is-import (form)
-  (let ((items (list-items form)))
-    (and (> (len items) 0) (= (sym-name (at items 0)) "import"))))
+  (let ((items (node.items form)))
+    (and (> (seq.len items) 0) (= (node.name (seq.at items 0)) "import"))))
 
 ;; Each special form's shape, as special.cdy declares it (syntax.cdy), read once.
 (sig SHAPES (Map String (List Syntax)))
-(def SHAPES (let ((path (library-path "special.cdy"))) (declared-shapes (read-source path (slurp path)))))
+(def SHAPES (let ((path (library-path "special.cdy"))) (declared-shapes (read-nodes path (slurp path)))))
 
 ;; import's shape.
 (sig import-shape (Fn (Unit) (List Syntax)))
 (defn import-shape (_) (map.at SHAPES "import"))
 
 ;; The import `form`'s module and the names it lists, if any, checked against `shape`.
-(sig import-parts (Fn ((List Syntax) Form) (Tup String (Maybe (List Form)))))
+(sig import-parts (Fn ((List Syntax) Node) (Tup String (Maybe (Seq Node)))))
 (defn import-parts (shape form)
-  (let ((args (rest (list-items form))))
+  (let ((args (seq.drop 1 (node.items form))))
     (cond
       ((not (fits-shape shape args))
-        (fail (format "{(pos-text (form-pos form))}import: expected {(shape-text \"import\" shape)}")))
-      ((= (len args) 1) (Tup (sym-name (at args 0)) None))
-      (else (Tup (sym-name (at args 0)) (Some (list-items (at args 1))))))))
+        (fail (format "{(pos-text (node.pos form))}import: expected {(shape-text \"import\" shape)}")))
+      ((= (seq.len args) 1) (Tup (node.name (seq.at args 0)) None))
+      (else (Tup (node.name (seq.at args 0)) (Some (node.items (seq.at args 1))))))))
 
 ;; The library's declaration modules (doc/hl_rqmt/library_layers.md): each declares built-ins
 ;; the target defines, with bodiless sigs, and is always the library's, as what the

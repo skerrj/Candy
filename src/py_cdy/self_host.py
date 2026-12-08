@@ -41,6 +41,7 @@ LIBRARY = (
     "special.cdy",
     "system.cdy",
     "translator.cdy",
+    "seq.cdy",
     "prelude.cdy",
     "math.cdy",
     "string.cdy",
