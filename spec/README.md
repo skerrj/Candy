@@ -61,6 +61,13 @@ worlds of values, a program's and forms, which macro code and `special.cdy` work
 `Opt` (a shape's part that may be left off) and `Maybe` (a value that may be missing)
 are the one pair named apart at the two levels, since a part left off isn't a value.
 
+The translator reads a program into a tree of its own, the kernel's (since
+`kernel-tree`, `doc/hl_rqmt/kernel_tree.md`): a `Node` is a `Sym`, a `Group` (what a
+form calls `Lst`) or a literal, with its position and the comments before it, its
+children a `Seq`. Macro code keeps `Form`: a macro's arguments cross to it as forms, and
+its result back as a node. In the BYOT epic the shapes become the kernel's types, and
+the names above are settled there ([[B293]]).
+
 ## Writing a spec file
 
 A spec file starts with a title and a status line:

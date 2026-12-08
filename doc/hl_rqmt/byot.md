@@ -1,12 +1,12 @@
 # Build Your Own Translator (epic HLD)
 
 **Status: accepted (2026-12-06), its questions answered by the owner ("Questions");
-branch 1, the kernel's tree, next. An epic: its steps are branches, each
-with an HLD of its own; this one sets their order and scope, triages the backlog into
-them, and says when the epic is done.** Written after tag `translator-depth`, before the
-Rust epic. From the owner's idea, [[B269]] (a kernel and syntax extensions: "turnkey"
-translators, now *Build Your Own Translator*, BYOT) and [[B292]] (the translator's own
-data structures).
+branch 1, the kernel's tree, done (2026-12-07); branch 2, the data structures, next.
+An epic: its steps are branches, each with an HLD of its own; this one sets their order
+and scope, triages the backlog into them, and says when the epic is done.** Written
+after tag `translator-depth`, before the Rust epic. From the owner's idea, [[B269]] (a
+kernel and syntax extensions: "turnkey" translators, now *Build Your Own Translator*,
+BYOT) and [[B292]] (the translator's own data structures).
 
 A translator is a **kernel** and a set of **syntax extensions** chosen for it. The kernel
 reads a program into a tree of its own, knows the special forms, and defines the
@@ -109,6 +109,12 @@ translator (Question 2), so a host runs no interpreter to translate.
    positions and comments kept;
    the reader and `form.cdy` onto it; the passes' `Form` code moved, as the translator's
    loops moved onto the list operations in `collections-2`.
+   *Done (2026-12-07; `kernel_tree.md`, branch `kernel-tree`):* `node.cdy`'s `Node`, a
+   symbol, a `Group` or a literal, with its position and the comments before it; its
+   children a `seq.cdy` `Seq` (19 operations, a declaration module). The reader makes
+   nodes, the front end reads them; macro code keeps `Form` (`form.cdy`), a macro's
+   call crossing at `expand-call`; Core, the shapes and the tables stay on `List` for
+   branch 2. The kinds' names ([[B293]]) are branch 3's.
 2. **The translator's data structures** ([[B292]], [[B69]] for the translator):
    persistent ones (a hash array mapped trie for maps, a persistent vector for the
    tree's sequence), each host's own as the kernel's built-ins; the tables (scopes and

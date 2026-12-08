@@ -1,7 +1,7 @@
 # The kernel's tree (HLD)
 
-**Status: accepted (2026-12-07), with the answers to its questions, as proposed (tasks
-[[B296]] to [[B299]]); branch `kernel-tree`. Epic:
+**Status: done (2026-12-07), accepted (2026-12-07) with the answers to its questions, as
+proposed (tasks [[B296]] to [[B299]]); branch `kernel-tree`. Epic:
 `byot.md` (its first branch). After tag `translator-depth`.** The translator reads a
 program into a tree of the kernel's own, its children a sequence of the kernel's own,
 not the library's `List`; each node keeps its position and the comments before it; the
@@ -266,6 +266,33 @@ staging expected. Each step after is the translator's own code, an ordinary step
    - Same speed: the full tests take as long as before (about 106 s).
 4. **[[B299]] Docs:** CLAUDE.md, `doc/porting.md`, `spec/README.md`'s "Terms and types"
    (the tree), the epic's *Done* note, "Looking back".
+   *Done. As built:* CLAUDE.md (`node.cdy` and `seq.cdy` in the code's list, the
+   branch's history, a node's `Pos`, the macro bridge); `doc/porting.md` had `seq`
+   since step 1 (its count 19 since step 3); `spec/README.md`'s "Terms and types", a
+   paragraph on the tree, the names left to [[B293]]; `byot.md`'s branch 1 *Done*.
+
+## Looking back
+
+What the branch taught, and what a later one will meet again:
+
+- **The type checker is the refactoring tool.** About 600 sites moved by three small
+  scripts driven by its errors (each gives the argument's line and column, so the call
+  around it can be found and rewritten), then about 50 by hand. Reporting every type
+  error at once ([[checking.errors]], since `porting-surface`) made each round one run.
+- **A type apart shows its boundary.** Making the tree's sequence a type of its own
+  marked every place the front end hands something on: 26 `seq.to-list`s and 27
+  `seq.from`s, which branch 2 now has as its list ("Where `Seq` stops").
+- **A rename finds the defects a name hid.** `node`'s `items`, `name` and `pos` met
+  [[B301]], a pattern's name looked up as if a variant; it needed a bootstrap step of
+  its own before the conversion, since the old translator couldn't read the new code.
+  So did a declaration module's generic type (step 1): nothing had declared one.
+- **A script edits strings and comments too.** `Form` meant macro code's in 13
+  comments and strings (a shape's category `Form`, a macro's type); they were put back
+  by hand. Scope a rename to code.
+- **A host type can't be compared or shown,** so neither can a `Node`. The front end
+  never did either to a form; a later tool that prints a tree will need its own printer.
+- **Left open:** [[B300]] (a file's last comments), [[B293]] (the categories' names,
+  branch 3), a line's end comment taken as the next node's (for a formatter).
 
 ## Questions
 
