@@ -1,7 +1,7 @@
 # B305: kernel-structures step 4: the lists
 
 kind: task
-state: open
+state: in-progress
 priority: normal
 found: kernel-structures, 2026-12-07
 fixed:
@@ -15,3 +15,5 @@ Step 4 of `doc/hl_rqmt/kernel_structures.md`: Core's and the later passes' `List
 ## Notes
 
 - 2026-12-07, Claude: filed on the HLD's acceptance (the owner, 2026-12-07).
+- 2026-12-09, Claude: in two commits (the HLD, step 4): 4a, `seq`'s making operations
+  and a host type given `=`; 4b, the conversion, with [[B309]] fixed.

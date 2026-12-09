@@ -257,6 +257,12 @@ built-ins make one or take one, and a file sees it only if it imports the module
 ([[programs.import]]). Since Candy can't see what's inside, a host value isn't data:
 comparing one with `=` is an error, and so is showing one, in a list too.
 
+A host type that is data, whose contents Candy reads through its module's built-ins, may
+be given `=` by its module, with a bodiless `(instance (Equatable (Seq a)))` after its
+`deft`: two of them are equal when their contents are, as two lists are (since
+`kernel-structures`; the translator's `seq.Seq`, `doc/hl_rqmt/kernel_structures.md`). A
+handle such as `HostFn` is given none.
+
 `translator`'s `HostFn` is the one so far. The translator finds its own directory, where
 its library is, by asking the host where one of its functions is defined: `(module-dir
 (host-fn sym-name))`. `host-fn` makes a function into a `HostFn`, a handle for the host

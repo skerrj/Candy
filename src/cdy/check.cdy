@@ -869,7 +869,9 @@
 (sig has-host (Fn (CType (Table String CType) Ctx) Bool))
 (defn has-host (t subst ctx)
   (match (prune t subst)
-    ((TCon m n args) (or (is-host-type m n (get ctx builtins)) (any (fn (a) (has-host a subst ctx)) args)))
+    ((TCon m n args)
+      (or (and (is-host-type m n (get ctx builtins)) (not (is-equatable-host m n (get ctx builtins))))
+          (any (fn (a) (has-host a subst ctx)) args)))
     (else false)))
 
 ;; Whether `t` is, or holds, a function type: a list of them, say, or a record or variant

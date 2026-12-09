@@ -608,7 +608,8 @@ from typing import Any as _cdy_Any, NamedTuple as _cdy_NamedTuple, cast as _cdy_
         (py (spelling-py (get env spellings) name))
         (op (++ " " py " ")))
     (cond
-      ((!= (checked-op name (int-size (get (at args 0) t))) "")
+      ;; A rest built-in may be called with no arguments, `(seq.of)`: nothing to check.
+      ((and (> (len args) 0) (!= (checked-op name (int-size (get (at args 0) t))) ""))
         (let ((f (checked-op name (int-size (get (at args 0) t)))))
           (fold (fn (acc s) (format "{f}({acc}, {s})")) (at strs 0) (drop 1 strs))))
       ((contains kind (List "binop" "compare" "boolop")) (format "({(string.join strs op)})"))

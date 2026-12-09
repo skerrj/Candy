@@ -2,6 +2,7 @@
 kernel's sequence, ``seq``, and its nodes as the reader makes them, through T1."""
 
 import re
+import shutil
 import subprocess
 import sys
 import tracemalloc
@@ -12,7 +13,7 @@ import pytest
 
 from cdy_rt import kernel
 from cdy_rt.primitives import CandyFail
-from self_host import candy, translate_with
+from self_host import candy, copy_library, load, translate_with
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -219,3 +220,51 @@ def test_memory_is_linear(t1: ModuleType) -> None:
     # 4.9 MB and 59 MB. (Small sizes: tracemalloc makes a deep translation slow.)
     small, large = peak_memory(t1, cond_program(150)), peak_memory(t1, cond_program(600))
     assert large < 6 * small, (small, large)
+
+
+SEQ_MAKING = """\
+(import seq ())
+(sig xs (seq.Seq Int))
+(def xs (seq.of 3 4 5))
+(sig none (seq.Seq Int))
+(def none (seq.of))
+(put (seq.to-list xs) (seq.len none) (seq.to-list (seq.range 2 5)))
+(put (seq.contains 4 xs) (seq.contains 9 xs) (seq.contains 1 none))
+"""
+
+
+def test_seq_making(t1: ModuleType, tmp_path: Path) -> None:
+    """``seq.of``, ``seq.range`` and ``seq.contains`` (kernel_structures.md, step 4): what
+    the kernel's code writes for a list's ``(List a b)``, ``range`` and ``contains``;
+    ``(seq.of)`` with no arguments too."""
+    done = run(translate_with(t1, SEQ_MAKING), tmp_path, "seq_making")
+    expected = "(List 3 4 5) 0 (List 2 3 4)\ntrue false false\n"
+    assert (done.returncode, done.stdout) == (0, expected), done.stderr
+
+
+COMPARES_HANDLES = """\
+(import translator (HostFn host-fn))
+(sig same (Fn (HostFn HostFn) Bool))
+(defn same (a b) (= a b))
+(put 1)
+"""
+
+
+def test_a_host_type_given_equality(t1_path: Path, tmp_path: Path) -> None:
+    """A declaration module gives its host type ``=`` with a bodiless ``(instance
+    (Equatable T))`` (types.host), as ``seq.cdy`` will its ``Seq``. Tried on a copy of the
+    library whose ``translator.cdy`` says so of ``HostFn``; without it, comparing one is an
+    error; and only a type the module declares above can be given it."""
+    translator = tmp_path / t1_path.name
+    shutil.copyfile(t1_path, translator)
+    copy_library(tmp_path)
+    with pytest.raises(CandyFail, match="a host's value can't be compared"):
+        translate_with(load(translator), COMPARES_HANDLES)
+    declared = tmp_path / "translator.cdy"
+    text = declared.read_text(encoding="utf-8")
+    given = text.replace("(deft HostFn)", "(deft HostFn)\n(instance (Equatable HostFn))")
+    declared.write_text(given, encoding="utf-8")
+    assert "def same(" in translate_with(load(translator), COMPARES_HANDLES)
+    declared.write_text(text + "\n(instance (Equatable Nope))\n", encoding="utf-8")
+    with pytest.raises(CandyFail, match="Nope isn't a host type this module declares above"):
+        translate_with(load(translator), "(put 1)")

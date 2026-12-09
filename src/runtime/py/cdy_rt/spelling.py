@@ -245,6 +245,8 @@ MACRO: Spellings = {
 SEQ: Spellings = {
     "seq.Seq": type_("tuple[{}, ...]"),
     "seq.empty": value("()"),
+    "seq.of": kernel("seq_of"),
+    "seq.range": primitive("list_range"),
     "seq.from": call("tuple"),
     "seq.to-list": call("tuple"),
     "seq.append": operator("+", "binop", "append"),
@@ -263,6 +265,7 @@ SEQ: Spellings = {
     "seq.any": primitive("list_any"),
     "seq.all": primitive("list_all"),
     "seq.find-index": primitive("list_find_index"),
+    "seq.contains": primitive("list_contains"),
 }
 
 # The kernel's map (table.cdy, doc/hl_rqmt/kernel_structures.md): a persistent table,

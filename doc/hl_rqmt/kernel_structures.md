@@ -232,6 +232,27 @@ after is the translator's own code, an ordinary step.
 4. **[[B305]] The lists:** Core's and the passes' onto `Seq`, pass by pass (Core's types
    and `core.cdy`, then `check`, `elaborate`, `lower`, `py_emit`), each a commit; the
    reader building each group once; `test_kernel_uses_no_library`.
+   *As built, two commits, not one a pass:* Core's types are every pass's (and the
+   interpreter's), so changing them changes every pass at once; wrapping each pass at the
+   boundary to unwrap it a commit later would be the work twice. And the kernel compares
+   Core values, which then hold `Seq`s, a host type, which can't be compared
+   ([[types.host]]); they passed only by a gap in the check, [[B309]]. So (the owner,
+   2026-12-09): a host type that is data may be given `=` by its module, a bodiless
+   `(instance (Equatable (Seq a)))`; `HostFn`, a handle, is given none; nor is `Table`
+   (on Python its class has no `__eq__`, so `==` would be identity, a leak), till the
+   kernel compares one. `boot/149` could read neither that form nor a library declaring
+   `seq.of` without today's runtime, hence two commits:
+   - **4a,** *done:* `seq.of` (a rest built-in; `(seq.of)` none), `seq.range`,
+     `seq.contains`, what the kernel's code writes for `(List a b)`, `range` and
+     `contains`; on Python `kernel.seq_of`. The translator reads a declaration module's
+     `instance` (`read-equatable`; `BType`'s `equatable`, `is-equatable-host`), and the
+     compare check lets such a type through. *Found and fixed:* `emit` failed on a rest
+     built-in called with no arguments (`emit-prim-call` read the first). Tests:
+     `test_seq_making`, `test_a_host_type_given_equality` (on a copy of the library
+     whose `translator.cdy` gives `HostFn` `=`); the spec's [[types.host]] says so.
+   - **4b:** `seq.cdy`'s instance; [[B309]] fixed (`has-host` looks into fields, as
+     `has-fn` does); the kernel's code onto `Seq`, every pass, the macro bridge keeping
+     its `(List form.Form)` and `main` its `(List String)`.
 5. **[[B306]] The output:** measured; built once if it costs, else noted.
 6. **[[B307]] Docs:** CLAUDE.md, `doc/porting.md`, `kernel_tree.md`'s "Where `Seq` stops"
    closed, the epic's *Done* note, "Looking back".

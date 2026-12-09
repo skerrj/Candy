@@ -9,6 +9,14 @@ from cdy_rt.primitives import CandyFail, show_any
 from cdy_rt.spelling import SPELLINGS as _SPELLINGS
 from cdy_rt.spelling import Spelling
 
+# --- the kernel's sequence (seq.cdy): a tuple; the rest are the list's primitives ---
+
+
+def seq_of[T](*items: T) -> tuple[T, ...]:
+    """``(seq.of a b c)``: a sequence of its arguments."""
+    return items
+
+
 # --- the kernel's map (table.cdy) ---
 #
 # A small table, of at most ``SMALL`` keys, is a dict copied whole at each ``set``: as cheap

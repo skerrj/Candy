@@ -1237,7 +1237,10 @@
 (deft Builtin
   (Special)
   (Typed ((type CType) (module String)))
-  (BType ((arity Int)))
+  ;; A built-in type (a bodiless deft): its number of type arguments, and, for a host
+  ;; type, whether its declaration module gives it `=` (`(instance (Equatable (Seq a)))`,
+  ;; types.host): a host type that is data, not a handle.
+  (BType ((arity Int) (equatable Bool)))
   ;; A built-in interface (system.cdy, `(interface (Number a))`), a constraint's.
   (BIface))
 
@@ -1256,7 +1259,7 @@
           (fn (key)
             (match (table.at builtins key)
               ((Typed _ m) m)
-              ((BType _) (if (has-dot key) (at (string.split key ".") 0) SYSTEM))
+              ((BType _ _) (if (has-dot key) (at (string.split key ".") 0) SYSTEM))
               (else SYSTEM))))
         (found (find (fn (key) (and (!= (owner key) SYSTEM) (= key (global-key (owner key) name)))) (seq.to-list (table.keys builtins)))))
     (match found ((Some key) (owner key)) ((None) ""))))
@@ -1264,7 +1267,7 @@
 ;; Whether `name` is a built-in type (system.cdy's bodiless deft), which isn't a value.
 (sig is-builtin-type (Fn (String (Table String Builtin)) Bool))
 (defn is-builtin-type (name builtins)
-  (and (table.has builtins name) (match (table.at builtins name) ((BType _) true) (else false))))
+  (and (table.has builtins name) (match (table.at builtins name) ((BType _ _) true) (else false))))
 
 (sig is-special (Fn (String (Table String Builtin)) Bool))
 (defn is-special (name builtins)
@@ -1369,6 +1372,7 @@
           ((and (= head "deft") (= file "system.cdy")) (read-type form items where spellings "" acc))
           ((and (= head "interface") (= file "system.cdy")) (read-iface items where acc))
           ((= head "deft") (read-type form items where spellings (path-stem file) acc))
+          ((and (= head "instance") (!= file "system.cdy")) (read-equatable form items where (path-stem file) acc))
           ((and (= name "") (= file "system.cdy")) (fail (++ where ": expected (sig name Type) or (deft Name)")))
           ((= name "") (fail (++ where ": expected (sig name Type)")))
           ((table.has acc key) (fail (format "{where}: {name} is already declared")))
@@ -1400,6 +1404,8 @@
     (cond
       ((= head "sig") (not (and (contains (seq.len items) (List 3 4)) (table.has defined (node.name (seq.at items 1))))))
       ((= head "deft") (= (seq.len items) 2))
+      ;; A host type given `=`, `(instance (Equatable (Seq a)))`: read-equatable.
+      ((= head "instance") (= (seq.len items) 2))
       (else false))))
 
 ;; `t`, a sig's type in the declaration module `stem`, with each type that module declares
@@ -1427,6 +1433,28 @@
 (defn is-host-type (module name builtins)
   (and (!= module SYSTEM) (is-builtin-type (global-key module name) builtins)))
 
+;; Whether the host type `module.name` is data its module gives `=` to, declared with a
+;; bodiless `(instance (Equatable (Seq a)))` (types.host): equal when its arguments are.
+(sig is-equatable-host (Fn (String String (Table String Builtin)) Bool))
+(defn is-equatable-host (module name builtins)
+  (let ((key (global-key module name)))
+    (and (table.has builtins key) (match (table.at builtins key) ((BType _ eq) eq) (else false)))))
+
+;; `acc` with the host type in `form`, `(instance (Equatable (Name a ...)))`, given `=`:
+;; a type its own module (`stem`) declares, before the instance. `where` starts an error.
+(sig read-equatable (Fn (Node (Seq Node) String String (Table String Builtin)) (Table String Builtin)))
+(defn read-equatable (form items where stem acc)
+  (let ((pred (if (= (seq.len items) 2) (node.items (seq.at items 1)) seq.empty))
+        (target (if (= (seq.len pred) 2) (seq.at pred 1) form))
+        (name (match target ((Group xs _ _ _) (if (> (seq.len xs) 0) (node.name (seq.at xs 0)) "")) (else (node.name target))))
+        (key (global-key stem name)))
+    (cond
+      ((or (!= (seq.len pred) 2) (!= (node.name (seq.at pred 0)) "Equatable") (= name ""))
+        (fail (++ where ": expected (instance (Equatable (Name a ...))), a host type given =")))
+      ((not (and (table.has acc key) (is-builtin-type key acc)))
+        (fail (format "{where}: {name} isn't a host type this module declares above")))
+      (else (match (table.at acc key) ((BType n _) (table.set acc key (BType n true))) (else acc))))))
+
 ;; `acc` with the built-in type `form`, a bodiless (deft Name) or (deft (Name a ...)): its
 ;; arity is its number of type variables. `where` is its position and file, and `stem` the
 ;; module's, "" for system.cdy (whose types are keyed by their names).
@@ -1446,7 +1474,7 @@
       ((table.has acc key) (fail (format "{where}: {name} is already declared")))
       ((not (contains (spelling-kind spellings key) TYPE_KINDS))
         (fail (format "{where}: {key} has no Python type in spelling.py")))
-      (else (table.set acc key (BType (seq.len tvars)))))))
+      (else (table.set acc key (BType (seq.len tvars) false))))))
 
 ;; `acc` with the built-in interface `items`, (interface (Name a)), one of
 ;; IFACE_CONSTRAINTS.
@@ -1530,7 +1558,8 @@
   (seq.fold
     (fn (acc form) (let ((name (declared-name-of (seq.at (node.items form) 1)))) (table.set acc name (Declared stem name))))
     start
-    forms))
+    ;; An instance, `(instance (Equatable (Seq a)))`, declares no name.
+    (seq.filter (fn (form) (!= (node.name (seq.at (node.items form) 0)) "instance")) forms)))
 
 ;; The name a declaration's second item gives: a name, or a generic type's `(Name a ...)`.
 (sig declared-name-of (Fn (Node) String))
@@ -2170,10 +2199,10 @@
                   (fail (located scope "(Rest t) is only for the last argument of a sig's or a the's function type")))
                 ((>= (type-arity name scope) 0) (type-arity name scope))
                 ((is-builtin-type (declared-name name scope) builtins)
-                  (match (table.at builtins (declared-name name scope)) ((BType n) n) (else 0)))
+                  (match (table.at builtins (declared-name name scope)) ((BType n _) n) (else 0)))
                 ((!= (declared-name name scope) "") (fail (located scope (format "{name} is a value, not a type"))))
                 ((is-builtin-type name builtins)
-                  (match (table.at builtins name) ((BType n) n) (else 0)))
+                  (match (table.at builtins name) ((BType n _) n) (else 0)))
                 ((!= (variant-sum name scope) "")
                   (fail (located scope (format "{name} is a variant of {(variant-sum name scope)}, not a type"))))
                 ((is-top-value name scope)
