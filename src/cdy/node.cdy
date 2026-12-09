@@ -83,7 +83,7 @@
 (defn from-form (f)
   (match f
     ((form.Sym s p) (Sym s p seq.empty))
-    ((form.Lst xs p) (Group (seq.from (map from-form xs)) p seq.empty seq.empty))
+    ((form.Lst xs p) (Group (seq.map from-form (seq.from xs)) p seq.empty seq.empty))
     ((form.Txt v p) (Txt v p seq.empty))
     ((form.IntLit v p) (IntLit v p seq.empty))
     ((form.LongLit v p) (LongLit v p seq.empty))

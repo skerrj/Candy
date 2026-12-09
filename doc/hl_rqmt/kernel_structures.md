@@ -250,9 +250,26 @@ after is the translator's own code, an ordinary step.
      built-in called with no arguments (`emit-prim-call` read the first). Tests:
      `test_seq_making`, `test_a_host_type_given_equality` (on a copy of the library
      whose `translator.cdy` gives `HostFn` `=`); the spec's [[types.host]] says so.
-   - **4b:** `seq.cdy`'s instance; [[B309]] fixed (`has-host` looks into fields, as
-     `has-fn` does); the kernel's code onto `Seq`, every pass, the macro bridge keeping
-     its `(List form.Form)` and `main` its `(List String)`.
+   - **4b,** *done:* `seq.cdy`'s instance; [[B309]] fixed (`has-host` follows a record's
+     and a variant's fields, each named type once, as `has-fn` does), its repro a row of
+     [[types.host]]'s errors. The kernel's code onto `Seq`, every pass: a script for the
+     types (`sig` and `deft`), the constructors (`(List a b)` to `(seq.of a b)`) and the
+     list operations (`len` to `seq.len`), strings, comments and `format` holes left
+     alone, then the checker's errors fixed in rounds (a wrapper unwrapped, a boundary
+     wrapped, an operation switched, `++` on sequences `seq.append`), the rest by hand:
+     a local named like an operation (`rest`, `range`, `all`), `main`'s
+     `(List String)`, the macro bridge's `(List form.Form)`. A library `List` is now met
+     only at a boundary: the `string` module's (`string.split` and `string.join`), the
+     bridge's, `main`'s and the interpreter's, which reads Core and isn't the kernel
+     ([[B308]]). `test_kernel_uses_no_library` checks the kernel's checked Core: no
+     library list or map operation, no `(List ...)` (it finds 45 in the interpreter's).
+   - **Measured:** the 5000-deep programs as after step 3 (2.2 s, 1.5 s, 131 MB);
+     translating the translator 2.6 s (2.4 s after step 3; `seq.of`'s calls 0.015 s of
+     it, the rest within a run's spread of 0.1 s). The tests 132 s.
+   - *Not done:* "the reader building each group once". Gathering a list and making the
+     `Seq` once copies as much on Python, the library's `List` being a tuple too; a fix
+     needs an operation that builds a `Seq` in one go ([[B310]]). Its cost measured,
+     small for now: a flat group of 5,000 items 48 ms, of 20,000 449 ms.
 5. **[[B306]] The output:** measured; built once if it costs, else noted.
 6. **[[B307]] Docs:** CLAUDE.md, `doc/porting.md`, `kernel_tree.md`'s "Where `Seq` stops"
    closed, the epic's *Done* note, "Looking back".

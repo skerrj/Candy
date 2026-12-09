@@ -12,7 +12,7 @@
 (import string ())
 (import map ())
 (import table (Table))
-(import seq ())
+(import seq (Seq))
 
 ;; What elaborate knows of the whole program: each interface, by key; each constrained
 ;; global's constraints and each global's type, by key; each operation's interface and
@@ -20,7 +20,7 @@
 (deft Info
   ((ifaces (Table String Iface))
    (modules (Table String String))
-   (wheres (Table String (List Pred)))
+   (wheres (Table String (Seq Pred)))
    (types (Table String CType))
    (ops (Table String (Tup String String)))
    (instances (Table String (Tup String String)))))
@@ -31,25 +31,25 @@
 ;; dictionary held back until those of the instances its interface requires are made
 ;; (Order). A definition that uses nothing that takes a dictionary, nor `zero` or `one`,
 ;; is as it was (needs-elab).
-(sig elaborate (Fn ((List Top)) (List Top)))
+(sig elaborate (Fn ((Seq Top)) (Seq Top)))
 (defn elaborate (tops)
   (let ((info (info-of tops))
-        (numbers (if (any has-numeric-vars tops) NUMBER_TOPS NO_TOPS))
-        (records (concat (map (fn (top) (iface-record top info)) tops)))
-        (done (fold (fn (o top) (place top info o)) (Order NO_TOPS NO_TOPS NO_FLAGS) tops))
-        (out (++ numbers records (get done out)))
+        (numbers (if (seq.any has-numeric-vars tops) NUMBER_TOPS NO_TOPS))
+        (records (seq.concat (seq.map (fn (top) (iface-record top info)) tops)))
+        (done (seq.fold (fn (o top) (place top info o)) (Order NO_TOPS NO_TOPS NO_FLAGS) tops))
+        (out (seq.append (seq.append numbers records) (get done out)))
         ;; The definition order again (programs.def-order), now an instance's definitions
         ;; and dictionary are definitions in its place (the number interfaces' go first, so
         ;; they need no check).
-        (errors (if (any is-iface-top tops) (check-order out (order-of out) NO_FLAGS) NO_ERRORS)))
-    (if (> (len errors) 0) (fail (at errors 0)) out)))
+        (errors (if (seq.any is-iface-top tops) (check-order out (order-of out) NO_FLAGS) NO_ERRORS)))
+    (if (> (seq.len errors) 0) (fail (seq.at errors 0)) out)))
 
 ;; The program elaborated so far, `out`; the dictionaries held back, `waiting`; and the
 ;; instances whose dictionaries are made, by instance-of.
-(deft Order ((out (List Top)) (waiting (List Top)) (made (Table String Bool))))
+(deft Order ((out (Seq Top)) (waiting (Seq Top)) (made (Table String Bool))))
 
-(sig NO_TOPS (List Top))
-(def NO_TOPS empty-list)
+(sig NO_TOPS (Seq Top))
+(def NO_TOPS seq.empty)
 
 ;; `o` with `top` elaborated: an instance's functions, then its dictionary if it can be
 ;; made yet, and any held back that can be then.
@@ -57,23 +57,23 @@
 (defn place (top info o)
   (match top
     ((TInstance _ _ _ _ _)
-      (flush (assoc o out (++ (get o out) (inst-methods top info)) waiting (++ (get o waiting) (List top))) info))
+      (flush (assoc o out (seq.append (get o out) (inst-methods top info)) waiting (seq.append (get o waiting) (seq.of top))) info))
     ((TInterface _ _ _ _ _ _) o)
     ((TWhere _ _ _) o)
-    (else (assoc o out (++ (get o out) (List (elab-top top info)))))))
+    (else (assoc o out (seq.append (get o out) (seq.of (elab-top top info)))))))
 
 ;; `o` with each instance held back whose required dictionaries are made, made, until
 ;; none is.
 (sig flush (Fn (Order Info) Order))
 (defn flush (o info)
-  (let ((ready (filter (fn (top) (can-make top (get o made) info)) (get o waiting))))
-    (if (= (len ready) 0)
+  (let ((ready (seq.filter (fn (top) (can-make top (get o made) info)) (get o waiting))))
+    (if (= (seq.len ready) 0)
       o
-      (let ((top (at ready 0)))
+      (let ((top (seq.at ready 0)))
         (flush
           (Order
-            (++ (get o out) (inst-dict top info))
-            (filter (fn (w) (not (= (inst-key-of w) (inst-key-of top)))) (get o waiting))
+            (seq.append (get o out) (inst-dict top info))
+            (seq.filter (fn (w) (not (= (inst-key-of w) (inst-key-of top)))) (get o waiting))
             (table.set (get o made) (inst-key-of top) true))
           info)))))
 
@@ -86,7 +86,7 @@
 (defn can-make (top made info)
   (match top
     ((TInstance _ iface t _ _)
-      (all (fn (r) (table.has made (instance-of (get r iface) t))) (get (table.at (get info ifaces) iface) requires)))
+      (seq.all (fn (r) (table.has made (instance-of (get r iface) t))) (get (table.at (get info ifaces) iface) requires)))
     (else false)))
 
 (sig is-iface-top (Fn (Top) Bool))
@@ -97,22 +97,22 @@
     ((TWhere _ _ _) true)
     (else false)))
 
-(sig info-of (Fn ((List Top)) Info))
+(sig info-of (Fn ((Seq Top)) Info))
 (defn info-of (tops)
   (Info
     (top-ifaces tops)
-    (fold (fn (acc top) (match top ((TInterface m name _ _ _ _) (table.set acc (global-key m name) m)) (else acc))) NO_STRINGS tops)
+    (seq.fold (fn (acc top) (match top ((TInterface m name _ _ _ _) (table.set acc (global-key m name) m)) (else acc))) NO_STRINGS tops)
     (top-wheres tops)
     (op-types tops (top-types tops))
-    (fold
+    (seq.fold
       (fn (acc top)
         (match top
           ((TInterface m name _ _ ops _)
-            (fold (fn (a op) (table.set a (global-key m (op-name op)) (Tup (global-key m name) (op-name op)))) acc ops))
+            (seq.fold (fn (a op) (table.set a (global-key m (op-name op)) (Tup (global-key m name) (op-name op)))) acc ops))
           (else acc)))
       NO_OPS
       tops)
-    (fold
+    (seq.fold
       (fn (acc top)
         (match top
           ((TInstance m iface t _ _) (table.set acc (instance-of iface t) (Tup m (inst-name m iface t))))
@@ -141,15 +141,14 @@
 
 ;; An interface's record: its operations, each typed with its other type variables Any,
 ;; then a field per interface it requires.
-(sig iface-record (Fn (Top Info) (List Top)))
+(sig iface-record (Fn (Top Info) (Seq Top)))
 (defn iface-record (top info)
   (match top
     ((TInterface m name tvar requires ops _)
-      (List
-        (TDeft m name (List tvar)
-          (++ (map (fn (op) (let (((Tup n t) op)) (Tup n (other-vars-any t tvar)))) ops)
-              (map (fn (r) (Tup (requires-field (get r iface)) (dict-type (get r iface) (TVar tvar) info))) requires)))))
-    (else empty-list)))
+      (seq.of
+        (TDeft m name (seq.of tvar)
+          (seq.append (seq.map (fn (op) (let (((Tup n t) op)) (Tup n (other-vars-any t tvar)))) ops) (seq.map (fn (r) (Tup (requires-field (get r iface)) (dict-type (get r iface) (TVar tvar) info))) requires)))))
+    (else seq.empty)))
 
 (sig requires-field (Fn (String) String))
 (defn requires-field (iface) (++ "requires-" (key-name iface)))
@@ -157,36 +156,36 @@
 ;; `t` with each type variable but `tvar` Any: a record's field has one type.
 (sig other-vars-any (Fn (CType String) CType))
 (defn other-vars-any (t tvar)
-  (put-vars t (fold (fn (acc v) (if (= v tvar) acc (table.set acc v ANY))) NO_TYPES (type-var-names t))))
+  (put-vars t (seq.fold (fn (acc v) (if (= v tvar) acc (table.set acc v ANY))) NO_TYPES (type-var-names t))))
 
 (sig NO_TYPES (Table String CType))
 (def NO_TYPES table.empty)
 
 ;; The type of the dictionary of `iface` for `t`: its record's.
 (sig dict-type (Fn (String CType Info) CType))
-(defn dict-type (iface t info) (TCon (table.at (get info modules) iface) (key-name iface) (List t)))
+(defn dict-type (iface t info) (TCon (table.at (get info modules) iface) (key-name iface) (seq.of t)))
 
 ;; --- the instances ---
 
 ;; An instance's definitions, each a top-level function (or value) of its module, named
 ;; for the instance and the operation.
-(sig inst-methods (Fn (Top Info) (List Top)))
+(sig inst-methods (Fn (Top Info) (Seq Top)))
 (defn inst-methods (top info)
   (match top
     ((TInstance m iface t defs _)
       (let ((inst (inst-name m iface t)))
-        (map
+        (seq.map
           (fn (d)
             (match d
               ((TDef _ op init dt pos) (TDef m (format "{inst}__{op}") (elab init NO_DICTS info) dt pos))
               ((TDefn _ op params body dt pos) (TDefn m (format "{inst}__{op}") params (elab body NO_DICTS info) dt pos))
               (else d)))
           defs)))
-    (else empty-list)))
+    (else seq.empty)))
 
 ;; An instance's dictionary: a value of its interface's record, its functions and the
 ;; dictionaries of the instances its interface requires (for the same type).
-(sig inst-dict (Fn (Top Info) (List Top)))
+(sig inst-dict (Fn (Top Info) (Seq Top)))
 (defn inst-dict (top info)
   (match top
     ((TInstance m iface t _ pos)
@@ -195,17 +194,17 @@
             (vars (table.set NO_TYPES (get i tvar) t))
             (rec (dict-type iface (all-any t) info))
             (op-args
-              (map (fn (op) (let (((Tup n ot) op)) (Global m (format "{inst}__{n}") pos (put-vars ot vars)))) (get i ops)))
-            (req-args (map (fn (r) (dict-for (get r iface) t NO_DICTS pos info)) (get i requires)))
-            (args (++ op-args req-args))
-            (ctor (Global (table.at (get info modules) iface) (key-name iface) pos (TFn (map expr-type args) rec))))
-        (List (TDef m inst (Call ctor args pos rec) rec pos))))
-    (else empty-list)))
+              (seq.map (fn (op) (let (((Tup n ot) op)) (Global m (format "{inst}__{n}") pos (put-vars ot vars)))) (get i ops)))
+            (req-args (seq.map (fn (r) (dict-for (get r iface) t NO_DICTS pos info)) (get i requires)))
+            (args (seq.append op-args req-args))
+            (ctor (Global (table.at (get info modules) iface) (key-name iface) pos (TFn (seq.map expr-type args) rec))))
+        (seq.of (TDef m inst (Call ctor args pos rec) rec pos))))
+    (else seq.empty)))
 
 ;; `t` with every type variable Any: an instance's dictionary is one value, for every
 ;; type its type's variables take.
 (sig all-any (Fn (CType) CType))
-(defn all-any (t) (put-vars t (fold (fn (acc v) (table.set acc v ANY)) NO_TYPES (type-var-names t))))
+(defn all-any (t) (put-vars t (seq.fold (fn (acc v) (table.set acc v ANY)) NO_TYPES (type-var-names t))))
 
 (sig expr-type (Fn (Expr) CType))
 (defn expr-type (e)
@@ -264,21 +263,21 @@
         (if (is-constrained key info)
           (let ((preds (if (table.has (get info wheres) key) (table.at (get info wheres) key) NO_PREDS))
                 (locals
-                  (map
+                  (seq.map
                     (fn (i)
-                      (let ((p (at preds i)))
+                      (let ((p (seq.at preds i)))
                         (Local (format "dict-{(key-name (get p iface))}-{(tvar-name (get p t))}") (+ DICT_IDS i) pos (dict-type (get p iface) (get p t) info))))
-                    (range 0 (len preds))))
+                    (seq.range 0 (seq.len preds))))
                 (nvars (numeric-vars t))
                 (nlocals
-                  (map
+                  (seq.map
                     (fn (i)
-                      (let ((v (at nvars i)))
+                      (let ((v (seq.at nvars i)))
                         (Local (format "dict-{(number-iface v)}-{(tvar-base v)}") (+ DICT_IDS (+ 100 i)) pos (number-dict-type (constraint-of v) (TVar v)))))
-                    (range 0 (len nvars))))
-                (given (fold (fn (acc i) (given-dicts (at preds i) (at locals i) acc pos info)) NO_DICTS (range 0 (len preds))))
-                (dicts (fold (fn (acc i) (table.set acc (format "num {(at nvars i)}") (at nlocals i))) given (range 0 (len nvars)))))
-            (TDefn m name (++ locals nlocals params) (elab body dicts info) (with-dicts t (map expr-type (++ locals nlocals))) pos))
+                    (seq.range 0 (seq.len nvars))))
+                (given (seq.fold (fn (acc i) (given-dicts (seq.at preds i) (seq.at locals i) acc pos info)) NO_DICTS (seq.range 0 (seq.len preds))))
+                (dicts (seq.fold (fn (acc i) (table.set acc (format "num {(seq.at nvars i)}") (seq.at nlocals i))) given (seq.range 0 (seq.len nvars)))))
+            (TDefn m name (seq.append (seq.append locals nlocals) params) (elab body dicts info) (with-dicts t (seq.map expr-type (seq.append locals nlocals))) pos))
           (if (needs-elab body info) (TDefn m name params (elab body NO_DICTS info) t pos) top))))
     ((TExpr e) (if (needs-elab e info) (TExpr (elab e NO_DICTS info)) top))
     (else top)))
@@ -290,18 +289,18 @@
   (match e
     ((Global m name _ _)
       (let ((key (global-key m name))) (or (table.has (get info ops) key) (is-constrained key info))))
-    ((Call callee args _ _) (or (needs-elab callee info) (any (fn (x) (needs-elab x info)) args)))
+    ((Call callee args _ _) (or (needs-elab callee info) (seq.any (fn (x) (needs-elab x info)) args)))
     ((If test then other _ _) (or (needs-elab test info) (needs-elab then info) (needs-elab other info)))
-    ((Do body _ _) (any (fn (x) (needs-elab x info)) body))
+    ((Do body _ _) (seq.any (fn (x) (needs-elab x info)) body))
     ((Lambda _ body _ _) (needs-elab body info))
-    ((Tuple items _ _) (any (fn (x) (needs-elab x info)) items))
-    ((ListOf items _ _) (any (fn (x) (needs-elab x info)) items))
+    ((Tuple items _ _) (seq.any (fn (x) (needs-elab x info)) items))
+    ((ListOf items _ _) (seq.any (fn (x) (needs-elab x info)) items))
     ((Field obj _ _ _) (needs-elab obj info))
-    ((Assoc obj fields _ _) (or (needs-elab obj info) (any (fn (f) (let (((Tup _n v) f)) (needs-elab v info))) fields)))
+    ((Assoc obj fields _ _) (or (needs-elab obj info) (seq.any (fn (f) (let (((Tup _n v) f)) (needs-elab v info))) fields)))
     ((MatchE subject clauses default _ _)
-      (or (needs-elab subject info) (any (fn (c) (needs-elab (get c body) info)) clauses) (any (fn (x) (needs-elab x info)) default)))
+      (or (needs-elab subject info) (seq.any (fn (c) (needs-elab (get c body) info)) clauses) (seq.any (fn (x) (needs-elab x info)) default)))
     ((The _ x _ _) (needs-elab x info))
-    ((Prim name _ _) (contains name (List "zero" "one")))
+    ((Prim name _ _) (seq.contains name (seq.of "zero" "one")))
     (else false)))
 
 ;; `acc` with the dictionary `d` of the constraint `p`, and, through its `requires-`
@@ -310,7 +309,7 @@
 (defn given-dicts (p d acc pos info)
   (let ((key (format "{(get p iface)} {(tvar-name (get p t))}"))
         (rs (get (table.at (get info ifaces) (get p iface)) requires)))
-    (fold
+    (seq.fold
       (fn (a r)
         (let ((rp (Pred (get r iface) (get p t))))
           (given-dicts rp (Field d (requires-field (get r iface)) pos (dict-type (get r iface) (get p t) info)) a pos info)))
@@ -318,8 +317,8 @@
       rs)))
 
 ;; A function type with `dicts` first.
-(sig with-dicts (Fn (CType (List CType)) CType))
-(defn with-dicts (t dicts) (match t ((TFn ps r) (TFn (++ dicts ps) r)) (else t)))
+(sig with-dicts (Fn (CType (Seq CType)) CType))
+(defn with-dicts (t dicts) (match t ((TFn ps r) (TFn (seq.append dicts ps) r)) (else t)))
 
 ;; --- expressions ---
 
@@ -337,12 +336,12 @@
               (match t
                 ((TFn ps r)
                   ;; A constrained function as a value: a fn that passes it its dictionaries.
-                  (let ((params (map (fn (i) (Local (format "arg{i}") (+ ARG_IDS i) pos (at ps i))) (range 0 (len ps)))))
+                  (let ((params (seq.map (fn (i) (Local (format "arg{i}") (+ ARG_IDS i) pos (seq.at ps i))) (seq.range 0 (seq.len ps)))))
                     (Lambda params (constrained-call key m name pos t params dicts info) pos t)))
                 (else e)))
             (else e))))
       ((Prim name pos t)
-        (if (contains name (List "zero" "one"))
+        (if (seq.contains name (seq.of "zero" "one"))
           (number-value name pos t dicts)
           (let ((d (generic-op-dict name t dicts)))
             (match d
@@ -352,27 +351,27 @@
         (match callee
           ((Global m name cpos ct)
             (if (and (is-constrained (global-key m name) info) (not (table.has (get info ops) (global-key m name))))
-              (constrained-call (global-key m name) m name cpos ct (map go args) dicts info)
-              (Call (go callee) (map go args) pos t)))
+              (constrained-call (global-key m name) m name cpos ct (seq.map go args) dicts info)
+              (Call (go callee) (seq.map go args) pos t)))
           ((Prim name cpos ct)
             (match (generic-op-dict name ct dicts)
               ;; An operator on a number type variable: its dictionary's, folded left over
               ;; its arguments (a field takes two).
               ((Some dict)
                 (let ((f (Field dict (table.at NUMBER_OPS name) cpos (binary-type ct)))
-                      (xs (map go args)))
-                  (fold (fn (acc x) (Call f (List acc x) pos t)) (at xs 0) (rest xs))))
-              ((None) (Call (go callee) (map go args) pos t))))
-          (else (Call (go callee) (map go args) pos t))))
+                      (xs (seq.map go args)))
+                  (seq.fold (fn (acc x) (Call f (seq.of acc x) pos t)) (seq.at xs 0) (seq.drop 1 xs))))
+              ((None) (Call (go callee) (seq.map go args) pos t))))
+          (else (Call (go callee) (seq.map go args) pos t))))
       ((If test then other pos t) (If (go test) (go then) (go other) pos t))
-      ((Do body pos t) (Do (map go body) pos t))
+      ((Do body pos t) (Do (seq.map go body) pos t))
       ((Lambda params body pos t) (Lambda params (go body) pos t))
-      ((Tuple items pos t) (Tuple (map go items) pos t))
-      ((ListOf items pos t) (ListOf (map go items) pos t))
+      ((Tuple items pos t) (Tuple (seq.map go items) pos t))
+      ((ListOf items pos t) (ListOf (seq.map go items) pos t))
       ((Field obj field pos t) (Field (go obj) field pos t))
-      ((Assoc obj fields pos t) (Assoc (go obj) (map (fn (f) (let (((Tup n v) f)) (Tup n (go v)))) fields) pos t))
+      ((Assoc obj fields pos t) (Assoc (go obj) (seq.map (fn (f) (let (((Tup n v) f)) (Tup n (go v)))) fields) pos t))
       ((MatchE subject clauses default pos t)
-        (MatchE (go subject) (map (fn (c) (Clause (get c pat) (go (get c body)))) clauses) (map go default) pos t))
+        (MatchE (go subject) (seq.map (fn (c) (Clause (get c pat) (go (get c body)))) clauses) (seq.map go default) pos t))
       ((The ty x pos t) (The ty (go x) pos t))
       (else e))))
 
@@ -381,7 +380,7 @@
 (sig op-use (Fn (String Pos CType (Table String Expr) Info) Expr))
 (defn op-use (key pos t dicts info)
   (let (((Tup iface op) (table.at (get info ops) key))
-        (pred (at (table.at (get info wheres) key) 0))
+        (pred (seq.at (table.at (get info wheres) key) 0))
         (vars (match-type (table.at (get info types) key) t NO_TYPES))
         (at-t (put-vars (get pred t) vars))
         (d (dict-for iface at-t dicts pos info)))
@@ -390,18 +389,18 @@
       (else (Field d op pos t)))))
 
 ;; A call of the constrained function `key` with `args`, its dictionaries first.
-(sig constrained-call (Fn (String String String Pos CType (List Expr) (Table String Expr) Info) Expr))
+(sig constrained-call (Fn (String String String Pos CType (Seq Expr) (Table String Expr) Info) Expr))
 (defn constrained-call (key m name pos t args dicts info)
   (let ((scheme (table.at (get info types) key))
         (vars (match-type scheme t NO_TYPES))
         (users
           (if (table.has (get info wheres) key)
-            (map (fn (p) (dict-for (get p iface) (put-vars (get p t) vars) dicts pos info)) (table.at (get info wheres) key))
+            (seq.map (fn (p) (dict-for (get p iface) (put-vars (get p t) vars) dicts pos info)) (table.at (get info wheres) key))
             NO_EXPRS))
-        (numbers (map (fn (v) (number-dict (constraint-of v) (put-vars (TVar v) vars) dicts pos)) (numeric-vars scheme)))
-        (ds (++ users numbers))
+        (numbers (seq.map (fn (v) (number-dict (constraint-of v) (put-vars (TVar v) vars) dicts pos)) (numeric-vars scheme)))
+        (ds (seq.append users numbers))
         (ret (match t ((TFn _ r) r) (else ANY))))
-    (Call (Global m name pos (with-dicts t (map expr-type ds))) (++ ds args) pos ret)))
+    (Call (Global m name pos (with-dicts t (seq.map expr-type ds))) (seq.append ds args) pos ret)))
 
 ;; --- the built-in number interfaces (interfaces step 4c) ---
 
@@ -411,56 +410,56 @@
 ;; and an instance per number type and one for Any (gradual code, the generic spelling).
 ;; No program can write their names, `iface__Number` and `inst__Number__Int`.
 (sig NUMBER_IFACES (Table String String))
-(def NUMBER_IFACES (table.from (seq.from (List (Tup "number" "Number") (Tup "integer" "Integer") (Tup "float" "Floating")))))
+(def NUMBER_IFACES (table.from (seq.of (Tup "number" "Number") (Tup "integer" "Integer") (Tup "float" "Floating"))))
 
 ;; Each operator a number interface's dictionary holds, by its field.
 (sig NUMBER_OPS (Table String String))
-(def NUMBER_OPS (table.from (seq.from (List (Tup "+" "add") (Tup "-" "sub") (Tup "*" "mul") (Tup "quot" "quot") (Tup "mod" "mod") (Tup "/" "div")))))
+(def NUMBER_OPS (table.from (seq.of (Tup "+" "add") (Tup "-" "sub") (Tup "*" "mul") (Tup "quot" "quot") (Tup "mod" "mod") (Tup "/" "div"))))
 
-(sig NO_EXPRS (List Expr))
-(def NO_EXPRS empty-list)
+(sig NO_EXPRS (Seq Expr))
+(def NO_EXPRS seq.empty)
 
 ;; The operators of each constraint's dictionary, besides zero and one.
-(sig number-ops (Fn (String) (List String)))
+(sig number-ops (Fn (String) (Seq String)))
 (defn number-ops (c)
   (cond
-    ((= c "integer") (List "+" "-" "*" "quot" "mod"))
-    ((= c "float") (List "+" "-" "*" "/"))
-    (else (List "+" "-" "*"))))
+    ((= c "integer") (seq.of "+" "-" "*" "quot" "mod"))
+    ((= c "float") (seq.of "+" "-" "*" "/"))
+    (else (seq.of "+" "-" "*"))))
 
 ;; The types that have each constraint's instance.
-(sig number-types (Fn (String) (List String)))
+(sig number-types (Fn (String) (Seq String)))
 (defn number-types (c)
   (cond
-    ((= c "integer") (List "Int" "Long" "Byte"))
-    ((= c "float") (List "Float" "Double"))
-    (else (List "Int" "Long" "Byte" "Float" "Double"))))
+    ((= c "integer") (seq.of "Int" "Long" "Byte"))
+    ((= c "float") (seq.of "Float" "Double"))
+    (else (seq.of "Int" "Long" "Byte" "Float" "Double"))))
 
 (sig number-iface (Fn (String) String))
 (defn number-iface (v) (table.at NUMBER_IFACES (constraint-of v)))
 
 ;; The type of the dictionary of the constraint `c` for `t`.
 (sig number-dict-type (Fn (String CType) CType))
-(defn number-dict-type (c t) (TCon "" (format "iface__{(table.at NUMBER_IFACES c)}") (List t)))
+(defn number-dict-type (c t) (TCon "" (format "iface__{(table.at NUMBER_IFACES c)}") (seq.of t)))
 
 ;; The type variables of `t` a number interface constrains, in order.
-(sig numeric-vars (Fn (CType) (List String)))
-(defn numeric-vars (t) (filter (fn (v) (table.has NUMBER_IFACES (constraint-of v))) (type-var-names t)))
+(sig numeric-vars (Fn (CType) (Seq String)))
+(defn numeric-vars (t) (seq.filter (fn (v) (table.has NUMBER_IFACES (constraint-of v))) (type-var-names t)))
 
 (sig has-numeric-vars (Fn (Top) Bool))
-(defn has-numeric-vars (top) (match top ((TDefn _ _ _ _ t _) (> (len (numeric-vars t)) 0)) (else false)))
+(defn has-numeric-vars (top) (match top ((TDefn _ _ _ _ t _) (> (seq.len (numeric-vars t)) 0)) (else false)))
 
 ;; Whether the global `key` takes dictionaries: a sig's where, or a number variable.
 (sig is-constrained (Fn (String Info) Bool))
 (defn is-constrained (key info)
   (or (table.has (get info wheres) key)
-      (and (table.has (get info types) key) (> (len (numeric-vars (table.at (get info types) key))) 0))))
+      (and (table.has (get info types) key) (> (seq.len (numeric-vars (table.at (get info types) key))) 0))))
 
 (sig number-record (Fn (String) Top))
 (defn number-record (c)
   (let ((a (TVar "a")))
-    (TDeft "" (format "iface__{(table.at NUMBER_IFACES c)}") (List "a")
-      (++ (map (fn (op) (Tup (table.at NUMBER_OPS op) (TFn (List a a) a))) (number-ops c)) (List (Tup "zero" a) (Tup "one" a))))))
+    (TDeft "" (format "iface__{(table.at NUMBER_IFACES c)}") (seq.of "a")
+      (seq.append (seq.map (fn (op) (Tup (table.at NUMBER_OPS op) (TFn (seq.of a a) a))) (number-ops c)) (seq.of (Tup "zero" a) (Tup "one" a))))))
 
 ;; The instance of the constraint `c` for `t` (named `tname`): each operator, typed at
 ;; `t`, so spelled as its checked function, and `t`'s 0 and 1.
@@ -468,9 +467,8 @@
 (defn number-instance (c t tname)
   (let ((rec (number-dict-type c t))
         (args
-          (++ (map (fn (op) (Prim op NOWHERE (TFn (List t t) t))) (number-ops c))
-              (List (Lit (number-lit tname 0) t) (Lit (number-lit tname 1) t))))
-        (ctor (Global "" (format "iface__{(table.at NUMBER_IFACES c)}") NOWHERE (TFn (map expr-type args) rec))))
+          (seq.append (seq.map (fn (op) (Prim op NOWHERE (TFn (seq.of t t) t))) (number-ops c)) (seq.of (Lit (number-lit tname 0) t) (Lit (number-lit tname 1) t))))
+        (ctor (Global "" (format "iface__{(table.at NUMBER_IFACES c)}") NOWHERE (TFn (seq.map expr-type args) rec))))
     (TDef "" (format "inst__{(table.at NUMBER_IFACES c)}__{tname}") (Call ctor args NOWHERE rec) rec NOWHERE)))
 
 ;; The literal `n` (0 or 1) of the number type `tname`; an Int for Any.
@@ -491,7 +489,7 @@
   (let ((iface (table.at NUMBER_IFACES c)))
     (match t
       ((TCon m n _)
-        (if (and (= m SYSTEM) (contains n (number-types c)))
+        (if (and (= m SYSTEM) (seq.contains n (number-types c)))
           (Global "" (format "inst__{iface}__{n}") pos (number-dict-type c t))
           (Global "" (format "inst__{iface}__Any") pos (number-dict-type c ANY))))
       ((TVar v)
@@ -509,9 +507,8 @@
 (defn number-view (c own d t pos)
   (let ((rec (number-dict-type c t))
         (fields
-          (++ (map (fn (op) (Field d (table.at NUMBER_OPS op) pos (TFn (List t t) t))) (number-ops c))
-              (List (Field d "zero" pos t) (Field d "one" pos t))))
-        (ctor (Global "" (format "iface__{(table.at NUMBER_IFACES c)}") pos (TFn (map expr-type fields) rec))))
+          (seq.append (seq.map (fn (op) (Field d (table.at NUMBER_OPS op) pos (TFn (seq.of t t) t))) (number-ops c)) (seq.of (Field d "zero" pos t) (Field d "one" pos t))))
+        (ctor (Global "" (format "iface__{(table.at NUMBER_IFACES c)}") pos (TFn (seq.map expr-type fields) rec))))
     (Call ctor fields pos rec)))
 
 ;; The dictionary of the number type variable an operator `name` of type `t` works on, if
@@ -522,7 +519,7 @@
     None
     (match t
       ((TFn ps _)
-        (match (if (> (len ps) 0) (at ps 0) ANY)
+        (match (if (> (seq.len ps) 0) (seq.at ps 0) ANY)
           ((TVar v) (if (table.has dicts (format "num {v}")) (Some (table.at dicts (format "num {v}"))) None))
           (else None)))
       (else None))))
@@ -543,7 +540,7 @@
 
 ;; An operator's type taking two arguments: a variadic one's `(Rest a)` is an `a`.
 (sig binary-type (Fn (CType) CType))
-(defn binary-type (t) (match t ((TFn ps r) (TFn (List (at ps 0) (at ps 0)) r)) (else t)))
+(defn binary-type (t) (match t ((TFn ps r) (TFn (seq.of (seq.at ps 0) (seq.at ps 0)) r)) (else t)))
 
 ;; `vars` with the sig's type variables in `scheme` bound to what they are in `t`, the
 ;; type of a use (typed Core).
@@ -553,21 +550,20 @@
     ((TVar v) (if (table.has vars v) vars (table.set vars v t)))
     ((TCon _ _ args)
       (match t
-        ((TCon _ _ targs) (if (= (len args) (len targs)) (fold (fn (acc i) (match-type (at args i) (at targs i) acc)) vars (range 0 (len args))) vars))
+        ((TCon _ _ targs) (if (= (seq.len args) (seq.len targs)) (seq.fold (fn (acc i) (match-type (seq.at args i) (seq.at targs i) acc)) vars (seq.range 0 (seq.len args))) vars))
         (else vars)))
     ((TFn ps r)
       (match t
         ((TFn tps tr)
-          (if (= (len ps) (len tps))
-            (match-type r tr (fold (fn (acc i) (match-type (at ps i) (at tps i) acc)) vars (range 0 (len ps))))
+          (if (= (seq.len ps) (seq.len tps))
+            (match-type r tr (seq.fold (fn (acc i) (match-type (seq.at ps i) (seq.at tps i) acc)) vars (seq.range 0 (seq.len ps))))
             vars))
         (else vars)))))
 
 ;; The records and instances, all of them, first in a program that has a number variable.
-(sig NUMBER_TOPS (List Top))
+(sig NUMBER_TOPS (Seq Top))
 (def NUMBER_TOPS
-  (++ (map number-record (List "number" "integer" "float"))
-      (concat
-        (map
-          (fn (c) (++ (map (fn (n) (number-instance c (TCon SYSTEM n empty-list) n)) (number-types c)) (List (number-instance c ANY "Any"))))
-          (List "number" "integer" "float")))))
+  (seq.append (seq.map number-record (seq.of "number" "integer" "float")) (seq.concat
+        (seq.map
+          (fn (c) (seq.append (seq.map (fn (n) (number-instance c (TCon SYSTEM n seq.empty) n)) (number-types c)) (seq.of (number-instance c ANY "Any"))))
+          (seq.of "number" "integer" "float")))))

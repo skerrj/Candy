@@ -8,6 +8,7 @@ import sys
 import tracemalloc
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -268,3 +269,61 @@ def test_a_host_type_given_equality(t1_path: Path, tmp_path: Path) -> None:
     declared.write_text(text + "\n(instance (Equatable Nope))\n", encoding="utf-8")
     with pytest.raises(CandyFail, match="Nope isn't a host type this module declares above"):
         translate_with(load(translator), "(put 1)")
+
+
+# The kernel's modules (kernel_structures.md, Question 4): the passes from reading to
+# output; cdyc's own is "" (the top module), its translation path and its tools together.
+KERNEL_MODULES = {"read", "node", "syntax", "include", "expand", "core", "check"}
+KERNEL_MODULES |= {"elaborate", "lower", "py_emit", ""}
+# The library's list operations, every file's (system.cdy), and the prelude's.
+LIST_BUILTINS = {"len", "at", "slice", "map", "filter", "fold", "map-acc", "any", "all"}
+LIST_BUILTINS |= {"find-index", "take", "drop", "zip", "concat", "contains", "range"}
+LIST_BUILTINS |= {"reverse", "empty-list", "List"}
+PRELUDE_LISTS = {"rest", "find", "index-of"}
+
+
+def nodes_in(value: object, found: list[Any]) -> list[Any]:
+    """Every record or variant value in ``value``, a Core definition, depth first."""
+    if isinstance(value, tuple):
+        if hasattr(value, "_fields"):
+            found.append(value)
+        for item in value:
+            nodes_in(item, found)
+    return found
+
+
+def library_uses(t1: ModuleType, node: Any) -> str:
+    """What library ``List`` or ``Map`` operation ``node`` is, or ""."""
+    name = getattr(node, "name", "")
+    if isinstance(node, candy(t1, "core.Prim")) and (
+        name in LIST_BUILTINS or name.startswith("map.")
+    ):
+        return name
+    if isinstance(node, candy(t1, "core.Global")) and (
+        (node.module == "prelude" and name in PRELUDE_LISTS) or node.module in {"list", "map"}
+    ):
+        return f"{node.module}.{name}"
+    if isinstance(node, candy(t1, "core.ListOf")):
+        return "(List ...)"
+    return ""
+
+
+def test_kernel_uses_no_library(t1: ModuleType) -> None:
+    """The kernel's code uses no library ``List`` or ``Map`` operation: its tables are
+    ``table``'s, its lists ``seq``'s (kernel_structures.md, steps 3 and 4; the BYOT epic's
+    exit test, its second condition). A library list is only met at a boundary, made a
+    ``Seq`` (``seq.from``) or made from one (``seq.to-list``): the ``string`` module's
+    (``string.split``, ``string.join``), the macro bridge's ``Form``s, ``main``'s
+    arguments, and the interpreter's."""
+    library = candy(t1, "expand.library-builtins")(None)
+    ready = candy(t1, "expand.read-program")("src/cdy/cdyc.cdy", candy(t1, "expander")(library))[0]
+    tops = candy(t1, "check.type-check")(candy(t1, "program-tops")(ready, library), library)
+    kernel_tops = [top for top in tops if getattr(top, "module", None) in KERNEL_MODULES]
+    assert len(kernel_tops) > 700
+    uses = {
+        f"{top.module or 'cdyc'}.{top.name}: {use}"
+        for top in kernel_tops
+        for node in nodes_in(top, [])
+        if (use := library_uses(t1, node))
+    }
+    assert sorted(uses) == []

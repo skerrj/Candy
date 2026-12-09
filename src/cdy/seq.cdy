@@ -9,6 +9,8 @@
 ;;; This file is read as it is, so it can't use macros.
 
 (deft (Seq a))
+;; A Seq is data, not a handle: `=` holds when the items' does, as for a List (types.host).
+(instance (Equatable (Seq a)))
 
 ;; --- making one ---
 (sig empty (Seq a))

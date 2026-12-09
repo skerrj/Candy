@@ -16,9 +16,9 @@
 (deft CType
   ;; A built-in type's module is `system` (SYSTEM); macro code's is its file's, "" for a
   ;; file's own defmacros (cdyc.cdy, load-own-macros).
-  (TCon ((module String) (name String) (args (List CType))))
+  (TCon ((module String) (name String) (args (Seq CType))))
   (TVar ((name String)))
-  (TFn ((params (List CType)) (ret CType))))
+  (TFn ((params (Seq CType)) (ret CType))))
 
 ;; --- expressions ---
 
@@ -34,16 +34,16 @@
   ;; defmacros "" (cdyc.cdy, load-own-macros).
   (Global ((module String) (name String) (pos Pos) (t CType)))
   (Prim ((name String) (pos Pos) (t CType)))
-  (Call ((callee Expr) (args (List Expr)) (pos Pos) (t CType)))
+  (Call ((callee Expr) (args (Seq Expr)) (pos Pos) (t CType)))
   (If ((test Expr) (then Expr) (other Expr) (pos Pos) (t CType)))
-  (Do ((body (List Expr)) (pos Pos) (t CType)))
-  (Lambda ((params (List Expr)) (body Expr) (pos Pos) (t CType)))
-  (Tuple ((items (List Expr)) (pos Pos) (t CType)))
-  (ListOf ((items (List Expr)) (pos Pos) (t CType)))
+  (Do ((body (Seq Expr)) (pos Pos) (t CType)))
+  (Lambda ((params (Seq Expr)) (body Expr) (pos Pos) (t CType)))
+  (Tuple ((items (Seq Expr)) (pos Pos) (t CType)))
+  (ListOf ((items (Seq Expr)) (pos Pos) (t CType)))
   (Field ((obj Expr) (field String) (pos Pos) (t CType)))
-  (Assoc ((obj Expr) (fields (List (Tup String Expr))) (pos Pos) (t CType)))
+  (Assoc ((obj Expr) (fields (Seq (Tup String Expr))) (pos Pos) (t CType)))
   ;; `default` is the else clause: empty, or one expression.
-  (MatchE ((subject Expr) (clauses (List Clause)) (default (List Expr)) (pos Pos) (t CType)))
+  (MatchE ((subject Expr) (clauses (Seq Clause)) (default (Seq Expr)) (pos Pos) (t CType)))
   ;; (the type expr): `expr` checked as `type`, which `lower` drops (expr.the).
   (The ((type CType) (expr Expr) (pos Pos) (t CType)))
   (Temp ((id Int) (t CType))))
@@ -55,7 +55,7 @@
 
 ;; Any: the type that matches every type; a node's type before it is checked.
 (sig ANY CType)
-(def ANY (TCon SYSTEM "Any" empty-list))
+(def ANY (TCon SYSTEM "Any" seq.empty))
 
 ;; A pattern (doc/hl_rqmt/patterns.md): a name binds the value (its Local), `_` matches it
 ;; with no binding, a literal a value `=` to it, `(Tup p ...)` a tuple item by item, and
@@ -66,8 +66,8 @@
   (PBind ((local Expr)))
   (PWild)
   (PLit ((lit Expr)))
-  (PTup ((items (List Pat))))
-  (PCon ((module String) (name String) (record Bool) (fields (List String)) (args (List Pat)))))
+  (PTup ((items (Seq Pat))))
+  (PCon ((module String) (name String) (record Bool) (fields (Seq String)) (args (Seq Pat)))))
 
 ;; A match clause, (pattern body). A `let`'s tuple binding and a Tup pattern are
 ;; one-clause matches.
@@ -81,25 +81,25 @@
 (defn clause-variant (c) (match (get c pat) ((PCon _ v _ _ _) v) (else "")))
 
 ;; A variant pattern's (field, Local) pairs, each field its pattern binds a name to.
-(sig clause-binds (Fn (Clause) (List (Tup String Expr))))
+(sig clause-binds (Fn (Clause) (Seq (Tup String Expr))))
 (defn clause-binds (c)
   (match (get c pat)
     ((PCon _ _ _ fields args)
-      (concat (map (fn (fa) (let (((Tup f a) fa)) (match a ((PBind loc) (List (Tup f loc))) (else empty-list)))) (zip fields args))))
-    (else empty-list)))
+      (seq.concat (seq.map (fn (fa) (let (((Tup f a) fa)) (match a ((PBind loc) (seq.of (Tup f loc))) (else seq.empty)))) (seq.zip fields args))))
+    (else seq.empty)))
 
 ;; The Locals a pattern binds, in order.
-(sig pat-locals (Fn (Pat) (List Expr)))
+(sig pat-locals (Fn (Pat) (Seq Expr)))
 (defn pat-locals (p)
   (match p
-    ((PBind loc) (List loc))
-    ((PTup items) (concat (map pat-locals items)))
-    ((PCon _ _ _ _ args) (concat (map pat-locals args)))
-    (else empty-list)))
+    ((PBind loc) (seq.of loc))
+    ((PTup items) (seq.concat (seq.map pat-locals items)))
+    ((PCon _ _ _ _ args) (seq.concat (seq.map pat-locals args)))
+    (else seq.empty)))
 
 ;; --- top-level forms ---
 
-(deft Variant ((name String) (fields (List (Tup String CType)))))
+(deft Variant ((name String) (fields (Seq (Tup String CType)))))
 
 ;; A definition's `module` is the module that defines it ("" in macro code), and a sum's
 ;; variants are its module's too.
@@ -108,19 +108,19 @@
 (deft Pred ((iface String) (t CType)))
 
 (deft Top
-  (TDeft ((module String) (name String) (tvars (List String)) (fields (List (Tup String CType)))))
-  (TDeftSum ((module String) (name String) (tvars (List String)) (variants (List Variant))))
+  (TDeft ((module String) (name String) (tvars (Seq String)) (fields (Seq (Tup String CType)))))
+  (TDeftSum ((module String) (name String) (tvars (Seq String)) (variants (Seq Variant))))
   (TDef ((module String) (name String) (init Expr) (t CType) (pos Pos)))
-  (TDefn ((module String) (name String) (params (List Expr)) (body Expr) (t CType) (pos Pos)))
+  (TDefn ((module String) (name String) (params (Seq Expr)) (body Expr) (t CType) (pos Pos)))
   (TExpr ((expr Expr)))
   ;; (interface (Name tvar) (requires (I tvar) ...) (sig op Type) ...): its operations, each
   ;; a top-level name of the module (a Value), typed with `tvar` constrained by it.
-  (TInterface ((module String) (name String) (tvar String) (requires (List Pred)) (ops (List (Tup String CType))) (pos Pos)))
+  (TInterface ((module String) (name String) (tvar String) (requires (Seq Pred)) (ops (Seq (Tup String CType))) (pos Pos)))
   ;; (instance (Iface Type) (defn op ...) ...): its definitions, a TDef or TDefn each, named
   ;; for the operation, typed by the checker from the interface's sig.
-  (TInstance ((module String) (iface String) (t CType) (defs (List Top)) (pos Pos)))
+  (TInstance ((module String) (iface String) (t CType) (defs (Seq Top)) (pos Pos)))
   ;; A sig's (where (I a) ...), for the definition `name`.
-  (TWhere ((module String) (name String) (preds (List Pred)))))
+  (TWhere ((module String) (name String) (preds (Seq Pred)))))
 
 (sig NIL Expr)
 (def NIL (Prim "nil" NOWHERE ANY))
@@ -186,23 +186,23 @@
 ;; `name` without its qualifier: `greet` for `util.greet`.
 (sig bare-name (Fn (String) String))
 (defn bare-name (name)
-  (let ((parts (string.split name ".")))
-    (if (and (has-dot name) (= (len parts) 2)) (at parts 1) name)))
+  (let ((parts (seq.from (string.split name "."))))
+    (if (and (has-dot name) (= (seq.len parts) 2)) (seq.at parts 1) name)))
 
 ;; Why the qualified name `name` names nothing here, or "" if it isn't one: a qualified name
 ;; is m.name, one `.` between an imported module's qualifier and a name it defines.
 (sig qualified-error (Fn (String Scope) String))
 (defn qualified-error (name scope)
-  (let ((parts (string.split name ".")))
+  (let ((parts (seq.from (string.split name "."))))
     (cond
       ((not (has-dot name)) "")
       ((!= (number-hint name) "")
         (format "{name}: a number needs a digit before its . ({(number-hint name)})"))
-      ((or (!= (len parts) 2) (= (at parts 0) "") (= (at parts 1) ""))
+      ((or (!= (seq.len parts) 2) (= (seq.at parts 0) "") (= (seq.at parts 1) ""))
         (format "{name}: a qualified name is m.name, one . between a module (its file name, without its path) and a name"))
-      ((not (table.has (get scope qualifiers) (at parts 0)))
-        (format "{name}: this file doesn't import a module {(at parts 0)}"))
-      (else (format "{name}: {(at parts 0)} doesn't define {(at parts 1)}")))))
+      ((not (table.has (get scope qualifiers) (seq.at parts 0)))
+        (format "{name}: this file doesn't import a module {(seq.at parts 0)}"))
+      (else (format "{name}: {(seq.at parts 0)} doesn't define {(seq.at parts 1)}")))))
 
 ;; For a word like a number with no digit before its `.` (`.5`, `-.5`), the number it
 ;; means (`0.5`, `-0.5`), else "".
@@ -223,8 +223,8 @@
   (if (and (table.has (get scope names) name) (not (gives-way name scope)))
     (match (table.at (get scope names) name)
       ((Clash modules)
-        (let ((qualified (map (fn (m) (++ m (++ "." name))) modules)))
-          (format "{name} is defined by {(string.join modules \" and \")}: write {(string.join qualified \" or \")}")))
+        (let ((qualified (seq.map (fn (m) (++ m (++ "." name))) modules)))
+          (format "{name} is defined by {(string.join (seq.to-list modules) \" and \")}: write {(string.join (seq.to-list qualified) \" or \")}")))
       ((Unlisted m) (format "{name}: the import of {m} doesn't list it: write {m}.{name}"))
       ((Private m)
         (if (has-dot name)
@@ -256,15 +256,15 @@
 (deft Entry
   (Value ((module String) (name String)))
   (Declared ((module String) (name String)))
-  (Record ((module String) (name String) (arity Int) (fields (List String))))
-  (Sum ((module String) (name String) (arity Int) (variants (List String))))
-  (VariantOf ((module String) (name String) (sum String) (fields (List String)) (all (List String))))
+  (Record ((module String) (name String) (arity Int) (fields (Seq String))))
+  (Sum ((module String) (name String) (arity Int) (variants (Seq String))))
+  (VariantOf ((module String) (name String) (sum String) (fields (Seq String)) (all (Seq String))))
   (Elsewhere ((module String)))
   (Unlisted ((module String)))
   (Private ((module String)))
-  (Clash ((modules (List String))))
+  (Clash ((modules (Seq String))))
   ;; An interface, with its type variable and its operations' names.
-  (Interface ((module String) (name String) (tvar String) (ops (List String)))))
+  (Interface ((module String) (name String) (tvar String) (ops (Seq String)))))
 
 ;; The name of `e` in its module; "" for a name defined elsewhere, or by two imports.
 (sig entry-name (Fn (Entry) String))
@@ -342,11 +342,11 @@
        (not (table.has (get scope env) name))
        (match (table.at (get scope names) name) ((VariantOf _ _ _ _ _) true) (else false))))
 
-(sig variant-fields (Fn (String Scope) (List String)))
+(sig variant-fields (Fn (String Scope) (Seq String)))
 (defn variant-fields (name scope)
   (if (table.has (get scope names) name)
-    (match (table.at (get scope names) name) ((VariantOf _ _ _ fields _) fields) (else empty-list))
-    empty-list))
+    (match (table.at (get scope names) name) ((VariantOf _ _ _ fields _) fields) (else seq.empty))
+    seq.empty))
 
 ;; The sum the variant `name` is of, or "" if it isn't a variant.
 (sig variant-sum (Fn (String Scope) String))
@@ -356,11 +356,11 @@
     ""))
 
 ;; The variants of the sum that the variant `name` is of.
-(sig sibling-variants (Fn (String Scope) (List String)))
+(sig sibling-variants (Fn (String Scope) (Seq String)))
 (defn sibling-variants (name scope)
   (if (table.has (get scope names) name)
-    (match (table.at (get scope names) name) ((VariantOf _ _ _ _ all) all) (else empty-list))
-    empty-list))
+    (match (table.at (get scope names) name) ((VariantOf _ _ _ _ all) all) (else seq.empty))
+    seq.empty))
 
 ;; --- expressions ---
 
@@ -391,13 +391,13 @@
 (defn list-value (pos n)
   (let ((items (Local "items" n pos ANY))
         (a (TVar "a"))
-        (t (TFn (List (TCon SYSTEM "Rest" (List a))) (TCon SYSTEM "List" (List a)))))
-    (Tup (The t (Lambda (List items) items pos ANY) pos ANY) (+ n 1))))
+        (t (TFn (seq.of (TCon SYSTEM "Rest" (seq.of a))) (TCon SYSTEM "List" (seq.of a)))))
+    (Tup (The t (Lambda (seq.of items) items pos ANY) pos ANY) (+ n 1))))
 
-(sig analyse-all (Fn ((Seq Node) Scope Int) (Tup (List Expr) Int)))
+(sig analyse-all (Fn ((Seq Node) Scope Int) (Tup (Seq Expr) Int)))
 (defn analyse-all (forms scope n)
   (let (((Tup n1 es) (seq.map-acc (fn (k form) (let (((Tup e k1) (analyse-expr form scope k))) (Tup k1 e))) n forms)))
-    (Tup (seq.to-list es) n1)))
+    (Tup es n1)))
 
 (sig resolve (Fn (String Scope) Expr))
 (defn resolve (name scope)
@@ -407,8 +407,8 @@
     ((is-builtin-type (declared-name name scope) (get scope builtins))
       (fail (located scope (format "{name} is a type, not a value"))))
     ((!= (declared-name name scope) "") (Prim (declared-name name scope) (get scope here) ANY))
-    ((and (is-variant name scope) (= (len (variant-fields name scope)) 0))
-      (Call (global-of name scope) empty-list (get scope here) ANY))
+    ((and (is-variant name scope) (= (seq.len (variant-fields name scope)) 0))
+      (Call (global-of name scope) seq.empty (get scope here) ANY))
     ((is-top-value name scope) (global-of name scope))
     ((is-sum name scope) (fail (located scope (format "{name} is a type, not a value"))))
     ((is-special name (get scope builtins))
@@ -448,7 +448,7 @@
 ;; (`names` has none, or one another module defines: `Elsewhere`, say).
 (sig global-ref (Fn (String (Table String Entry)) (Tup String String)))
 (defn global-ref (name names)
-  (let ((e (if (table.has names name) (table.at names name) (Clash empty-list))))
+  (let ((e (if (table.has names name) (table.at names name) (Clash seq.empty))))
     (if (= (entry-name e) "") (Tup SYSTEM name) (Tup (entry-module e) (entry-name e)))))
 
 ;; A top-level name's key, one string for the module that defines it and its name there:
@@ -465,14 +465,14 @@
 (sig is-special-head (Fn (String Scope) Bool))
 (defn is-special-head (name scope)
   (and (not (table.has (get scope env) name))
-       (or (is-special name (get scope builtins)) (contains name BUILTIN_CONSTRUCTORS))))
+       (or (is-special name (get scope builtins)) (seq.contains name BUILTIN_CONSTRUCTORS))))
 
 ;; The built-in types whose name is also their constructor, taking any number of items
 ;; (spec/20-types.md, types.constructors): a form of their own, since a type's name is in
 ;; the built-ins as a type (`List` is system.cdy's); the checker types their items.
 ;; `List` as a value is a fn (list-value); `Tup` is none, *lasting*.
-(sig BUILTIN_CONSTRUCTORS (List String))
-(def BUILTIN_CONSTRUCTORS (List "List" "Tup"))
+(sig BUILTIN_CONSTRUCTORS (Seq String))
+(def BUILTIN_CONSTRUCTORS (seq.of "List" "Tup"))
 
 (sig analyse-list (Fn ((Seq Node) Scope Int) (Tup Expr Int)))
 (defn analyse-list (items scope n)
@@ -484,7 +484,7 @@
         (let ((checked (check-variant-call head (- (seq.len items) 1) scope))
               ((Tup callee n1) (analyse-expr (seq.at items 0) scope n))
               ((Tup args n2) (analyse-all (seq.drop 1 items) scope n1))
-              (arity-ok (check-call callee (len args) scope)))
+              (arity-ok (check-call callee (seq.len args) scope)))
           (Tup (Call callee args (get scope here) ANY) n2))))))
 
 ;; Fail if a built-in is called with the wrong number of arguments: its type's
@@ -515,10 +515,10 @@
 (defn check-variant-call (name count scope)
   (cond
     ((not (is-variant name scope)) true)
-    ((= (len (variant-fields name scope)) 0)
+    ((= (seq.len (variant-fields name scope)) 0)
       (fail (located scope (format "{name} has no fields, so it is a value: write {name}, not ({name})"))))
-    ((!= count (len (variant-fields name scope)))
-      (fail (located scope (format "({name} ...) takes {(len (variant-fields name scope))} field(s), got {count}"))))
+    ((!= count (seq.len (variant-fields name scope)))
+      (fail (located scope (format "({name} ...) takes {(seq.len (variant-fields name scope))} field(s), got {count}"))))
     (else true)))
 
 (sig analyse-special (Fn (String (Seq Node) Scope Int) (Tup Expr Int)))
@@ -536,8 +536,8 @@
     ((= head "match") (an-match args scope n))
     ((= head "quo") (an-quo args scope n))
     ((= head "quasi") (an-quasi args scope n))
-    ((contains head (List "unq" "unq-sp")) (fail (located scope (format "{head}: only inside quasi"))))
-    ((contains head (List "def" "defn" "deft" "sig" "private" "import" "import-macros" "defmacro" "interface" "instance"))
+    ((seq.contains head (seq.of "unq" "unq-sp")) (fail (located scope (format "{head}: only inside quasi"))))
+    ((seq.contains head (seq.of "def" "defn" "deft" "sig" "private" "import" "import-macros" "defmacro" "interface" "instance"))
       (fail (located scope (format "{head} is only allowed at top level"))))
     (else (fail (located scope (format "{head} is not supported by the Candy translator yet"))))))
 
@@ -545,8 +545,8 @@
 (defn an-if (args scope n)
   (let (((Tup parts n1) (analyse-all args scope n)))
     (cond
-      ((= (len parts) 2) (Tup (If (at parts 0) (at parts 1) NIL (get scope here) ANY) n1))
-      ((= (len parts) 3) (Tup (If (at parts 0) (at parts 1) (at parts 2) (get scope here) ANY) n1))
+      ((= (seq.len parts) 2) (Tup (If (seq.at parts 0) (seq.at parts 1) NIL (get scope here) ANY) n1))
+      ((= (seq.len parts) 3) (Tup (If (seq.at parts 0) (seq.at parts 1) (seq.at parts 2) (get scope here) ANY) n1))
       (else (fail (located scope "if: expected (if test then else?)"))))))
 
 (sig is-else (Fn (Node) Bool))
@@ -556,8 +556,8 @@
 (defn an-do (args scope n)
   (let (((Tup body n1) (analyse-all args scope n)))
     (cond
-      ((= (len body) 0) (Tup NIL n1))
-      ((= (len body) 1) (Tup (at body 0) n1))
+      ((= (seq.len body) 0) (Tup NIL n1))
+      ((= (seq.len body) 1) (Tup (seq.at body 0) n1))
       (else (Tup (Do body (get scope here) ANY) n1)))))
 
 ;; (let ((name init)*) body): sequential bindings, as nested applied Lambdas.
@@ -595,18 +595,18 @@
                   (let (((Tup pat inner n2 _seen) (analyse-pattern target scope n1 "let" NO_NAMES))
                         (checked (must-match-all pat "let: the pattern" target))
                         ((Tup more n3) (let-nest (seq.drop 1 bindings) body inner n2)))
-                    (Tup (MatchE init (List (Clause pat more)) empty-list pos ANY) n3)))))
+                    (Tup (MatchE init (seq.of (Clause pat more)) seq.empty pos ANY) n3)))))
             (else
               (let ((name (node.name target))
                     (loc (Local name n1 (node.pos target) ANY)))
                 (if (or (= name "") (is-special name (get scope builtins)))
                   (fail (located scope "let name must be a name, not a special form"))
                   (let (((Tup more n2) (let-nest (seq.drop 1 bindings) body (bind-local scope name loc) (+ n1 1))))
-                    (Tup (Call (Lambda (List loc) more pos ANY) (List init) pos ANY) n2)))))))))))
+                    (Tup (Call (Lambda (seq.of loc) more pos ANY) (seq.of init) pos ANY) n2)))))))))))
 
 ;; No names, typed: a fold's start (mypy types a literal one by its shape, [[B184]]).
-(sig NO_NAMES (List String))
-(def NO_NAMES empty-list)
+(sig NO_NAMES (Seq String))
+(def NO_NAMES seq.empty)
 
 ;; Whether a list form whose head is `head` is a pattern, `(Tup p ...)` or a record's or a
 ;; variant's, not the old `((a b) init)`'s list of names, an error.
@@ -627,7 +627,7 @@
     (fail (located scope "fn: expected (fn (args+) body), with exactly one body form"))
     (let (((Tup params inner n1 wraps) (bind-params (node.items (seq.at args 0)) scope n))
           ((Tup body n2) (analyse-expr (seq.at args 1) inner n1)))
-      (if (= (len params) 0)
+      (if (= (seq.len params) 0)
         (fail (located scope "fn arguments: at least one is needed"))
         (Tup (Lambda params (with-param-pats wraps body (get scope here)) (get scope here) ANY) n2)))))
 
@@ -676,11 +676,11 @@
   (if (< (seq.len args) 3)
     (fail (located scope "assoc: expected (assoc obj field value ...)"))
     (let (((Tup obj n1) (analyse-expr (seq.at args 0) scope n))
-          ((Tup fields n2) (assoc-fields (seq.drop 1 args) scope n1 empty-list)))
+          ((Tup fields n2) (assoc-fields (seq.drop 1 args) scope n1 seq.empty)))
       (Tup (Assoc obj fields (get scope here) ANY) n2))))
 
 (sig assoc-fields
-  (Fn ((Seq Node) Scope Int (List (Tup String Expr))) (Tup (List (Tup String Expr)) Int)))
+  (Fn ((Seq Node) Scope Int (Seq (Tup String Expr))) (Tup (Seq (Tup String Expr)) Int)))
 (defn assoc-fields (forms scope n acc)
   (cond
     ((= (seq.len forms) 0) (Tup acc n))
@@ -690,7 +690,7 @@
           ((Tup val n1) (analyse-expr (seq.at forms 1) scope n)))
       (if (= field "")
         (fail (located scope "assoc field must be a name"))
-        (assoc-fields (seq.drop 2 forms) scope n1 (++ acc (List (Tup field val)))))))))
+        (assoc-fields (seq.drop 2 forms) scope n1 (seq.append acc (seq.of (Tup field val)))))))))
 
 ;; (match subject (pattern expr)+ (else expr)?): the clauses tried in order, the first
 ;; that matches taken (match.patterns), every value matched by one, none never reached.
@@ -699,7 +699,7 @@
   (if (< (seq.len args) 2)
     (fail (located scope "match: expected (match subject (pattern expr)+ (else expr)?)"))
     (let (((Tup subject n1) (analyse-expr (seq.at args 0) scope n))
-          ((Tup m n2) (match-clauses (seq.drop 1 args) scope n1 (MatchE subject empty-list empty-list (get scope here) ANY) ""))
+          ((Tup m n2) (match-clauses (seq.drop 1 args) scope n1 (MatchE subject seq.empty seq.empty (get scope here) ANY) ""))
           (checked (check-coverage (seq.drop 1 args) m scope)))
       (Tup m n2))))
 
@@ -710,7 +710,7 @@
 ;; The pattern `form`, its names bound in `scope` (each once: `seen` has those so far),
 ;; and the next local's number; `what` (match, let) starts an error. A variant's or a
 ;; record's module is resolved here (global-ref), so Core names it as it is defined.
-(sig analyse-pattern (Fn (Node Scope Int String (List String)) (Tup Pat Scope Int (List String))))
+(sig analyse-pattern (Fn (Node Scope Int String (Seq String)) (Tup Pat Scope Int (Seq String))))
 (defn analyse-pattern (form scope n what seen)
   (match form
     ((Sym name pos _)
@@ -720,10 +720,10 @@
         ;; which shadows an import's names, listed or not (B301; programs.shadowing).
         ((and (not (is-binding-name name)) (!= (use-error name scope) "")) (fail (located scope (use-error name scope))))
         ((or (is-variant name scope) (is-record name scope)) (con-pattern name seq.empty scope n what seen))
-        ((contains name seen) (fail (located scope (format "{what}: names in a pattern must be different"))))
+        ((seq.contains name seen) (fail (located scope (format "{what}: names in a pattern must be different"))))
         ((is-special name (get scope builtins)) (fail (located scope (format "{what} name must be a name, not a special form"))))
         (else
-          (let ((loc (Local name n pos ANY))) (Tup (PBind loc) (bind-local scope name loc) (+ n 1) (++ seen (List name)))))))
+          (let ((loc (Local name n pos ANY))) (Tup (PBind loc) (bind-local scope name loc) (+ n 1) (seq.append seen (seq.of name)))))))
     ((Group items _ _ _)
       (let ((head (if (> (seq.len items) 0) (node.name (seq.at items 0)) "")))
         (cond
@@ -738,7 +738,7 @@
     (else (Tup (PLit (Lit (node.to-form form) ANY)) scope n seen))))
 
 ;; `forms`' patterns, in order, as analyse-pattern.
-(sig analyse-patterns (Fn ((Seq Node) Scope Int String (List String)) (Tup (List Pat) Scope Int (List String))))
+(sig analyse-patterns (Fn ((Seq Node) Scope Int String (Seq String)) (Tup (Seq Pat) Scope Int (Seq String))))
 (defn analyse-patterns (forms scope n what seen)
   (let (((Tup last pats)
           (seq.map-acc
@@ -749,15 +749,15 @@
             (Tup scope n seen)
             forms))
         ((Tup sc k sn) last))
-    (Tup (seq.to-list pats) sc k sn)))
+    (Tup pats sc k sn)))
 
 ;; The variant's or record's pattern `(name arg ...)`, one pattern per field.
-(sig con-pattern (Fn (String (Seq Node) Scope Int String (List String)) (Tup Pat Scope Int (List String))))
+(sig con-pattern (Fn (String (Seq Node) Scope Int String (Seq String)) (Tup Pat Scope Int (Seq String))))
 (defn con-pattern (name args scope n what seen)
   (let ((record (is-record name scope))
         (fields (if record (record-fields name scope) (variant-fields name scope))))
-    (if (!= (seq.len args) (len fields))
-      (fail (located scope (format "{what}: {name} has {(len fields)} field(s), so the pattern needs that many names")))
+    (if (!= (seq.len args) (seq.len fields))
+      (fail (located scope (format "{what}: {name} has {(seq.len fields)} field(s), so the pattern needs that many names")))
       (let (((Tup pats sc k sn) (analyse-patterns args scope n what seen))
             ((Tup module own) (global-ref name (get scope names))))
         (Tup (PCon module own record fields pats) sc k sn)))))
@@ -769,11 +769,11 @@
        (not (table.has (get scope env) name))
        (match (table.at (get scope names) name) ((Record _ _ _ _) true) (else false))))
 
-(sig record-fields (Fn (String Scope) (List String)))
+(sig record-fields (Fn (String Scope) (Seq String)))
 (defn record-fields (name scope)
   (if (table.has (get scope names) name)
-    (match (table.at (get scope names) name) ((Record _ _ _ fields) fields) (else empty-list))
-    empty-list))
+    (match (table.at (get scope names) name) ((Record _ _ _ fields) fields) (else seq.empty))
+    seq.empty))
 
 ;; Whether a pattern matches every value of its type: a name, `_`, and a Tup's or a
 ;; record's whose parts all are.
@@ -782,8 +782,8 @@
   (match p
     ((PBind _) true)
     ((PWild) true)
-    ((PTup items) (all irrefutable items))
-    ((PCon _ _ record _ args) (and record (all irrefutable args)))
+    ((PTup items) (seq.all irrefutable items))
+    ((PCon _ _ record _ args) (and record (seq.all irrefutable args)))
     (else false)))
 
 ;; The variant a clause's pattern `form` names at its top, as written, or "".
@@ -801,7 +801,7 @@
 (defn check-coverage (forms m scope)
   (match m
     ((MatchE _ clauses default _ _)
-      (let ((pairs (seq.zip (seq.take (len clauses) forms) (seq.from clauses)))
+      (let ((pairs (seq.zip (seq.take (seq.len clauses) forms) clauses))
             ((Tup done covered)
               (seq.fold
                 (fn (state fc)
@@ -810,29 +810,29 @@
                         (p (get c pat))
                         (v (pattern-variant (first-item f) scope)))
                     (cond
-                      ((or all-done (and (!= v "") (contains (bare-name v) cov)))
+                      ((or all-done (and (!= v "") (seq.contains (bare-name v) cov)))
                         (fail (++ (pos-text (node.pos f)) "match: this clause is never reached: a clause above it matches all it does")))
                       ((irrefutable p) (Tup true cov))
-                      ((and (!= v "") (all irrefutable (con-args p))) (Tup false (++ cov (List (bare-name v)))))
+                      ((and (!= v "") (seq.all irrefutable (con-args p))) (Tup false (seq.append cov (seq.of (bare-name v)))))
                       (else state))))
                 (Tup false NO_NAMES)
                 pairs))
-            (first-v (seq.fold (fn (acc f) (if (= acc "") (pattern-variant (first-item f) scope) acc)) "" (seq.take (len clauses) forms)))
-            (siblings (if (= first-v "") empty-list (sibling-variants first-v scope)))
-            (missing (filter (fn (s) (not (contains (bare-name s) covered))) siblings)))
+            (first-v (seq.fold (fn (acc f) (if (= acc "") (pattern-variant (first-item f) scope) acc)) "" (seq.take (seq.len clauses) forms)))
+            (siblings (if (= first-v "") seq.empty (sibling-variants first-v scope)))
+            (missing (seq.filter (fn (s) (not (seq.contains (bare-name s) covered))) siblings)))
         (cond
-          ((and (> (len default) 0) (or done (and (> (len siblings) 0) (= (len missing) 0))))
+          ((and (> (seq.len default) 0) (or done (and (> (seq.len siblings) 0) (= (seq.len missing) 0))))
             (fail (located scope "match: the else is never reached: the clauses above it match every value")))
-          ((or done (> (len default) 0)) true)
-          ((> (len missing) 0)
-            (fail (located scope (format "match on {(variant-sum first-v scope)}: no clause for {(string.join missing \", \")} (or add else)"))))
-          ((> (len siblings) 0) true)
+          ((or done (> (seq.len default) 0)) true)
+          ((> (seq.len missing) 0)
+            (fail (located scope (format "match on {(variant-sum first-v scope)}: no clause for {(string.join (seq.to-list missing) \", \")} (or add else)"))))
+          ((> (seq.len siblings) 0) true)
           (else (fail (located scope "match: no clause matches every value (or add else)"))))))
     (else true)))
 
 ;; A pattern's parts: a variant's or record's fields' patterns, none for anything else.
-(sig con-args (Fn (Pat) (List Pat)))
-(defn con-args (p) (match p ((PCon _ _ _ _ args) args) (else empty-list)))
+(sig con-args (Fn (Pat) (Seq Pat)))
+(defn con-args (p) (match p ((PCon _ _ _ _ args) args) (else seq.empty)))
 
 ;; The clauses, added to `m` (a MatchE) one by one; `sum` is the sum of the variants seen
 ;; at the clauses' tops so far, which may not mix.
@@ -844,7 +844,7 @@
       (cond
         ((!= (seq.len items) 2) (fail (located scope "match: clause must be (pattern expr)")))
         ((is-else (seq.at items 0))
-          (if (or (> (seq.len forms) 1) (= (len (match-clause-list m)) 0))
+          (if (or (> (seq.len forms) 1) (= (seq.len (match-clause-list m)) 0))
             (fail (located scope "match: (else expr) must be the last clause, after a pattern"))
             (let (((Tup e n1) (analyse-expr (seq.at items 1) scope n)))
               (Tup (set-default m e) n1))))
@@ -859,22 +859,22 @@
                 ((Tup body n2) (analyse-expr (seq.at items 1) inner n1)))
             (match-clauses (seq.drop 1 forms) scope n2 (add-clause m (Clause pat body)) (if (= vsum "") sum vsum))))))))
 
-(sig match-clause-list (Fn (Expr) (List Clause)))
+(sig match-clause-list (Fn (Expr) (Seq Clause)))
 (defn match-clause-list (m)
   (match m
     ((MatchE _ clauses _ _ _) clauses)
-    (else empty-list)))
+    (else seq.empty)))
 
 (sig add-clause (Fn (Expr Clause) Expr))
 (defn add-clause (m clause)
   (match m
-    ((MatchE subject clauses default pos _) (MatchE subject (++ clauses (List clause)) default pos ANY))
+    ((MatchE subject clauses default pos _) (MatchE subject (seq.append clauses (seq.of clause)) default pos ANY))
     (else m)))
 
 (sig set-default (Fn (Expr Expr) Expr))
 (defn set-default (m e)
   (match m
-    ((MatchE subject clauses _ pos _) (MatchE subject clauses (List e) pos ANY))
+    ((MatchE subject clauses _ pos _) (MatchE subject clauses (seq.of e) pos ANY))
     (else m)))
 
 ;; --- quoting (doc/hl_rqmt/macros.md) ---
@@ -912,14 +912,14 @@
 (sig quoted (Fn (Node) Expr))
 (defn quoted (form)
   (match form
-    ((Sym name _ _) (Call (Global FORM "Sym" NOWHERE ANY) (List (Lit (form.Txt name NOWHERE) ANY) (Global FORM "NOWHERE" NOWHERE ANY)) NOWHERE ANY))
-    ((Group items _ _ _) (Call (Global FORM "Lst" NOWHERE ANY) (List (form-list (seq.to-list (seq.map quoted items))) (Global FORM "NOWHERE" NOWHERE ANY)) NOWHERE ANY))
-    (else (Call (Global FORM (literal-variant form) NOWHERE ANY) (List (Lit (node.to-form form) ANY) (Global FORM "NOWHERE" NOWHERE ANY)) NOWHERE ANY))))
+    ((Sym name _ _) (Call (Global FORM "Sym" NOWHERE ANY) (seq.of (Lit (form.Txt name NOWHERE) ANY) (Global FORM "NOWHERE" NOWHERE ANY)) NOWHERE ANY))
+    ((Group items _ _ _) (Call (Global FORM "Lst" NOWHERE ANY) (seq.of (form-list (seq.map quoted items)) (Global FORM "NOWHERE" NOWHERE ANY)) NOWHERE ANY))
+    (else (Call (Global FORM (literal-variant form) NOWHERE ANY) (seq.of (Lit (node.to-form form) ANY) (Global FORM "NOWHERE" NOWHERE ANY)) NOWHERE ANY))))
 
 
 ;; A (List Form) of `items` (Exprs that make Forms).
-(sig form-list (Fn ((List Expr)) Expr))
-(defn form-list (items) (if (= (len items) 0) (Prim "empty-list" NOWHERE ANY) (ListOf items NOWHERE ANY)))
+(sig form-list (Fn ((Seq Expr)) Expr))
+(defn form-list (items) (if (= (seq.len items) 0) (Prim "empty-list" NOWHERE ANY) (ListOf items NOWHERE ANY)))
 
 (sig literal-variant (Fn (Node) String))
 (defn literal-variant (form)
@@ -1021,31 +1021,31 @@
 ;; of plain items (each a ListOf) and spliced lists, joined with ++.
 (sig quasi-list (Fn ((Seq Node) Scope Int) (Tup Expr Int)))
 (defn quasi-list (items scope n)
-  (let (((Tup parts n1) (quasi-parts items scope n empty-list empty-list))
+  (let (((Tup parts n1) (quasi-parts items scope n seq.empty seq.empty))
         (here (get scope here)))
-    (Tup (Call (Global FORM "Lst" NOWHERE ANY) (List (join-parts parts here) (Global FORM "NOWHERE" NOWHERE ANY)) here ANY) n1)))
+    (Tup (Call (Global FORM "Lst" NOWHERE ANY) (seq.of (join-parts parts here) (Global FORM "NOWHERE" NOWHERE ANY)) here ANY) n1)))
 
 (sig quasi-parts
-  (Fn ((Seq Node) Scope Int (List Expr) (List Expr)) (Tup (List Expr) Int)))
+  (Fn ((Seq Node) Scope Int (Seq Expr) (Seq Expr)) (Tup (Seq Expr) Int)))
 (defn quasi-parts (items scope n run parts)
   (if (= (seq.len items) 0)
     (Tup (close-run run parts (get scope here)) n)
     (let ((item (seq.at items 0)))
       (if (= (head-name item) "unq-sp")
         (let (((Tup e n1) (unq-arg item (at-pos scope (node.pos item)) n)))
-          (quasi-parts (seq.drop 1 items) scope n1 empty-list (++ (close-run run parts (get scope here)) (List e))))
+          (quasi-parts (seq.drop 1 items) scope n1 seq.empty (seq.append (close-run run parts (get scope here)) (seq.of e))))
         (let (((Tup e n1) (quasi-form item scope n)))
-          (quasi-parts (seq.drop 1 items) scope n1 (++ run (List e)) parts))))))
+          (quasi-parts (seq.drop 1 items) scope n1 (seq.append run (seq.of e)) parts))))))
 
-(sig close-run (Fn ((List Expr) (List Expr) Pos) (List Expr)))
-(defn close-run (run parts pos) (if (= (len run) 0) parts (++ parts (List (ListOf run pos ANY)))))
+(sig close-run (Fn ((Seq Expr) (Seq Expr) Pos) (Seq Expr)))
+(defn close-run (run parts pos) (if (= (seq.len run) 0) parts (seq.append parts (seq.of (ListOf run pos ANY)))))
 
 ;; The parts joined, at `pos`, the template list's (so a type error in one points there).
-(sig join-parts (Fn ((List Expr) Pos) Expr))
+(sig join-parts (Fn ((Seq Expr) Pos) Expr))
 (defn join-parts (parts pos)
   (cond
-    ((= (len parts) 0) (Prim "empty-list" pos ANY))
-    ((= (len parts) 1) (at parts 0))
+    ((= (seq.len parts) 0) (Prim "empty-list" pos ANY))
+    ((= (seq.len parts) 1) (seq.at parts 0))
     (else (Call (Prim "++" pos ANY) parts pos ANY))))
 
 ;; --- types ---
@@ -1059,45 +1059,45 @@
   (match form
     ;; A qualified name is a type's (shapes.Shape), not a type variable.
     ;; A name is a built-in type's until rename-type finds the module that defines it.
-    ((Sym name _ _) (if (and (is-lower name) (not (has-dot name))) (TVar name) (TCon SYSTEM name empty-list)))
+    ((Sym name _ _) (if (and (is-lower name) (not (has-dot name))) (TVar name) (TCon SYSTEM name seq.empty)))
     ((Group items _ _ _)
       (cond
         ((= (seq.len items) 0) (fail (++ (pos-text (node.pos form)) "bad type ()")))
         ((= (node.name (seq.at items 0)) "Fn")
           (if (= (seq.len items) 3)
-            (TFn (seq.to-list (seq.map analyse-type (node.items (seq.at items 1)))) (analyse-type (seq.at items 2)))
+            (TFn (seq.map analyse-type (node.items (seq.at items 1))) (analyse-type (seq.at items 2)))
             (fail (++ (pos-text (node.pos form)) "bad function type: expected (Fn (Arg+) Ret)"))))
         ((= (node.name (seq.at items 0)) "Rest")
           (if (= (seq.len items) 2)
-            (TCon SYSTEM "Rest" (List (analyse-type (seq.at items 1))))
+            (TCon SYSTEM "Rest" (seq.of (analyse-type (seq.at items 1))))
             (fail (++ (pos-text (node.pos form)) "bad rest type: expected (Rest Type)"))))
-        (else (TCon SYSTEM (node.name (seq.at items 0)) (seq.to-list (seq.map analyse-type (seq.drop 1 items)))))))
+        (else (TCon SYSTEM (node.name (seq.at items 0)) (seq.map analyse-type (seq.drop 1 items))))))
     (else (fail (++ (pos-text (node.pos form)) "bad type")))))
 
 ;; --- constraint variables (spec/25-checking.md, checking.constraints) ---
 
 ;; A type variable named for a constraint (`number`, or numbered, `number2`) takes only
 ;; the types it lists, *lasting* (until interfaces, B34); a list as "List", of any items.
-(sig CONSTRAINTS (Table String (List String)))
+(sig CONSTRAINTS (Table String (Seq String)))
 (def CONSTRAINTS
   (table.from
-    (seq.from (List
-      (Tup "number" (List "Int" "Long" "Byte" "Float" "Double"))
-      (Tup "integer" (List "Int" "Long" "Byte"))
-      (Tup "float" (List "Float" "Double"))
-      (Tup "comparable" (List "Int" "Long" "Byte" "Float" "Double" "String" "Char"))
-      (Tup "appendable" (List "String" "List"))
+    (seq.of
+      (Tup "number" (seq.of "Int" "Long" "Byte" "Float" "Double"))
+      (Tup "integer" (seq.of "Int" "Long" "Byte"))
+      (Tup "float" (seq.of "Float" "Double"))
+      (Tup "comparable" (seq.of "Int" "Long" "Byte" "Float" "Double" "String" "Char"))
+      (Tup "appendable" (seq.of "String" "List"))
       ;; Every type but one that is or holds a function: no list says it (check.cdy's
       ;; bind-equatable and check-compared).
-      (Tup "equatable" empty-list)))))
+      (Tup "equatable" seq.empty))))
 
 ;; The constraint a type variable's name carries, or "": a sig's variable a built-in
 ;; interface constrains is named `a:number` (with-constraints), and a fresh variable the
 ;; checker makes from one `?N:number`: the translator's own encoding, not Candy syntax.
 (sig constraint-of (Fn (String) String))
 (defn constraint-of (name)
-  (let ((parts (string.split name ":")))
-    (if (and (= (len parts) 2) (table.has CONSTRAINTS (at parts 1))) (at parts 1) "")))
+  (let ((parts (seq.from (string.split name ":"))))
+    (if (and (= (seq.len parts) 2) (table.has CONSTRAINTS (seq.at parts 1))) (seq.at parts 1) "")))
 
 ;; Whether every type the constraint `a` takes, `b` takes too: every constraint's are
 ;; `equatable`, but `appendable`'s, whose lists may hold functions.
@@ -1106,38 +1106,38 @@
   (cond
     ((= b "equatable") (!= a "appendable"))
     ((= a "equatable") false)
-    (else (all (fn (x) (contains x (table.at CONSTRAINTS b))) (table.at CONSTRAINTS a)))))
+    (else (seq.all (fn (x) (seq.contains x (table.at CONSTRAINTS b))) (table.at CONSTRAINTS a)))))
 
 ;; The built-in interfaces (system.cdy, `(interface (Number a))`; doc/hl_rqmt/interfaces.md,
 ;; step 4), each a constraint's: `(where (Number a))` makes `a` the constraint variable
 ;; `a:number` (constraint-of), *for now*, until the built-in instances are dictionaries.
 (sig IFACE_CONSTRAINTS (Table String String))
-(def IFACE_CONSTRAINTS (table.from (seq.from (List
+(def IFACE_CONSTRAINTS (table.from (seq.of
   (Tup "Number" "number")
   (Tup "Integer" "integer")
   (Tup "Floating" "float")
   (Tup "Comparable" "comparable")
   (Tup "Appendable" "appendable")
-  (Tup "Equatable" "equatable")))))
+  (Tup "Equatable" "equatable"))))
 
 ;; A type variable's name as the program wrote it: `a` for `a:number`.
 (sig tvar-base (Fn (String) String))
-(defn tvar-base (name) (at (string.split name ":") 0))
+(defn tvar-base (name) (seq.at (seq.from (string.split name ":")) 0))
 
 ;; `t` with each of its type variables in `cs` (each a constraint and a variable, from
 ;; built-in interfaces) named for its constraint, `a:number`, the narrowest of its own; two
 ;; that neither is within are an error, `what` starting it.
-(sig with-constraints (Fn (CType (List (Tup String String)) String) CType))
+(sig with-constraints (Fn (CType (Seq (Tup String String)) String) CType))
 (defn with-constraints (t cs what)
-  (let ((vars (fold (fn (acc c) (let (((Tup _c v) c)) (if (contains v acc) acc (++ acc (List v))))) NO_NAMES cs))
+  (let ((vars (seq.fold (fn (acc c) (let (((Tup _c v) c)) (if (seq.contains v acc) acc (seq.append acc (seq.of v))))) NO_NAMES cs))
         (renames
-          (fold
+          (seq.fold
             (fn (acc v)
-              (let ((mine (map (fn (c) (let (((Tup k _v) c)) k)) (filter (fn (c) (let (((Tup _k v2) c)) (= v2 v))) cs)))
-                    (narrow (filter (fn (k) (all (fn (o) (within k o)) mine)) mine)))
-                (if (= (len narrow) 0)
-                  (fail (format "{what}: {v} can't be both {(at mine 0)} and {(at mine 1)}"))
-                  (table.set acc v (format "{v}:{(at narrow 0)}")))))
+              (let ((mine (seq.map (fn (c) (let (((Tup k _v) c)) k)) (seq.filter (fn (c) (let (((Tup _k v2) c)) (= v2 v))) cs)))
+                    (narrow (seq.filter (fn (k) (seq.all (fn (o) (within k o)) mine)) mine)))
+                (if (= (seq.len narrow) 0)
+                  (fail (format "{what}: {v} can't be both {(seq.at mine 0)} and {(seq.at mine 1)}"))
+                  (table.set acc v (format "{v}:{(seq.at narrow 0)}")))))
             NO_RENAMES
             vars)))
     (rename-tvars t renames)))
@@ -1149,15 +1149,15 @@
 (defn rename-tvars (t names)
   (match t
     ((TVar v) (if (table.has names v) (TVar (table.at names v)) t))
-    ((TCon m n args) (TCon m n (map (fn (a) (rename-tvars a names)) args)))
-    ((TFn ps r) (TFn (map (fn (p) (rename-tvars p names)) ps) (rename-tvars r names)))))
+    ((TCon m n args) (TCon m n (seq.map (fn (a) (rename-tvars a names)) args)))
+    ((TFn ps r) (TFn (seq.map (fn (p) (rename-tvars p names)) ps) (rename-tvars r names)))))
 
 
 ;; --- top level ---
 
 ;; `defs` are the names that need a sig (def and defn); `defined` those defined so far.
 (deft Prog
-  ((out (List Top))
+  ((out (Seq Top))
    (sigs (Table String CType))
    (n Int)
    (defs (Table String Bool))
@@ -1191,9 +1191,9 @@
     (fail (++ (pos-text pos) (format "defined more than once: {name}")))
     (table.set acc name true)))
 
-(sig add-names (Fn ((List String) Pos (Table String Bool)) (Table String Bool)))
+(sig add-names (Fn ((Seq String) Pos (Table String Bool)) (Table String Bool)))
 (defn add-names (names pos start)
-  (fold (fn (acc name) (add-name name pos acc)) start names))
+  (seq.fold (fn (acc name) (add-name name pos acc)) start names))
 
 ;; Whether a deft body (what follows the name) lists variants, not one field list: each
 ;; variant starts with a symbol, (Circle ...) or (Leaf); a field list starts with a list.
@@ -1213,13 +1213,13 @@
   (let ((items (node.items form)))
     (if (= (seq.len items) 0) (Group seq.empty NOWHERE seq.empty seq.empty) (seq.at items 0))))
 
-(sig variant-names (Fn ((Seq Node)) (List String)))
+(sig variant-names (Fn ((Seq Node)) (Seq String)))
 (defn variant-names (body)
-  (seq.to-list (seq.map (fn (v) (node.name (first-item v))) body)))
+  (seq.map (fn (v) (node.name (first-item v))) body))
 
-(sig field-names (Fn ((Seq Node)) (List String)))
+(sig field-names (Fn ((Seq Node)) (Seq String)))
 (defn field-names (fields)
-  (seq.to-list (seq.map (fn (field) (node.name (first-item field))) fields)))
+  (seq.map (fn (field) (node.name (first-item field))) fields))
 
 ;; The name in (deft Name ...) or (deft (Name a b) ...).
 (sig deft-name (Fn (Node) String))
@@ -1259,10 +1259,11 @@
           (fn (key)
             (match (table.at builtins key)
               ((Typed _ m) m)
-              ((BType _ _) (if (has-dot key) (at (string.split key ".") 0) SYSTEM))
+              ((BType _ _) (if (has-dot key) (seq.at (seq.from (string.split key ".")) 0) SYSTEM))
               (else SYSTEM))))
-        (found (find (fn (key) (and (!= (owner key) SYSTEM) (= key (global-key (owner key) name)))) (seq.to-list (table.keys builtins)))))
-    (match found ((Some key) (owner key)) ((None) ""))))
+        (keys (table.keys builtins))
+        (i (seq.find-index (fn (key) (and (!= (owner key) SYSTEM) (= key (global-key (owner key) name)))) keys)))
+    (if (< i 0) "" (owner (seq.at keys i)))))
 
 ;; Whether `name` is a built-in type (system.cdy's bodiless deft), which isn't a value.
 (sig is-builtin-type (Fn (String (Table String Builtin)) Bool))
@@ -1279,14 +1280,14 @@
 ;; (deft (Name a ...))). They are checked against `spellings`, the target's spellings, both
 ;; ways: each needs an entry of its kind there, and every entry needs a declaration.
 (sig read-builtins
-  (Fn ((Seq Node) (List (Tup String (Seq Node))) (Table String (Tup String String String))) (Table String Builtin)))
+  (Fn ((Seq Node) (Seq (Tup String (Seq Node))) (Table String (Tup String String String))) (Table String Builtin)))
 (defn read-builtins (decls files spellings)
   (let ((builtins
-          (fold
+          (seq.fold
             (fn (acc file) (let (((Tup name forms) file)) (read-sigs name forms spellings acc)))
             (read-decls decls spellings)
             files))
-        (checked (all-declared (seq.to-list (table.keys spellings)) builtins (map (fn (f) (let (((Tup name _) f)) name)) files))))
+        (checked (all-declared (table.keys spellings) builtins (seq.map (fn (f) (let (((Tup name _) f)) name)) files))))
     builtins))
 
 ;; The built-in `name`'s entry in `spellings`, the target's (spelling.py's Spelling: each
@@ -1305,15 +1306,15 @@
 
 ;; The spelling kinds of each built-in class: an entry's kind must be one of its class's. A
 ;; special form has no entry (""): only the target's spellings are in spelling.py.
-(sig SPECIAL_KINDS (List String))
-(def SPECIAL_KINDS (List ""))
-(sig TYPED_KINDS (List String))
-(def TYPED_KINDS (List "call" "value" "index"))
+(sig SPECIAL_KINDS (Seq String))
+(def SPECIAL_KINDS (seq.of ""))
+(sig TYPED_KINDS (Seq String))
+(def TYPED_KINDS (seq.of "call" "value" "index"))
 ;; A typed built-in's spelling may be an operator's too (infix, folded, chained, ...).
-(sig OPERATOR_KINDS (List String))
-(def OPERATOR_KINDS (List "binop" "compare" "boolop" "unary"))
-(sig TYPE_KINDS (List String))
-(def TYPE_KINDS (List "type"))
+(sig OPERATOR_KINDS (Seq String))
+(def OPERATOR_KINDS (seq.of "binop" "compare" "boolop" "unary"))
+(sig TYPE_KINDS (Seq String))
+(def TYPE_KINDS (seq.of "type"))
 
 (sig read-decls (Fn ((Seq Node) (Table String (Tup String String String))) (Table String Builtin)))
 (defn read-decls (forms spellings)
@@ -1335,7 +1336,7 @@
           ((= class "")
             (fail (++ where "special.cdy: expected (special name) or (special name shape)")))
           ((table.has acc name) (fail (format "{where}special.cdy: {name} is declared more than once")))
-          ((not (contains (spelling-kind spellings name) (kinds-of class)))
+          ((not (seq.contains (spelling-kind spellings name) (kinds-of class)))
             (fail
               (if (= class "special")
                 (format "{where}special.cdy: {name} is a special form, so spelling.py can't spell it")
@@ -1346,9 +1347,9 @@
 
 ;; Whether `form` is a shape (syntax.cdy); an error if it isn't.
 (sig shape-read (Fn (Node String) Bool))
-(defn shape-read (form where) (>= (len (read-shape form where)) 0))
+(defn shape-read (form where) (>= (seq.len (read-shape form where)) 0))
 
-(sig kinds-of (Fn (String) (List String)))
+(sig kinds-of (Fn (String) (Seq String)))
 (defn kinds-of (class)
   (cond
     ((= class "special") SPECIAL_KINDS)
@@ -1365,7 +1366,7 @@
     (fn (acc form)
       (let ((items (node.items form))
             (head (if (> (seq.len items) 0) (node.name (seq.at items 0)) ""))
-            (name (if (and (contains (seq.len items) (List 3 4)) (= head "sig")) (node.name (seq.at items 1)) ""))
+            (name (if (and (seq.contains (seq.len items) (seq.of 3 4)) (= head "sig")) (node.name (seq.at items 1)) ""))
             (key (builtin-key (path-stem file) name))
             (where (++ (pos-text (node.pos form)) file)))
         (cond
@@ -1376,7 +1377,7 @@
           ((and (= name "") (= file "system.cdy")) (fail (++ where ": expected (sig name Type) or (deft Name)")))
           ((= name "") (fail (++ where ": expected (sig name Type)")))
           ((table.has acc key) (fail (format "{where}: {name} is already declared")))
-          ((and (not (contains key ELABORATED)) (not (contains (spelling-kind spellings key) (++ TYPED_KINDS OPERATOR_KINDS))))
+          ((and (not (seq.contains key ELABORATED)) (not (seq.contains (spelling-kind spellings key) (seq.append TYPED_KINDS OPERATOR_KINDS))))
             (fail (format "{where}: {key} has no Python mapping in spelling.py")))
           ((= (seq.len items) 4)
             (table.set acc key (Typed (own-types (builtin-where (analyse-type (seq.at items 2)) (seq.at items 3) where acc) (path-stem file) acc) (path-stem file))))
@@ -1402,7 +1403,7 @@
   (let ((items (node.items form))
         (head (if (> (seq.len items) 0) (node.name (seq.at items 0)) "")))
     (cond
-      ((= head "sig") (not (and (contains (seq.len items) (List 3 4)) (table.has defined (node.name (seq.at items 1))))))
+      ((= head "sig") (not (and (seq.contains (seq.len items) (seq.of 3 4)) (table.has defined (node.name (seq.at items 1))))))
       ((= head "deft") (= (seq.len items) 2))
       ;; A host type given `=`, `(instance (Equatable (Seq a)))`: read-equatable.
       ((= head "instance") (= (seq.len items) 2))
@@ -1418,13 +1419,13 @@
     ((TCon m n args)
       (let ((key (builtin-key stem n))
             (own (and (= m SYSTEM) (!= stem SYSTEM) (is-builtin-type key acc)))
-            (parts (string.split n "."))
-            (other (and (= m SYSTEM) (has-dot n) (= (len parts) 2)))
-            (owned-args (map (fn (a) (own-types a stem acc)) args)))
+            (parts (seq.from (string.split n ".")))
+            (other (and (= m SYSTEM) (has-dot n) (= (seq.len parts) 2)))
+            (owned-args (seq.map (fn (a) (own-types a stem acc)) args)))
         (cond
-          (other (TCon (at parts 0) (at parts 1) owned-args))
+          (other (TCon (seq.at parts 0) (seq.at parts 1) owned-args))
           (else (TCon (if own stem m) n owned-args)))))
-    ((TFn ps r) (TFn (map (fn (p) (own-types p stem acc)) ps) (own-types r stem acc)))
+    ((TFn ps r) (TFn (seq.map (fn (p) (own-types p stem acc)) ps) (own-types r stem acc)))
     (else t)))
 
 ;; Whether the type `module.name` is a host type: one a declaration module but system.cdy
@@ -1464,7 +1465,7 @@
         (parts
           ;; The list clause first: Python types the match's temporary by its first
           ;; assignment ([[B185]]).
-          (match header ((Group xs _ _ _) xs) ((Sym _ _ _) (seq.from (List header))) (else seq.empty)))
+          (match header ((Group xs _ _ _) xs) ((Sym _ _ _) (seq.of header)) (else seq.empty)))
         (name (if (> (seq.len parts) 0) (node.name (seq.at parts 0)) ""))
         (key (if (= stem "") name (global-key stem name)))
         (tvars (if (> (seq.len parts) 0) (seq.drop 1 parts) seq.empty)))
@@ -1472,7 +1473,7 @@
       ((or (= name "") (is-lower name) (not (all-lower tvars)))
         (fail (++ where ": expected (deft Name) or (deft (Name a ...))")))
       ((table.has acc key) (fail (format "{where}: {name} is already declared")))
-      ((not (contains (spelling-kind spellings key) TYPE_KINDS))
+      ((not (seq.contains (spelling-kind spellings key) TYPE_KINDS))
         (fail (format "{where}: {key} has no Python type in spelling.py")))
       (else (table.set acc key (BType (seq.len tvars) false))))))
 
@@ -1502,7 +1503,7 @@
                     (fail (++ where ": a built-in's where names built-in interfaces declared above it")))))
               (seq.drop 1 items))
             (fail (++ where ": expected (sig name Type (where (Interface a) ...))")))))
-    (with-constraints t (seq.to-list cs) where)))
+    (with-constraints t cs where)))
 
 ;; Whether every one of `forms` is a lowercase name (a type variable).
 (sig all-lower (Fn ((Seq Node)) Bool))
@@ -1514,18 +1515,18 @@
 
 ;; The built-ins elaborate.cdy writes as something else, so no target spells them: a
 ;; number type's `zero` and `one`, each its literal or its dictionary's field.
-(sig ELABORATED (List String))
-(def ELABORATED (List "zero" "one"))
+(sig ELABORATED (Seq String))
+(def ELABORATED (seq.of "zero" "one"))
 
 ;; Fail unless every one of `names`, the spellings' entries, is a declared built-in;
 ;; `files` are the declaration modules, for the error.
-(sig all-declared (Fn ((List String) (Table String Builtin) (List String)) Bool))
+(sig all-declared (Fn ((Seq String) (Table String Builtin) (Seq String)) Bool))
 (defn all-declared (names builtins files)
   (cond
-    ((= (len names) 0) true)
-    ((not (table.has builtins (at names 0)))
-      (fail (format "spelling.py: {(at names 0)} is declared in none of special.cdy, {(string.join files \", \")}")))
-    (else (all-declared (rest names) builtins files))))
+    ((= (seq.len names) 0) true)
+    ((not (table.has builtins (seq.at names 0)))
+      (fail (format "spelling.py: {(seq.at names 0)} is declared in none of special.cdy, {(string.join (seq.to-list files) \", \")}")))
+    (else (all-declared (seq.drop 1 names) builtins files))))
 
 ;; --- modules (doc/hl_rqmt/modules.md) ---
 
@@ -1594,7 +1595,7 @@
         (match (table.at names name)
           ((VariantOf _ _ sum _ _)
             (fail (format "{where}private: {name} is a variant, private only with its type: (private {sum})")))
-          ((Sum _ _ _ variants) (fold (fn (a v) (table.set a v true)) (table.set acc name true) variants))
+          ((Sum _ _ _ variants) (seq.fold (fn (a v) (table.set a v true)) (table.set acc name true) variants))
           (else (table.set acc name true)))))))
 
 ;; The table of the names `forms` define (see module-exports). A name defined twice is an
@@ -1625,22 +1626,22 @@
         (pos (node.pos (seq.at items 1))))
     (if (= name "")
       acc
-      (fold
+      (seq.fold
         (fn (a op) (add-entry op pos (Value stem op) a))
         (add-entry name pos (Interface stem name tvar ops) acc)
         ops))))
 
 ;; The names an interface's body `forms` declare, (sig op Type) each.
-(sig interface-ops (Fn ((Seq Node)) (List String)))
+(sig interface-ops (Fn ((Seq Node)) (Seq String)))
 (defn interface-ops (forms)
-  (concat
-    (seq.to-list (seq.map
+  (seq.concat
+    (seq.map
       (fn (f)
         (let ((items (node.items f)))
           (if (and (= (seq.len items) 3) (= (node.name (seq.at items 0)) "sig") (!= (node.name (seq.at items 1)) ""))
-            (List (node.name (seq.at items 1)))
-            empty-list)))
-      forms))))
+            (seq.of (node.name (seq.at items 1)))
+            seq.empty)))
+      forms)))
 
 ;; `acc` with the deft `items` defines: a record, or a sum and its variants.
 (sig add-deft (Fn ((Seq Node) String (Table String Entry)) (Table String Entry)))
@@ -1654,15 +1655,15 @@
         (fn (acc1 v)
           (let ((v-items (node.items v))
                 (vname (node.name (seq.at v-items 0)))
-                (fields (if (= (seq.len v-items) 2) (field-names (node.items (seq.at v-items 1))) empty-list)))
+                (fields (if (= (seq.len v-items) 2) (field-names (node.items (seq.at v-items 1))) seq.empty)))
             (add-entry vname pos (VariantOf stem vname name fields (variant-names body)) acc1)))
         (add-entry name pos (Sum stem name arity (variant-names body)) acc)
         body)
       (add-entry name pos (Record stem name arity (record-field-names body)) acc))))
 
 ;; A record deft's field names, from its body, `(((field Type) ...))`.
-(sig record-field-names (Fn ((Seq Node)) (List String)))
-(defn record-field-names (body) (if (= (seq.len body) 1) (field-names (node.items (seq.at body 0))) empty-list))
+(sig record-field-names (Fn ((Seq Node)) (Seq String)))
+(defn record-field-names (body) (if (= (seq.len body) 1) (field-names (node.items (seq.at body 0))) seq.empty))
 
 ;; `acc` with `name` as `e`; `pos` is where it is defined, for the error.
 (sig add-entry (Fn (String Pos Entry (Table String Entry)) (Table String Entry)))
@@ -1676,7 +1677,7 @@
 ;; `forms`, one program on its own (a macro program), its module "", which imports
 ;; `imports` implicitly (translator); `builtins` are the built-ins (read-builtins).
 (sig analyse-program
-  (Fn ((Seq Node) (List Import) (Table String Builtin) (Table String Macro) Bool) (List Top)))
+  (Fn ((Seq Node) (Seq Import) (Table String Builtin) (Table String Macro) Bool) (Seq Top)))
 (defn analyse-program (forms imports builtins macros quoting)
   (analyse-module forms (module-exports forms "") imports table.empty builtins macros quoting ""))
 
@@ -1687,58 +1688,58 @@
 ;; The module `forms`, which exports `own`. It imports `imports`; `elsewhere` has the names
 ;; the program's other modules define.
 (sig analyse-module
-  (Fn ((Seq Node) Exports (List Import) (Table String String) (Table String Builtin) (Table String Macro) Bool String)
-      (List Top)))
+  (Fn ((Seq Node) Exports (Seq Import) (Table String String) (Table String Builtin) (Table String Macro) Bool String)
+      (Seq Top)))
 (defn analyse-module (forms own imports elsewhere builtins macros quoting helpers)
   (let ((names (with-own (with-imports imports (with-system builtins (elsewhere-entries elsewhere))) own))
         (qualifiers (qualifiers-of imports (table.set table.empty SYSTEM true)))
         (scope (Scope table.empty NOWHERE macros quoting names qualifiers builtins (marks-of quoting own imports helpers) helpers (get own stem)))
-        (prog (analyse-tops forms scope (Prog empty-list table.empty 0 (def-names forms) table.empty))))
+        (prog (analyse-tops forms scope (Prog seq.empty table.empty 0 (def-names forms) table.empty))))
     (rename-tops (get prog out) names)))
 
 ;; In macro code (`quoting`), the modules a template's names are marked for: those it
 ;; imports by name (an import written, not an implicit one, which is at NOWHERE), and its
 ;; own, unless it is a macro file (`helpers`) or a file's own defmacros (module "").
-(sig marks-of (Fn (Bool Exports (List Import) String) (Table String Bool)))
+(sig marks-of (Fn (Bool Exports (Seq Import) String) (Table String Bool)))
 (defn marks-of (quoting own imports helpers)
   (if quoting
     (let ((stem (get own stem))
-          (written (filter (fn (imp) (!= (get (get imp pos) line) 0)) imports))
+          (written (seq.filter (fn (imp) (!= (get (get imp pos) line) 0)) imports))
           (start (if (and (= helpers "") (!= stem "")) (table.set table.empty stem true) table.empty)))
       (qualifiers-of written start))
     table.empty))
 
 ;; `start` with the qualifiers of `imports`, their stems. (A parameter, not a literal
 ;; empty-map: mypy types a fold's start by its shape, [[B184]].)
-(sig qualifiers-of (Fn ((List Import) (Table String Bool)) (Table String Bool)))
+(sig qualifiers-of (Fn ((Seq Import) (Table String Bool)) (Table String Bool)))
 (defn qualifiers-of (imports start)
-  (fold (fn (acc imp) (table.set acc (get (get imp exports) stem) true)) start imports))
+  (seq.fold (fn (acc imp) (table.set acc (get (get imp exports) stem) true)) start imports))
 
 ;; `names` with the built-ins every file sees, system.cdy's, as `system.name`: each
 ;; `Declared`. Unqualified, a built-in is a name no entry has (resolve), so an import's or
 ;; the file's own name of a built-in's shadows it (programs.shadowing).
 (sig with-system (Fn ((Table String Builtin) (Table String Entry)) (Table String Entry)))
 (defn with-system (builtins names)
-  (fold
+  (seq.fold
     (fn (acc name)
       (if (or (is-everyones name builtins) (is-builtin-type name builtins))
         (table.set acc (++ SYSTEM (++ "." name)) (Declared SYSTEM name))
         acc))
     names
-    (seq.to-list (table.keys builtins))))
+    (table.keys builtins)))
 
 ;; `elsewhere`'s names, each defined by another module (`Elsewhere`): the table a module's
 ;; imports and its own names are added to.
 (sig elsewhere-entries (Fn ((Table String String)) (Table String Entry)))
 (defn elsewhere-entries (elsewhere)
-  (fold (fn (acc name) (table.set acc name (Elsewhere (table.at elsewhere name)))) table.empty (seq.to-list (table.keys elsewhere))))
+  (seq.fold (fn (acc name) (table.set acc name (Elsewhere (table.at elsewhere name)))) table.empty (table.keys elsewhere)))
 
 ;; `names` with `imports` added: each name a module defines as m.name (`m` its stem), and
 ;; unqualified unless the import lists other names. Two imports that define the same name
 ;; `Clash`, an error only where the name is used unqualified. A private name is in the
 ;; table only for its error, giving way to any other import's.
-(sig with-imports (Fn ((List Import) (Table String Entry)) (Table String Entry)))
-(defn with-imports (imports names) (fold (fn (acc imp) (import-names imp acc)) names imports))
+(sig with-imports (Fn ((Seq Import) (Table String Entry)) (Table String Entry)))
+(defn with-imports (imports names) (seq.fold (fn (acc imp) (import-names imp acc)) names imports))
 
 (sig import-names (Fn (Import (Table String Entry)) (Table String Entry)))
 (defn import-names (imp start)
@@ -1746,24 +1747,24 @@
         (stem (get ex stem))
         (listed (listed-names imp))
         (qualified
-          (fold
+          (seq.fold
             (fn (acc name)
               (table.set acc (++ stem (++ "." name))
                 (if (table.has (get ex privates) name) (Private stem) (table.at (get ex names) name))))
             start
-            (seq.to-list (table.keys (get ex names))))))
-    (fold
+            (table.keys (get ex names)))))
+    (seq.fold
       (fn (acc name)
         (cond
           ((table.has (get ex privates) name) (hidden-entry name (Private stem) acc))
-          ((contains name listed) (import-entry name (table.at (get ex names) name) stem acc))
+          ((seq.contains name listed) (import-entry name (table.at (get ex names) name) stem acc))
           (else (hidden-entry name (Unlisted stem) acc))))
       qualified
-      (seq.to-list (table.keys (get ex names))))))
+      (table.keys (get ex names)))))
 
 ;; The names `imp` makes unqualified: those it lists, each one its module defines and
 ;; doesn't keep private, once; or, listing none, all but the private ones.
-(sig listed-names (Fn (Import) (List String)))
+(sig listed-names (Fn (Import) (Seq String)))
 (defn listed-names (imp)
   (let ((ex (get imp exports)))
     (match (get imp only)
@@ -1777,11 +1778,11 @@
                   (fail (format "{where}import: {(get ex stem)} doesn't define {name}")))
                 ((table.has (get ex privates) name)
                   (fail (format "{where}import: {name} is private to {(get ex stem)}")))
-                ((contains name acc) (fail (format "{where}import: {name} is listed twice")))
-                (else (++ acc (List name))))))
-          empty-list
+                ((seq.contains name acc) (fail (format "{where}import: {name} is listed twice")))
+                (else (seq.append acc (seq.of name))))))
+          seq.empty
           forms))
-      ((None) (filter (fn (name) (not (table.has (get ex privates) name))) (seq.to-list (table.keys (get ex names))))))))
+      ((None) (seq.filter (fn (name) (not (table.has (get ex privates) name))) (table.keys (get ex names)))))))
 
 ;; `acc` with `name` as `e`, an import's name that isn't visible unqualified (`Unlisted` or
 ;; `Private`), for its error: unless another import or the file defines it.
@@ -1803,38 +1804,38 @@
         ((Elsewhere _) (table.set acc name e))
         ((Unlisted _) (table.set acc name e))
         ((Private _) (table.set acc name e))
-        ((Clash modules) (table.set acc name (if (contains stem modules) old (Clash (++ modules (List stem))))))
+        ((Clash modules) (table.set acc name (if (seq.contains stem modules) old (Clash (seq.append modules (seq.of stem))))))
         (else
-          (table.set acc name (if (= (entry-module old) stem) e (Clash (List (entry-module old) stem)))))))
+          (table.set acc name (if (= (entry-module old) stem) e (Clash (seq.of (entry-module old) stem)))))))
     (table.set acc name e)))
 
 ;; `names` with the module's own, which win over imported ones.
 (sig with-own (Fn ((Table String Entry) Exports) (Table String Entry)))
-(defn with-own (names own) (put-all (get own names) (seq.to-list (table.keys (get own names))) names))
+(defn with-own (names own) (put-all (get own names) (table.keys (get own names)) names))
 
 ;; `acc` with the entries of `m` for `keys`.
-(sig put-all (Fn ((Table String a) (List String) (Table String a)) (Table String a)))
+(sig put-all (Fn ((Table String a) (Seq String) (Table String a)) (Table String a)))
 (defn put-all (m keys start)
-  (fold (fn (acc key) (table.set acc key (table.at m key))) start keys))
+  (seq.fold (fn (acc key) (table.set acc key (table.at m key))) start keys))
 
 ;; The names other modules define, each with its module's stem; not their private ones.
-(sig elsewhere-names (Fn ((List Exports)) (Table String String)))
+(sig elsewhere-names (Fn ((Seq Exports)) (Table String String)))
 (defn elsewhere-names (exports)
-  (fold
+  (seq.fold
     (fn (acc ex)
-      (let ((public (filter (fn (name) (not (table.has (get ex privates) name))) (seq.to-list (table.keys (get ex names))))))
+      (let ((public (seq.filter (fn (name) (not (table.has (get ex privates) name))) (table.keys (get ex names)))))
         (put-all (stems-for public (get ex stem)) public acc)))
     table.empty
     exports))
 
-(sig stems-for (Fn ((List String) String) (Table String String)))
+(sig stems-for (Fn ((Seq String) String) (Table String String)))
 (defn stems-for (names stem)
-  (fold (fn (acc name) (table.set acc name stem)) table.empty names))
+  (seq.fold (fn (acc name) (table.set acc name stem)) table.empty names))
 
 ;; `tops` with the modules that define them and the types they use.
-(sig rename-tops (Fn ((List Top) (Table String Entry)) (List Top)))
+(sig rename-tops (Fn ((Seq Top) (Table String Entry)) (Seq Top)))
 (defn rename-tops (tops names)
-  (map (fn (top) (rename-top top names)) tops))
+  (seq.map (fn (top) (rename-top top names)) tops))
 
 (sig rename-top (Fn (Top (Table String Entry)) Top))
 (defn rename-top (top names)
@@ -1849,18 +1850,18 @@
     ((TInstance _ _ _ _ _) top)
     ((TWhere _ name preds) (TWhere (top-module name names) name preds))))
 
-(sig rename-variants (Fn ((List Variant) (Table String Entry)) (List Variant)))
+(sig rename-variants (Fn ((Seq Variant) (Table String Entry)) (Seq Variant)))
 (defn rename-variants (variants names)
-  (map (fn (v) (Variant (get v name) (rename-fields (get v fields) names))) variants))
+  (seq.map (fn (v) (Variant (get v name) (rename-fields (get v fields) names))) variants))
 
 ;; The module that defines `name`, one of this module's own.
 (sig top-module (Fn (String (Table String Entry)) String))
 (defn top-module (name names)
   (let (((Tup module _own) (global-ref name names))) module))
 
-(sig rename-fields (Fn ((List (Tup String CType)) (Table String Entry)) (List (Tup String CType))))
+(sig rename-fields (Fn ((Seq (Tup String CType)) (Table String Entry)) (Seq (Tup String CType))))
 (defn rename-fields (fields names)
-  (map (fn (field) (let (((Tup name t) field)) (Tup name (rename-type t names)))) fields))
+  (seq.map (fn (field) (let (((Tup name t) field)) (Tup name (rename-type t names)))) fields))
 
 (sig rename-type (Fn (CType (Table String Entry)) CType))
 (defn rename-type (t names)
@@ -1870,9 +1871,9 @@
     ((TVar _) t)
     ((TFn params ret) (TFn (rename-types params names) (rename-type ret names)))))
 
-(sig rename-types (Fn ((List CType) (Table String Entry)) (List CType)))
+(sig rename-types (Fn ((Seq CType) (Table String Entry)) (Seq CType)))
 (defn rename-types (types names)
-  (map (fn (t) (rename-type t names)) types))
+  (seq.map (fn (t) (rename-type t names)) types))
 
 (sig def-names (Fn ((Seq Node)) (Table String Bool)))
 (defn def-names (forms)
@@ -1891,7 +1892,7 @@
     (analyse-tops (seq.drop 1 forms) scope (analyse-top (seq.at forms 0) scope prog))))
 
 (sig add-top (Fn (Prog Top Int) Prog))
-(defn add-top (prog top n) (assoc prog out (++ (get prog out) (List top)) n n))
+(defn add-top (prog top n) (assoc prog out (seq.append (get prog out) (seq.of top)) n n))
 
 (sig mark-defined (Fn (Prog String) Prog))
 (defn mark-defined (prog name) (assoc prog defined (table.set (get prog defined) name true)))
@@ -1902,7 +1903,7 @@
         (head (if (> (seq.len items) 0) (node.name (seq.at items 0)) ""))
         (here (at-pos scope (node.pos form))))
     (cond
-      ((and (contains head (List "def" "defn")) (> (seq.len items) 1) (table.has (get scope macros) (node.name (seq.at items 1))))
+      ((and (seq.contains head (seq.of "def" "defn")) (> (seq.len items) 1) (table.has (get scope macros) (node.name (seq.at items 1))))
         (fail (located here (format "{(node.name (seq.at items 1))} is a macro, so it can't be defined"))))
       ((and (= head "deft") (> (seq.len items) 1) (!= (macro-named (deft-names items) scope) ""))
         (fail (located here (format "{(macro-named (deft-names items) scope)} is a macro, so it can't be defined"))))
@@ -1918,20 +1919,20 @@
           (add-top prog (TExpr e) n))))))
 
 ;; The names the deft `items` defines: its type's, and a sum's variants'.
-(sig deft-names (Fn ((Seq Node)) (List String)))
+(sig deft-names (Fn ((Seq Node)) (Seq String)))
 (defn deft-names (items)
   (let ((body (seq.drop 2 items)))
-    (++ (List (deft-name (seq.at items 1))) (if (is-sum-body body) (variant-names body) empty-list))))
+    (seq.append (seq.of (deft-name (seq.at items 1))) (if (is-sum-body body) (variant-names body) seq.empty))))
 
 ;; The first of `names` that is a macro's, or "".
-(sig macro-named (Fn ((List String) Scope) String))
+(sig macro-named (Fn ((Seq String) Scope) String))
 (defn macro-named (names scope)
-  (let ((found (filter (fn (name) (table.has (get scope macros) name)) names)))
-    (if (= (len found) 0) "" (at found 0))))
+  (let ((found (seq.filter (fn (name) (table.has (get scope macros) name)) names)))
+    (if (= (seq.len found) 0) "" (seq.at found 0))))
 
 (sig top-sig (Fn ((Seq Node) Scope Prog) Prog))
 (defn top-sig (items scope prog)
-  (let ((name (if (contains (seq.len items) (List 3 4)) (node.name (seq.at items 1)) "")))
+  (let ((name (if (seq.contains (seq.len items) (seq.of 3 4)) (node.name (seq.at items 1)) "")))
     (cond
       ((= name "") (fail (located scope "sig: expected (sig name Type)")))
       ((not (table.has (get prog defs) name))
@@ -1944,11 +1945,11 @@
               (with-sig (assoc prog sigs (table.set (get prog sigs) name t))))
           (if (= (seq.len items) 4)
             (let ((preds (where-preds (seq.at items 3) (type-var-names t) scope))
-                  (builtin (filter is-builtin-pred preds))
+                  (builtin (seq.filter is-builtin-pred preds))
                   (renames (constraint-renames t builtin (format "sig {name}") scope))
-                  (users (map (fn (p) (Pred (get p iface) (rename-tvars (get p t) renames))) (filter (fn (p) (not (is-builtin-pred p))) preds)))
+                  (users (seq.map (fn (p) (Pred (get p iface) (rename-tvars (get p t) renames))) (seq.filter (fn (p) (not (is-builtin-pred p))) preds)))
                   (sigs (assoc with-sig sigs (table.set (get with-sig sigs) name (rename-tvars t renames)))))
-              (if (= (len users) 0) sigs (add-top sigs (TWhere "" name users) (get prog n))))
+              (if (= (seq.len users) 0) sigs (add-top sigs (TWhere "" name users) (get prog n))))
             with-sig))))))
 
 ;; Whether `p` names a built-in interface (a constraint, IFACE_CONSTRAINTS).
@@ -1959,17 +1960,17 @@
 (defn is-builtin-key (key) (string.starts-with key (++ SYSTEM ".")))
 
 ;; Each of `t`'s variables a built-in `preds` constrains, named for its constraint.
-(sig constraint-renames (Fn (CType (List Pred) String Scope) (Table String String)))
+(sig constraint-renames (Fn (CType (Seq Pred) String Scope) (Table String String)))
 (defn constraint-renames (t preds what scope)
-  (let ((cs (map (fn (p) (Tup (table.at IFACE_CONSTRAINTS (key-base (get p iface))) (tvar-of (get p t)))) preds))
-        (renamed (with-constraints (TFn (map (fn (c) (let (((Tup _c v) c)) (TVar v))) cs) t) cs (located scope what))))
+  (let ((cs (seq.map (fn (p) (Tup (table.at IFACE_CONSTRAINTS (key-base (get p iface))) (tvar-of (get p t)))) preds))
+        (renamed (with-constraints (TFn (seq.map (fn (c) (let (((Tup _c v) c)) (TVar v))) cs) t) cs (located scope what))))
     (match renamed
       ((TFn ps _)
-        (fold (fn (acc i) (let (((Tup _c v) (at cs i))) (table.set acc v (tvar-of (at ps i))))) NO_RENAMES (range 0 (len cs))))
+        (seq.fold (fn (acc i) (let (((Tup _c v) (seq.at cs i))) (table.set acc v (tvar-of (seq.at ps i))))) NO_RENAMES (seq.range 0 (seq.len cs))))
       (else NO_RENAMES))))
 
 (sig key-base (Fn (String) String))
-(defn key-base (key) (let ((parts (string.split key "."))) (at parts (- (len parts) 1))))
+(defn key-base (key) (let ((parts (seq.from (string.split key ".")))) (seq.at parts (- (seq.len parts) 1))))
 
 (sig tvar-of (Fn (CType) String))
 (defn tvar-of (t) (match t ((TVar v) v) (else "")))
@@ -1978,23 +1979,23 @@
 
 ;; A sig's (where (I a) ...): each a constraint on one of `tvars`, the sig's type's
 ;; variables.
-(sig where-preds (Fn (Node (List String) Scope) (List Pred)))
+(sig where-preds (Fn (Node (Seq String) Scope) (Seq Pred)))
 (defn where-preds (form scope-tvars scope)
   (let ((items (node.items form)))
     (if (or (< (seq.len items) 2) (!= (node.name (seq.at items 0)) "where"))
       (fail (located scope "sig: expected (sig name Type (where (Interface a) ...))"))
-      (seq.to-list (seq.map (fn (p) (pred-of p scope-tvars "where" "one of the sig's type variables" scope)) (seq.drop 1 items))))))
+      (seq.map (fn (p) (pred-of p scope-tvars "where" "one of the sig's type variables" scope)) (seq.drop 1 items)))))
 
 ;; The constraint `(I a)`, `a` one of `tvars` (`whose`, for the error); `what` (where,
 ;; requires) starts an error.
-(sig pred-of (Fn (Node (List String) String String Scope) Pred))
+(sig pred-of (Fn (Node (Seq String) String String Scope) Pred))
 (defn pred-of (form tvars what whose scope)
   (let ((items (node.items form))
         (iface (if (= (seq.len items) 2) (node.name (seq.at items 0)) ""))
         (tvar (if (= (seq.len items) 2) (node.name (seq.at items 1)) "")))
     (cond
       ((or (= iface "") (= tvar "")) (fail (located scope (format "{what}: a constraint is (Interface a)"))))
-      ((not (contains tvar tvars)) (fail (located scope (format "{what}: {tvar} isn't {whose}"))))
+      ((not (seq.contains tvar tvars)) (fail (located scope (format "{what}: {tvar} isn't {whose}"))))
       (else (Pred (interface-key iface scope) (TVar tvar))))))
 
 ;; The key of the interface `name`, as this module sees it; an error if it isn't one.
@@ -2011,10 +2012,10 @@
 ;; import's shadow it, or `system.Name`), or "".
 (sig builtin-iface (Fn (String Scope) String))
 (defn builtin-iface (name scope)
-  (let ((parts (string.split name "."))
-        (base (at parts (- (len parts) 1)))
-        (qualified (and (= (len parts) 2) (= (at parts 0) SYSTEM))))
-    (if (and (or qualified (and (= (len parts) 1) (not (table.has (get scope names) name))))
+  (let ((parts (seq.from (string.split name ".")))
+        (base (seq.at parts (- (seq.len parts) 1)))
+        (qualified (and (= (seq.len parts) 2) (= (seq.at parts 0) SYSTEM))))
+    (if (and (or qualified (and (= (seq.len parts) 1) (not (table.has (get scope names) name))))
              (table.has (get scope builtins) base)
              (match (table.at (get scope builtins) base) ((BIface) true) (else false)))
       base
@@ -2027,16 +2028,16 @@
        (match (table.at (get scope names) name) ((Interface _ _ _ _) true) (else false))))
 
 ;; The type variables in `t`, in order, each once.
-(sig type-var-names (Fn (CType) (List String)))
+(sig type-var-names (Fn (CType) (Seq String)))
 (defn type-var-names (t)
-  (fold (fn (acc v) (if (contains v acc) acc (++ acc (List v)))) NO_NAMES (all-type-vars t)))
+  (seq.fold (fn (acc v) (if (seq.contains v acc) acc (seq.append acc (seq.of v)))) NO_NAMES (all-type-vars t)))
 
-(sig all-type-vars (Fn (CType) (List String)))
+(sig all-type-vars (Fn (CType) (Seq String)))
 (defn all-type-vars (t)
   (match t
-    ((TVar v) (List v))
-    ((TCon _ _ args) (concat (map all-type-vars args)))
-    ((TFn params ret) (++ (concat (map all-type-vars params)) (all-type-vars ret)))))
+    ((TVar v) (seq.of v))
+    ((TCon _ _ args) (seq.concat (seq.map all-type-vars args)))
+    ((TFn params ret) (seq.append (seq.concat (seq.map all-type-vars params)) (all-type-vars ret)))))
 
 ;; (interface (Name tvar) (requires (I tvar) ...) (sig op Type) ...).
 (sig top-interface (Fn ((Seq Node) Scope Prog) Prog))
@@ -2050,46 +2051,46 @@
         (fail (located scope "interface: expected (interface (Name a) (sig op Type) ...)")))
       ((not (is-upper name)) (fail (located scope (format "interface: names are Capitalised, not {name}"))))
       ((not (is-lower tvar)) (fail (located scope (format "interface {name}: {tvar} must be a type variable"))))
-      ((= (len (interface-ops body)) 0)
+      ((= (seq.len (interface-ops body)) 0)
         (fail (located scope (format "interface {name}: needs at least one operation, (sig op Type)"))))
       (else
-        (let ((requires (concat (seq.to-list (seq.map (fn (f) (interface-requires f name tvar scope)) body))))
-              (ops (concat (seq.to-list (seq.map (fn (f) (interface-op f name tvar scope)) body)))))
+        (let ((requires (seq.concat (seq.map (fn (f) (interface-requires f name tvar scope)) body)))
+              (ops (seq.concat (seq.map (fn (f) (interface-op f name tvar scope)) body))))
           (add-top prog (TInterface "" name tvar requires ops (get scope here)) (get prog n)))))))
 
 ;; The constraints a body form `(requires (I tvar) ...)` adds; none for a sig.
-(sig interface-requires (Fn (Node String String Scope) (List Pred)))
+(sig interface-requires (Fn (Node String String Scope) (Seq Pred)))
 (defn interface-requires (form name tvar scope)
   (let ((items (node.items form))
         (head (if (> (seq.len items) 0) (node.name (seq.at items 0)) "")))
     (cond
-      ((= head "sig") empty-list)
+      ((= head "sig") seq.empty)
       ((and (= head "requires") (> (seq.len items) 1))
-        (seq.to-list (seq.map
+        (seq.map
           (fn (p)
-            (let ((pr (pred-of p (List tvar) (format "interface {name}: requires") (format "its type variable, {tvar}") scope)))
+            (let ((pr (pred-of p (seq.of tvar) (format "interface {name}: requires") (format "its type variable, {tvar}") scope)))
               (if (is-builtin-key (get pr iface))
                 (fail (located scope (format "interface {name}: requires {(key-base (get pr iface))}, a built-in interface: not yet")))
                 pr)))
-          (seq.drop 1 items))))
+          (seq.drop 1 items)))
       (else
         (fail (located scope (format "interface {name}: expected (sig op Type) or (requires (Interface {tvar}) ...)")))))))
 
 ;; The operation a body form `(sig op Type)` declares, its type checked as a sig's and
 ;; holding `tvar`; none for a requires.
-(sig interface-op (Fn (Node String String Scope) (List (Tup String CType))))
+(sig interface-op (Fn (Node String String Scope) (Seq (Tup String CType))))
 (defn interface-op (form name tvar scope)
   (let ((items (node.items form)))
     (if (= (node.name (seq.at items 0)) "requires")
-      empty-list
+      seq.empty
       (let ((op (if (= (seq.len items) 3) (node.name (seq.at items 1)) ""))
             (t (if (= op "") ANY (analyse-type (seq.at items 2))))
             (checked (and (!= op "") (check-sig-type t scope))))
         (cond
           ((= op "") (fail (located scope (format "interface {name}: expected (sig op Type)"))))
-          ((not (contains tvar (type-var-names t)))
+          ((not (seq.contains tvar (type-var-names t)))
             (fail (located scope (format "interface {name}: the type of {op} doesn't hold {tvar}"))))
-          (else (List (Tup op (rename-type t (get scope names))))))))))
+          (else (seq.of (Tup op (rename-type t (get scope names))))))))))
 
 ;; (instance (Iface Type) (defn op (params) body) (def op init) ...): one definition per
 ;; operation of the interface, each once (their types are the checker's); the type a
@@ -2104,7 +2105,7 @@
       (let ((key (interface-key iname scope))
             (builtin (if (is-builtin-key key) (fail (located scope (format "instance {iname}: {iname} is built in; its instances are the built-in types'"))) true))
             (entry (table.at (get scope names) iname))
-            (ops (match entry ((Interface _ _ _ ops) ops) (else empty-list)))
+            (ops (match entry ((Interface _ _ _ ops) ops) (else seq.empty)))
             (written (analyse-type (seq.at head 1)))
             (checked (check-type written scope))
             (t (rename-type written (get scope names)))
@@ -2123,8 +2124,8 @@
 (defn instance-type-name (t iname scope)
   (match t
     ((TCon _ name args)
-      (let ((vars (filter (fn (a) (match a ((TVar _) true) (else false))) args)))
-        (if (and (= (len vars) (len args)) (= (len (type-var-names t)) (len args)))
+      (let ((vars (seq.filter (fn (a) (match a ((TVar _) true) (else false))) args)))
+        (if (and (= (seq.len vars) (seq.len args)) (= (seq.len (type-var-names t)) (seq.len args)))
           name
           (fail (located scope (format "instance {iname} for {name}: the type's arguments are type variables, each once"))))))
     (else (fail (located scope (format "instance {iname}: the type must be a named type, not a type variable or a function"))))))
@@ -2133,19 +2134,19 @@
 (defn tcon-module (t) (match t ((TCon m _ _) m) (else "")))
 
 ;; An instance's definitions, analysed, each an operation of `ops`, all of them once.
-(sig instance-defs (Fn ((Seq Node) (List String) String Scope Int) (Tup (List Top) Int)))
+(sig instance-defs (Fn ((Seq Node) (Seq String) String Scope Int) (Tup (Seq Top) Int)))
 (defn instance-defs (forms ops what scope n)
   (let ((names (seq.map (fn (f) (let ((items (node.items f))) (if (> (seq.len items) 1) (node.name (seq.at items 1)) ""))) forms))
-        (unknown (seq.filter (fn (x) (not (contains x ops))) names))
+        (unknown (seq.filter (fn (x) (not (seq.contains x ops))) names))
         (twice (seq.filter (fn (x) (> (seq.len (seq.filter (fn (y) (= y x)) names)) 1)) names))
-        (missing (filter (fn (x) (not (contains x (seq.to-list names)))) ops)))
+        (missing (seq.filter (fn (x) (not (seq.contains x names))) ops)))
     (cond
       ((> (seq.len unknown) 0) (fail (located scope (format "{what}: {(seq.at unknown 0)} is not an operation of the interface"))))
       ((> (seq.len twice) 0) (fail (located scope (format "{what}: {(seq.at twice 0)} is defined twice"))))
-      ((> (len missing) 0) (fail (located scope (format "{what}: no definition of {(at missing 0)}"))))
+      ((> (seq.len missing) 0) (fail (located scope (format "{what}: no definition of {(seq.at missing 0)}"))))
       (else
         (let (((Tup k defs) (seq.map-acc (fn (k f) (let (((Tup d k1) (instance-def f what scope k))) (Tup k1 d))) n forms)))
-          (Tup (seq.to-list defs) k))))))
+          (Tup defs k))))))
 
 ;; One of an instance's definitions, (defn op (params) body) or (def op init).
 (sig instance-def (Fn (Node String Scope Int) (Tup Top Int)))
@@ -2157,7 +2158,7 @@
       ((and (= head "defn") (= (seq.len items) 4))
         (let (((Tup params inner n1 wraps) (bind-params (node.items (seq.at items 2)) here n))
               ((Tup body0 n2) (analyse-expr (seq.at items 3) inner n1)))
-          (if (= (len params) 0)
+          (if (= (seq.len params) 0)
             (fail (located here (format "{what}: at least one argument is needed")))
             (Tup (TDefn (get scope module) (node.name (seq.at items 1)) params (with-param-pats wraps body0 (get here here)) ANY (get here here)) n2))))
       ((and (= head "def") (= (seq.len items) 3))
@@ -2172,8 +2173,8 @@
   (if (is-variadic t)
     (match t
       ((TFn params ret)
-        (let ((last (at params (- (len params) 1))))
-          (and (check-types (slice params 0 (- (len params) 1)) scope)
+        (let ((last (seq.at params (- (seq.len params) 1))))
+          (and (check-types (seq.slice params 0 (- (seq.len params) 1)) scope)
                (check-types (rest-item last) scope)
                (check-type ret scope))))
       (else (check-type t scope)))
@@ -2193,7 +2194,7 @@
       (let ((builtins (get scope builtins))
             (arity
               (cond
-                ((= name "Tup") (len args))
+                ((= name "Tup") (seq.len args))
                 ((!= (use-error name scope) "") (fail (located scope (use-error name scope))))
                 ((= name "Rest")
                   (fail (located scope "(Rest t) is only for the last argument of a sig's or a the's function type")))
@@ -2215,15 +2216,15 @@
                     (fail (located scope (format "{name} is not defined here; {stem} defines it, but this file doesn't import {stem}")))))
                 ((has-dot name) (fail (located scope (qualified-error name scope))))
                 (else (fail (located scope (format "unknown type {name}")))))))
-        (if (!= arity (len args))
-          (fail (located scope (format "{name} takes {arity} type argument(s), got {(len args)}")))
+        (if (!= arity (seq.len args))
+          (fail (located scope (format "{name} takes {arity} type argument(s), got {(seq.len args)}")))
           (check-types args scope))))))
 
-(sig check-types (Fn ((List CType) Scope) Bool))
+(sig check-types (Fn ((Seq CType) Scope) Bool))
 (defn check-types (ts scope)
   (cond
-    ((= (len ts) 0) true)
-    ((check-type (at ts 0) scope) (check-types (rest ts) scope))
+    ((= (seq.len ts) 0) true)
+    ((check-type (seq.at ts 0) scope) (check-types (seq.drop 1 ts) scope))
     (else false)))
 
 ;; (deft Name ((field Type)+)) or (deft (Name a b) ((field Type)+)): a record type.
@@ -2232,8 +2233,8 @@
 (defn top-deft (items scope prog)
   (let ((name (if (> (seq.len items) 1) (deft-name (seq.at items 1)) ""))
         (tvar-forms (if (> (seq.len items) 1) (seq.drop 1 (node.items (seq.at items 1))) seq.empty))
-        (tvars (seq.to-list (seq.map node.name tvar-forms)))
-        (dup (repeated tvar-forms empty-list 0))
+        (tvars (seq.map node.name tvar-forms))
+        (dup (repeated tvar-forms seq.empty 0))
         (body (seq.drop 2 items))
         (field-forms (if (= (seq.len items) 3) (node.items (seq.at items 2)) seq.empty)))
     (cond
@@ -2242,7 +2243,7 @@
       ((>= dup 0)
         (fail
           (++ (pos-text (node.pos (seq.at tvar-forms dup)))
-             (format "deft {name}: type variables must be different ({(at tvars dup)})"))))
+             (format "deft {name}: type variables must be different ({(seq.at tvars dup)})"))))
       ((is-sum-body body)
         (let ((variants (deft-variants name body))
               (checked (check-variants variants scope)))
@@ -2254,33 +2255,33 @@
           (add-top prog (TDeft "" name tvars fields) (get prog n)))))))
 
 ;; Fail unless the fields' types check (check-type).
-(sig check-fields (Fn ((List (Tup String CType)) Scope) Bool))
+(sig check-fields (Fn ((Seq (Tup String CType)) Scope) Bool))
 (defn check-fields (fields scope)
-  (if (= (len fields) 0)
+  (if (= (seq.len fields) 0)
     true
-    (let (((Tup _name t) (at fields 0)))
-      (and (check-type t scope) (check-fields (rest fields) scope)))))
+    (let (((Tup _name t) (seq.at fields 0)))
+      (and (check-type t scope) (check-fields (seq.drop 1 fields) scope)))))
 
-(sig check-variants (Fn ((List Variant) Scope) Bool))
+(sig check-variants (Fn ((Seq Variant) Scope) Bool))
 (defn check-variants (variants scope)
   (cond
-    ((= (len variants) 0) true)
-    ((check-fields (get (at variants 0) fields) scope) (check-variants (rest variants) scope))
+    ((= (seq.len variants) 0) true)
+    ((check-fields (get (seq.at variants 0) fields) scope) (check-variants (seq.drop 1 variants) scope))
     (else false)))
 
-(sig deft-variants (Fn (String (Seq Node)) (List Variant)))
+(sig deft-variants (Fn (String (Seq Node)) (Seq Variant)))
 (defn deft-variants (sum body)
-  (seq.to-list (seq.map
+  (seq.map
     (fn (form)
       (let ((v-items (node.items form))
             (name (node.name (seq.at v-items 0))))
         (cond
           ((not (is-upper name)) (fail (++ (pos-text (node.pos form)) (format "deft: variant names are Capitalised, not {name}"))))
-          ((= (seq.len v-items) 1) (Variant name empty-list))
+          ((= (seq.len v-items) 1) (Variant name seq.empty))
           ((and (= (seq.len v-items) 2) (> (seq.len (node.items (seq.at v-items 1))) 0))
             (Variant name (deft-fields (format "deft {sum}, variant {name}") (node.items (seq.at v-items 1)))))
           (else (fail (++ (pos-text (node.pos form)) "deft: variant must be (Name) or (Name ((field Type)+))"))))))
-    body)))
+    body))
 
 ;; Whether `name`, in a pattern, can only be a name it binds: not qualified, and not
 ;; Capitalised, as a variant's or a record's is.
@@ -2293,7 +2294,7 @@
 
 
 ;; The fields of `owner` ("deft V", or "deft S, variant A", for its errors).
-(sig deft-fields (Fn (String (Seq Node)) (List (Tup String CType))))
+(sig deft-fields (Fn (String (Seq Node)) (Seq (Tup String CType))))
 (defn deft-fields (owner forms)
   (seq.fold
     (fn (acc form)
@@ -2305,22 +2306,22 @@
             (fail (++ (pos-text (node.pos form)) (format "{owner}: {(name-error (node.name (seq.at items 0)))}"))))
           ((has-field (node.name (seq.at items 0)) acc)
             (fail (++ (pos-text (node.pos form)) (format "{owner}: field names must be different ({(node.name (seq.at items 0))})"))))
-          (else (++ acc (List (Tup (node.name (seq.at items 0)) (analyse-type (seq.at items 1)))))))))
-    empty-list
+          (else (seq.append acc (seq.of (Tup (node.name (seq.at items 0)) (analyse-type (seq.at items 1)))))))))
+    seq.empty
     forms))
 
 ;; Whether `fields` has one named `name`.
-(sig has-field (Fn (String (List (Tup String CType))) Bool))
+(sig has-field (Fn (String (Seq (Tup String CType))) Bool))
 (defn has-field (name fields)
-  (any (fn (f) (let (((Tup field _t) f)) (= field name))) fields))
+  (seq.any (fn (f) (let (((Tup field _t) f)) (= field name))) fields))
 
 ;; The index of the first of `forms` (from `i`) whose name one before it has, or -1.
-(sig repeated (Fn ((Seq Node) (List String) Int) Int))
+(sig repeated (Fn ((Seq Node) (Seq String) Int) Int))
 (defn repeated (forms seen i)
   (cond
     ((= i (seq.len forms)) -1)
-    ((contains (node.name (seq.at forms i)) seen) i)
-    (else (repeated forms (++ seen (List (node.name (seq.at forms i)))) (+ i 1)))))
+    ((seq.contains (node.name (seq.at forms i)) seen) i)
+    (else (repeated forms (seq.append seen (seq.of (node.name (seq.at forms i)))) (+ i 1)))))
 
 (sig needs-sig (Fn (String Prog Scope) CType))
 (defn needs-sig (name prog scope)
@@ -2350,8 +2351,8 @@
           ((Tup body0 n2) (analyse-expr (seq.at items 3) inner n1))
           (body (with-param-pats wraps body0 (get scope here))))
       (cond
-        ((= (len params) 0) (fail (located scope (format "defn {name}: at least one argument is needed"))))
-        ((!= (len params) (fn-arity t))
+        ((= (seq.len params) 0) (fail (located scope (format "defn {name}: at least one argument is needed"))))
+        ((!= (seq.len params) (fn-arity t))
           (fail (located scope (format "defn {name}: its sig must be a function type with one type per argument"))))
         (else (mark-defined (add-top prog (TDefn "" name params body t (get scope here)) n2) name))))))
 
@@ -2360,7 +2361,7 @@
 (sig fn-arity (Fn (CType) Int))
 (defn fn-arity (t)
   (match t
-    ((TFn params _) (len params))
+    ((TFn params _) (seq.len params))
     (else -1)))
 
 ;; Whether a function type is variadic: its last parameter is `(Rest t)` (types.rest), a
@@ -2368,7 +2369,7 @@
 (sig is-variadic (Fn (CType) Bool))
 (defn is-variadic (t)
   (match t
-    ((TFn params _) (and (> (len params) 0) (is-rest (at params (- (len params) 1)))))
+    ((TFn params _) (and (> (seq.len params) 0) (is-rest (seq.at params (- (seq.len params) 1)))))
     (else false)))
 
 (sig is-rest (Fn (CType) Bool))
@@ -2378,18 +2379,18 @@
     (else false)))
 
 ;; `(Rest t)`'s `t`, as a list of one (none if it isn't a Rest).
-(sig rest-item (Fn (CType) (List CType)))
+(sig rest-item (Fn (CType) (Seq CType)))
 (defn rest-item (t)
   (match t
-    ((TCon module name args) (if (and (= module SYSTEM) (= name "Rest")) args empty-list))
-    (else empty-list)))
+    ((TCon module name args) (if (and (= module SYSTEM) (= name "Rest")) args seq.empty))
+    (else seq.empty)))
 
 ;; Fresh Locals for the parameters, the scope that includes their names, the next local's
 ;; number, and each pattern parameter's Local with its pattern (with-param-pats). A
 ;; parameter is a name or an irrefutable pattern (`(Tup a b)`, `(Vec x y)`), which takes
 ;; its argument apart; all the names are one pattern list, so each but `_` is there once
 ;; (B8).
-(sig bind-params (Fn ((Seq Node) Scope Int) (Tup (List Expr) Scope Int (List (Tup Expr Pat)))))
+(sig bind-params (Fn ((Seq Node) Scope Int) (Tup (Seq Expr) Scope Int (Seq (Tup Expr Pat)))))
 (defn bind-params (forms scope n)
   (let (((Tup last out)
           (seq.map-acc
@@ -2400,56 +2401,56 @@
                     (let ((loc (Local (format "_arg{k}") k (node.pos form) ANY))
                           ((Tup p sc1 k1 seen1) (analyse-pattern form sc (+ k 1) "a parameter" seen))
                           (checked (must-match-all p "a parameter's pattern" form)))
-                      (Tup (Tup sc1 k1 seen1) (Tup loc (List (Tup loc p))))))
+                      (Tup (Tup sc1 k1 seen1) (Tup loc (seq.of (Tup loc p))))))
                   (else
                     (let ((name (node.name form))
                           (loc (Local name k (node.pos form) ANY)))
                       (cond
                         ((= name "") (fail (located sc "a parameter must be a name or a pattern")))
-                        ((and (!= name "_") (contains name seen))
+                        ((and (!= name "_") (seq.contains name seen))
                           (fail
                             (++ (pos-text (node.pos form)) (format "names in a pattern must be different: {name} is a parameter twice"))))
                         (else
                           (Tup
-                            (Tup (bind-local sc name loc) (+ k 1) (if (= name "_") seen (++ seen (List name))))
+                            (Tup (bind-local sc name loc) (+ k 1) (if (= name "_") seen (seq.append seen (seq.of name))))
                             (Tup loc NO_PARAM_PATS)))))))))
             (Tup scope n NO_NAMES)
             forms))
         ((Tup sc k _seen) last))
     (Tup
-      (seq.to-list (seq.map (fn (o) (let (((Tup l _ps) o)) l)) out))
+      (seq.map (fn (o) (let (((Tup l _ps) o)) l)) out)
       sc
       k
-      (concat (seq.to-list (seq.map (fn (o) (let (((Tup _l ps) o)) ps)) out))))))
+      (seq.concat (seq.map (fn (o) (let (((Tup _l ps) o)) ps)) out)))))
 
 ;; No pattern parameters, typed (mypy types a literal empty list by its shape, [[B184]]).
-(sig NO_PARAM_PATS (List (Tup Expr Pat)))
-(def NO_PARAM_PATS empty-list)
+(sig NO_PARAM_PATS (Seq (Tup Expr Pat)))
+(def NO_PARAM_PATS seq.empty)
 
 ;; `body` taking apart each pattern parameter's argument, the first outermost: a
 ;; one-clause MatchE on its Local per pattern.
-(sig with-param-pats (Fn ((List (Tup Expr Pat)) Expr Pos) Expr))
+(sig with-param-pats (Fn ((Seq (Tup Expr Pat)) Expr Pos) Expr))
 (defn with-param-pats (wraps body pos)
-  (fold
-    (fn (acc lp) (let (((Tup loc p) lp)) (MatchE loc (List (Clause p acc)) empty-list pos ANY)))
+  (seq.fold
+    (fn (acc lp) (let (((Tup loc p) lp)) (MatchE loc (seq.of (Clause p acc)) seq.empty pos ANY)))
     body
-    (reverse wraps)))
+    (seq.reverse wraps)))
 
 ;; --- main ---
 
 ;; A program may define `main`: it takes the command-line arguments and returns the exit
 ;; status, and it runs when the program is run (not when its module is imported).
 (sig MAIN_TYPE CType)
-(def MAIN_TYPE (TFn (List (TCon SYSTEM "List" (List (TCon SYSTEM "String" empty-list)))) (TCon SYSTEM "Int" empty-list)))
+(def MAIN_TYPE (TFn (seq.of (TCon SYSTEM "List" (seq.of (TCon SYSTEM "String" seq.empty)))) (TCon SYSTEM "Int" seq.empty)))
 
 ;; Whether the program's top module, `top`, defines `main`; it must be a defn typed
 ;; (Fn ((List String)) Int).
-(sig has-main (Fn ((List Top) String) Bool))
+(sig has-main (Fn ((Seq Top) String) Bool))
 (defn has-main (tops top)
   (cond
-    ((= (len tops) 0) false)
-    ((is-main (at tops 0) top) true)
-    (else (has-main (rest tops) top))))
+    ((= (seq.len tops) 0) false)
+    ((is-main (seq.at tops 0) top) true)
+    (else (has-main (seq.drop 1 tops) top))))
 
 (sig is-main (Fn (Top String) Bool))
 (defn is-main (t0 top)

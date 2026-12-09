@@ -30,19 +30,19 @@
   (SynExpr)
   (SynForm)
   (SynList ((item Syntax)))
-  (SynTup ((items (List Syntax))))
+  (SynTup ((items (Seq Syntax))))
   (SynOpt ((item Syntax)))
   (SynRest ((item Syntax))))
 
 ;; The shape `form`, from special.cdy (`(ModName (Opt (List Name)))`), each argument's
 ;; category; `where` starts its error.
-(sig read-shape (Fn (Node String) (List Syntax)))
+(sig read-shape (Fn (Node String) (Seq Syntax)))
 (defn read-shape (form where)
   (match form
     ((Group items _ _ _)
-      (let ((shape (seq.to-list (seq.map (fn (item) (read-syntax item where)) items)))
-            (last (- (len shape) 1)))
-        (if (any (fn (i) (and (is-opt (at shape i)) (< i last))) (range 0 (len shape)))
+      (let ((shape (seq.map (fn (item) (read-syntax item where)) items))
+            (last (- (seq.len shape) 1)))
+        (if (seq.any (fn (i) (and (is-opt (seq.at shape i)) (< i last))) (seq.range 0 (seq.len shape)))
           (fail (++ where "special.cdy: (Opt c) and (Rest c) may only be last"))
           shape)))
     (else (fail (++ where "special.cdy: a shape is a list of syntax categories, (ModName (Opt (List Name)))")))))
@@ -63,7 +63,7 @@
       ((= (node.name form) "Expr") SynExpr)
       ((= (node.name form) "Form") SynForm)
       ((and (= head "List") (= (seq.len items) 2)) (SynList (read-syntax (seq.at items 1) where)))
-      ((and (= head "Tup") (> (seq.len items) 1)) (SynTup (seq.to-list (seq.map (fn (i) (read-syntax i where)) (seq.drop 1 items)))))
+      ((and (= head "Tup") (> (seq.len items) 1)) (SynTup (seq.map (fn (i) (read-syntax i where)) (seq.drop 1 items))))
       ((and (= head "Opt") (= (seq.len items) 2)) (SynOpt (read-syntax (seq.at items 1) where)))
       ((and (= head "Rest") (= (seq.len items) 2)) (SynRest (read-syntax (seq.at items 1) where)))
       (else
@@ -71,15 +71,15 @@
           (++ where "special.cdy: a syntax category is Name, ModName, Type, Pattern, Expr, Form, (List c), (Tup c ...), (Opt c) or (Rest c)"))))))
 
 ;; Whether `args`, a special form's arguments, fit `shape`.
-(sig fits-shape (Fn ((List Syntax) (Seq Node)) Bool))
+(sig fits-shape (Fn ((Seq Syntax) (Seq Node)) Bool))
 (defn fits-shape (shape args)
-  (if (= (len shape) 0)
+  (if (= (seq.len shape) 0)
     (= (seq.len args) 0)
-    (match (at shape 0)
-      ((SynOpt item) (or (= (seq.len args) 0) (fits-shape (++ (List item) (rest shape)) args)))
+    (match (seq.at shape 0)
+      ((SynOpt item) (or (= (seq.len args) 0) (fits-shape (seq.append (seq.of item) (seq.drop 1 shape)) args)))
       ((SynRest item) (seq.all (fn (f) (fits-syntax item f)) args))
       (else
-        (and (> (seq.len args) 0) (fits-syntax (at shape 0) (seq.at args 0)) (fits-shape (rest shape) (seq.drop 1 args)))))))
+        (and (> (seq.len args) 0) (fits-syntax (seq.at shape 0) (seq.at args 0)) (fits-shape (seq.drop 1 shape) (seq.drop 1 args)))))))
 
 ;; Whether `form` is of the category `c`.
 (sig fits-syntax (Fn (Syntax Node) Bool))
@@ -97,9 +97,9 @@
     (else true)))
 
 ;; The special form `name` with `shape`, as its error writes it: (import ModName [(Name*)]).
-(sig shape-text (Fn (String (List Syntax)) String))
+(sig shape-text (Fn (String (Seq Syntax)) String))
 (defn shape-text (name shape)
-  (format "({(string.join (++ (List name) (map syntax-text shape)) \" \")})"))
+  (format "({(string.join (seq.to-list (seq.append (seq.of name) (seq.map syntax-text shape))) \" \")})"))
 
 (sig syntax-text (Fn (Syntax) String))
 (defn syntax-text (c)
@@ -111,13 +111,13 @@
     ((SynExpr) "Expr")
     ((SynForm) "Form")
     ((SynList item) (format "({(syntax-text item)}*)"))
-    ((SynTup items) (++ "(" (string.join (map syntax-text items) " ") ")"))
+    ((SynTup items) (++ "(" (string.join (seq.to-list (seq.map syntax-text items)) " ") ")"))
     ((SynOpt item) (format "[{(syntax-text item)}]"))
     ((SynRest item) (format "{(syntax-text item)}*"))))
 
 ;; Each special form's shape, as special.cdy (its forms, `decls`) declares it, by name; a
 ;; special form declared with no shape has none.
-(sig declared-shapes (Fn ((Seq Node)) (Table String (List Syntax))))
+(sig declared-shapes (Fn ((Seq Node)) (Table String (Seq Syntax))))
 (defn declared-shapes (decls)
   (seq.fold
     (fn (acc form)

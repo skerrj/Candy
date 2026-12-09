@@ -1,10 +1,10 @@
 # B309: A record holding a host value can be compared
 
 kind: defect
-state: open
+state: review
 priority: normal
 found: kernel-structures step 4, 2026-12-09
-fixed:
+fixed: kernel-structures, 2026-12-09
 where: `src/cdy/check.cdy` (`has-host`)
 refs: [[types.host]], [[checking.constraints]], [[B49]], [[B305]]
 
@@ -20,22 +20,28 @@ Fix: `has-host` looks into fields, each named type once, as `has-fn` does. Found
 lists are `Seq`s, hold host values; they pass only by this gap, so `seq.cdy` gives `Seq`
 `=` first (`(instance (Equatable (Seq a)))`, step 4a), then this is fixed (step 4b).
 
-## Repro
-
-The translator should fail:
-
-```candy error
-(import translator (HostFn host-fn))
-(deft Box ((h HostFn)))
-(sig same (Fn (Box Box) Bool))
-(defn same (a b) (= a b))
-(put 1)
-```
-```expect-error
-line 4, column 17: =: a host's value can't be compared, got Box
-```
-
 ## Notes
 
 - 2026-12-09, Claude: found by the owner's question on step 4, whether a host type that
   is data can be compared ("go with 1, plus B309 for the defect").
+- 2026-12-09, Claude: fixed in step 4b: `has-host` follows a record's and a variant's
+  fields, each named type once (`has-host-in`, `fields-have-host`), as `has-fn` does.
+  Its repro went into the spec, a row of [[types.host]]'s errors table; it was:
+
+  ````text
+  ## Repro
+
+  The translator should fail:
+
+  ```candy error
+  (import translator (HostFn host-fn))
+  (deft Box ((h HostFn)))
+  (sig same (Fn (Box Box) Bool))
+  (defn same (a b) (= a b))
+  (put 1)
+  ```
+  ```expect-error
+  line 4, column 17: =: a host's value can't be compared, got Box
+  ```
+  ````
+  (Its column was wrong: the error is at column 18, the `(`; the expected failure hid it.)
