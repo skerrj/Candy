@@ -1,11 +1,12 @@
 # The kernel's data structures (HLD)
 
-**Status: accepted (2026-12-07), with the answers to its questions, as proposed (tasks
-[[B302]] to [[B307]]); branch `kernel-structures`. Epic: `byot.md` (its second branch).
-After tag `kernel-tree`.** The translator's tables move onto a map of the kernel's own,
-persistent, so a `set` no longer copies the whole table; its lists move onto the kernel's
-`Seq`, so the kernel uses none of the library's `List` or `Map`. The epic's answers 5.1 to
-5.4 (`byot.md`, "Questions"); [[B292]], [[B69]] for the translator.
+**Status: done (2026-12-09); accepted 2026-12-07, with the answers to its questions,
+as proposed (tasks [[B302]] to [[B307]]); branch `kernel-structures`. Epic: `byot.md`
+(its second branch). After tag `kernel-tree`.** The translator's tables move onto a map
+of the kernel's own, persistent, so a `set` no longer copies the whole table; its lists
+move onto the kernel's `Seq`, so the kernel uses none of the library's `List` or `Map`.
+The epic's answers 5.1 to 5.4 (`byot.md`, "Questions"); [[B292]], [[B69]] for the
+translator.
 
 ## Where things stand
 
@@ -280,6 +281,41 @@ after is the translator's own code, an ordinary step.
    strings joined at each level.
 6. **[[B307]] Docs:** CLAUDE.md, `doc/porting.md`, `kernel_tree.md`'s "Where `Seq` stops"
    closed, the epic's *Done* note, "Looking back".
+
+## Looking back
+
+What the branch taught, and what a later one will meet again:
+
+- **The cost was copies, and not only the maps'.** The checker's tables copied at each
+  `set` were the measured cost (4.1 GB at 5000 clauses), but three of its lists, `++`'d
+  at every level (`pending`, `compared`, `wanted`), were a second copy each level held;
+  they became tables keyed by number. A persistent map with a dict for small tables kept
+  a small `set` near a dict copy's cost (320 ns, 200); its reads, about 300 ns to a
+  dict's 23, cost the build some 7%.
+- **Core's types are every pass's,** so "a pass a commit" couldn't hold: changing them
+  changes the checker, `elaborate`, `lower`, `emit` and the interpreter at once. The
+  conversion was one commit, a script and the checker's errors in rounds.
+- **A host type can be data.** [[types.host]] assumed every host type a handle, which
+  can't be compared; `Seq` is data, compared by its items, so its module now says so.
+  The kernel's comparisons of Core values holding `Seq`s had passed only by a gap,
+  [[B309]], found because the rule was asked about.
+- **A form the old translator can't read needs its own step.** The `instance` in a
+  declaration module, and `seq.of` declared beside today's runtime, made step 4 two
+  commits (4a, 4b), each an ordinary bootstrap step; `test_newest_step_reads_the_library`
+  said so before the commit.
+- **A script's edits need checking, not only its output.** The conversion missed `(List`
+  before a newline, renamed locals named like an operation (`rest`, `range`, `all`),
+  and placed edits a character early after an escaped quote in a `format` hole (the
+  checker's column); one edit, finding no end, wrote a file twice. Each was caught by
+  the checker or a diff, not by the script.
+- **A measurement can change the plan.** "Gather a list, make the `Seq` once" copies as
+  much on Python, the list a tuple too ([[B310]]); the output, measured, needed nothing.
+  Under `tracemalloc` a deep translation slows with its square, so the memory test is a
+  ratio at small sizes.
+- **Left open:** the exit test's time half (2.1 s for 5000 clauses, not 1 s: `cond` on
+  the interpreter and the reader, branches 3 and 4), [[B308]] (today's interpreter's
+  maps; the kernel will have its own interpreter), [[B310]], `Table`'s `=` (none till
+  the kernel compares one).
 
 ## Questions
 

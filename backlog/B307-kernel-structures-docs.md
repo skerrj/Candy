@@ -1,7 +1,7 @@
 # B307: kernel-structures step 6: docs
 
 kind: task
-state: open
+state: review
 priority: normal
 found: kernel-structures, 2026-12-07
 fixed:
@@ -15,3 +15,5 @@ Step 6 of `doc/hl_rqmt/kernel_structures.md`: CLAUDE.md, `doc/porting.md`,
 ## Notes
 
 - 2026-12-07, Claude: filed on the HLD's acceptance (the owner, 2026-12-07).
+- 2026-12-09, Claude: done: CLAUDE.md, `doc/porting.md`, `kernel_tree.md`'s "Where `Seq`
+  stops" closed, `byot.md`'s branch 2 *Done*, the HLD's "Looking back".

@@ -1,7 +1,8 @@
 # Build Your Own Translator (epic HLD)
 
 **Status: accepted (2026-12-06), its questions answered by the owner ("Questions");
-branch 1, the kernel's tree, done (2026-12-07); branch 2, the data structures, next.
+branch 1, the kernel's tree, done (2026-12-07); branch 2, the data structures, done
+(2026-12-09); branch 3, the syntax language, next.
 An epic: its steps are branches, each with an HLD of its own; this one sets their order
 and scope, triages the backlog into them, and says when the epic is done.** Written
 after tag `translator-depth`, before the Rust epic. From the owner's idea, [[B269]] (a
@@ -124,6 +125,16 @@ translator (Question 2), so a host runs no interpreter to translate.
    (a call's `Expr`s, patterns, a type's arguments), the shapes (`Syntax`) and the
    tables' lists of names, so that the exit test's second condition holds.
    *HLD: `kernel_structures.md`* (accepted 2026-12-07, branch `kernel-structures`).
+   *Done (2026-12-09):* `table.cdy`'s `Table`, persistent (on Python a dict up to 8
+   keys, a hash array mapped trie past, `cdy_rt/kernel.py`), every table of the
+   kernel's on it; Core's and the passes' lists on `Seq`, which stays a tuple on Python
+   (a persistent vector a host's choice), and is given `=` by its module, a host type
+   that is data ([[types.host]]). The exit test's second condition is a test
+   (`test_kernel_uses_no_library`), and its third's memory half: a `cond` of 5000
+   clauses in 130 MB, linear (`test_memory_is_linear`), but 2.1 s, not 1 s: the time
+   left is mostly `cond` run on the interpreter and the reader, branches 3 and 4's.
+   The output measured, not changed. Left: [[B308]] (today's interpreter's maps),
+   [[B310]] (the reader's groups).
 3. **The syntax language and rule extensions:** a shape and a pattern on the left, a
    template on the right (Scheme's `syntax-rules`, Rust's `macro_rules!`; [[B257]]'s
    *pattern macros*), each rule compiled into the translator as a function; `cond`,
