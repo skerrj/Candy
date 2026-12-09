@@ -271,6 +271,13 @@ after is the translator's own code, an ordinary step.
      needs an operation that builds a `Seq` in one go ([[B310]]). Its cost measured,
      small for now: a flat group of 5,000 items 48 ms, of 20,000 449 ms.
 5. **[[B306]] The output:** measured; built once if it costs, else noted.
+   *Done, noted, not changed:* `python-of` (`lower` and `emit` together) takes 0.22 s of
+   the 2.3 s that translating the translator takes, and 0.11 s and 0.16 s of the
+   5000-deep programs' 2.1 s and 1.3 s. A statement is emitted at its own indentation
+   and a block's text joined into its parent's, so a line is copied once a level: 1.5 MB
+   joined (`emit-stmts`) for 616 kB of output, about 2.5 times, a few milliseconds.
+   Python's limit of about 100 levels of indentation bounds it. So the text stays
+   strings joined at each level.
 6. **[[B307]] Docs:** CLAUDE.md, `doc/porting.md`, `kernel_tree.md`'s "Where `Seq` stops"
    closed, the epic's *Done* note, "Looking back".
 

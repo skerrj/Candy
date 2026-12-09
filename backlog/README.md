@@ -62,7 +62,7 @@ By kind, then priority.
 | [B303](B303-kernel-structures-the-checker-s-tables.md) | kernel-structures step 2: the checker's tables | task | review | normal |
 | [B304](B304-kernel-structures-the-other-tables.md) | kernel-structures step 3: the other tables | task | review | normal |
 | [B305](B305-kernel-structures-the-lists.md) | kernel-structures step 4: the lists | task | review | normal |
-| [B306](B306-kernel-structures-the-output.md) | kernel-structures step 5: the output | task | open | normal |
+| [B306](B306-kernel-structures-the-output.md) | kernel-structures step 5: the output | task | review | normal |
 | [B307](B307-kernel-structures-docs.md) | kernel-structures step 6: docs | task | open | normal |
 | [B1](B1-markdown-injection.md) | Highlight `candy` fences in Markdown, in the VS Code extension | task | open | low |
 
