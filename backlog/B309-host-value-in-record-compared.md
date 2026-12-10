@@ -1,7 +1,7 @@
 # B309: A record holding a host value can be compared
 
 kind: defect
-state: review
+state: done
 priority: normal
 found: kernel-structures step 4, 2026-12-09
 fixed: kernel-structures, 2026-12-09
@@ -45,3 +45,4 @@ lists are `Seq`s, hold host values; they pass only by this gap, so `seq.cdy` giv
   ```
   ````
   (Its column was wrong: the error is at column 18, the `(`; the expected failure hid it.)
+- 2026-12-09, the owner: ticked in review.

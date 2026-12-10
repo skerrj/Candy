@@ -15,7 +15,6 @@ By kind, then priority.
 |---|---|---|---|---|
 | [B184](B184-empty-start-fails-mypy.md) | An empty list or map as a `fold`'s or `map-acc`'s start fails mypy | defect | open | normal |
 | [B185](B185-list-literal-temp-fails-mypy.md) | A `(List x)` in a `match` clause's value can fail mypy | defect | open | normal |
-| [B309](B309-host-value-in-record-compared.md) | A record holding a host value can be compared | defect | review | normal |
 | [B9](B9-nil-redefinable.md) | `nil` can be defined | defect | open | low |
 | [B13](B13-long-cond-value.md) | A `cond` of about 200 clauses, used as a value, doesn't compile | defect | open | low |
 | [B131](B131-errors-without-position.md) | Python-name errors have no position, and a format hole's column can be off | defect | open | low |
@@ -58,12 +57,6 @@ By kind, then priority.
 
 | Item | | Kind | State | Priority |
 |---|---|---|---|---|
-| [B302](B302-kernel-structures-table.md) | kernel-structures step 1: table | task | review | normal |
-| [B303](B303-kernel-structures-the-checker-s-tables.md) | kernel-structures step 2: the checker's tables | task | review | normal |
-| [B304](B304-kernel-structures-the-other-tables.md) | kernel-structures step 3: the other tables | task | review | normal |
-| [B305](B305-kernel-structures-the-lists.md) | kernel-structures step 4: the lists | task | review | normal |
-| [B306](B306-kernel-structures-the-output.md) | kernel-structures step 5: the output | task | review | normal |
-| [B307](B307-kernel-structures-docs.md) | kernel-structures step 6: docs | task | review | normal |
 | [B1](B1-markdown-injection.md) | Highlight `candy` fences in Markdown, in the VS Code extension | task | open | low |
 
 ### idea
@@ -110,7 +103,7 @@ By kind, then priority.
 The open items, by the ids in their refs (spec rules, and sections of other docs).
 
 - [checking.any](../spec/25-checking.md#checking.any): [B133](B133-let-polymorphism.md)
-- [checking.constraints](../spec/25-checking.md#checking.constraints): [B309](B309-host-value-in-record-compared.md), [B277](B277-builtin-interface-instances.md)
+- [checking.constraints](../spec/25-checking.md#checking.constraints): [B277](B277-builtin-interface-instances.md)
 - [checking.if](../spec/25-checking.md#checking.if): [B156](B156-macro-errors-name-expansion.md)
 - [checking.locals](../spec/25-checking.md#checking.locals): [B133](B133-let-polymorphism.md)
 - [checking.records](../spec/25-checking.md#checking.records): [B195](B195-field-syntax-dot.md)
@@ -151,7 +144,6 @@ The open items, by the ids in their refs (spec rules, and sections of other docs
 - [syntax.strings](../spec/00-syntax.md#syntax.strings): [B74](B74-py-str-not-repr.md)
 - [types.constructors](../spec/20-types.md#types.constructors): [B185](B185-list-literal-temp-fails-mypy.md)
 - [types.exist](../spec/20-types.md#types.exist): [B176](B176-host-records.md)
-- [types.host](../spec/20-types.md#types.host): [B309](B309-host-value-in-record-compared.md)
 - [types.records](../spec/20-types.md#types.records): [B29](B29-records-are-tuples.md), [B113](B113-field-leading-underscore.md), [B114](B114-field-tuple-method.md), [B176](B176-host-records.md)
 - [types.tuples](../spec/20-types.md#types.tuples): [B29](B29-records-are-tuples.md)
 
@@ -403,3 +395,10 @@ The open items, by the ids in their refs (spec rules, and sections of other docs
 | [B298](B298-kernel-tree-front-end.md) | kernel-tree step 3: the front end onto `Node` and `Seq` | task | done | normal |
 | [B299](B299-kernel-tree-docs.md) | kernel-tree step 4: docs | task | done | normal |
 | [B301](B301-pattern-name-unlisted.md) | A name bound in a pattern can't be an import's unlisted name | defect | done | low |
+| [B302](B302-kernel-structures-table.md) | kernel-structures step 1: table | task | done | normal |
+| [B303](B303-kernel-structures-the-checker-s-tables.md) | kernel-structures step 2: the checker's tables | task | done | normal |
+| [B304](B304-kernel-structures-the-other-tables.md) | kernel-structures step 3: the other tables | task | done | normal |
+| [B305](B305-kernel-structures-the-lists.md) | kernel-structures step 4: the lists | task | done | normal |
+| [B306](B306-kernel-structures-the-output.md) | kernel-structures step 5: the output | task | done | normal |
+| [B307](B307-kernel-structures-docs.md) | kernel-structures step 6: docs | task | done | normal |
+| [B309](B309-host-value-in-record-compared.md) | A record holding a host value can be compared | defect | done | normal |
