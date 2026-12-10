@@ -2,16 +2,22 @@
 ;;; doc/hl_rqmt/byot.md): a node's children and the front end's lists of nodes, a type
 ;;; apart from the library's List, so that either can change without the other. A
 ;;; declaration module, as translator.cdy is: its bodiless sigs are built-ins the host
-;;; gives (spelling.py's `seq.` entries; on Python a Seq is a tuple, as a List is, for
-;;; now: branch 2 of the epic makes it a persistent vector). Only the translator and its
+;;; gives (spelling.py's `seq.` entries; on Python a Seq is a tuple, as a List is, built
+;;; once: doc/hl_rqmt/kernel_structures.md, Question 2). Only the translator and its
 ;;; tools import it, by convention with no names unqualified, `(import seq ())`, and
 ;;; write `seq.len`. Its operations are the list's, named the same, taking a Seq.
 ;;; This file is read as it is, so it can't use macros.
 
 (deft (Seq a))
+;; A Seq is data, not a handle: `=` holds when the items' does, as for a List (types.host).
+(instance (Equatable (Seq a)))
 
 ;; --- making one ---
 (sig empty (Seq a))
+;; A sequence of its arguments, `(seq.of a b c)`, as `(List a b c)` makes a list.
+(sig of (Fn ((Rest a)) (Seq a)))
+;; The integers from `lo` up to, not including, `hi`.
+(sig range (Fn (Int Int) (Seq Int)))
 ;; The items of `xs`, a list, as a Seq: where the front end meets a list.
 (sig from (Fn ((List a)) (Seq a)))
 ;; The items of `xs`, a Seq, as a list: where the front end hands one to the library or
@@ -42,3 +48,5 @@
 (sig all (Fn ((Fn (a) Bool) (Seq a)) Bool))
 ;; The index of the first item `f` is true of, or -1.
 (sig find-index (Fn ((Fn (a) Bool) (Seq a)) Int))
+;; Whether `x` is one of `xs`'s items.
+(sig contains (Fn (a (Seq a)) Bool) (where (Equatable a)))

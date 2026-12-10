@@ -15,13 +15,14 @@
 (import translator)
 (import string ())
 (import map ())
+(import table (Table))
 
 ;; --- modules ---
 
 ;; A module: its file (as the user would write the path; "" for text that isn't from a
 ;; file), its key (the absolute path), its stem, its forms without its imports, and what it
 ;; imports.
-(deft Module ((path String) (key String) (stem String) (forms (Seq Node)) (imports (List Imp))))
+(deft Module ((path String) (key String) (stem String) (forms (Seq Node)) (imports (Seq Imp))))
 
 ;; An import: the imported module's key, where the import is, and the names it lists, if
 ;; it lists any (`(import m (a b))`), to make only those unqualified.
@@ -29,11 +30,11 @@
 
 ;; The prelude, as an import of the module `key`, unless it is the prelude or a declaration
 ;; module.
-(sig prelude-module (Fn (String) (List (Tup String Imp))))
+(sig prelude-module (Fn (String) (Seq (Tup String Imp))))
 (defn prelude-module (key)
   (let ((path (library-path "prelude.cdy"))
         (prelude (path-resolve path)))
-    (if (or (= prelude key) (is-declaration key)) empty-list (List (Tup path (Imp prelude NOWHERE None))))))
+    (if (or (= prelude key) (is-declaration key)) seq.empty (seq.of (Tup path (Imp prelude NOWHERE None))))))
 
 ;; The library's directory: the translator's own (bin/py/; py_cdy/self_host.py copies the
 ;; library there).
@@ -51,22 +52,22 @@
       (fail (format "the translator needs {name} next to it, in {dir}")))))
 
 ;; The cycle that importing `key` again closes, by stem: a -> b -> a.
-(sig cycle-text (Fn ((List String) String) String))
+(sig cycle-text (Fn ((Seq String) String) String))
 (defn cycle-text (stack key)
-  (let ((cycle (drop (find-index (fn (k) (= k key)) stack) stack)))
-    (++ (string.join (map path-stem cycle) " -> ") " -> " (path-stem key))))
+  (let ((cycle (seq.drop (seq.find-index (fn (k) (= k key)) stack) stack)))
+    (++ (string.join (seq.to-list (seq.map path-stem cycle)) " -> ") " -> " (path-stem key))))
 
 ;; True, unless two of `modules` (a program's but its top module) share a stem, which
 ;; their names' prefix comes from.
-(sig unique-stems (Fn ((List Module) (Map String String)) Bool))
+(sig unique-stems (Fn ((Seq Module) (Table String String)) Bool))
 (defn unique-stems (modules start)
   (let ((_seen
-          (fold
+          (seq.fold
             (fn (seen m)
               (let ((stem (get m stem)))
-                (if (map.has seen stem)
-                  (fail (format "import: two modules are named {stem}: {(map.at seen stem)} and {(get m path)}"))
-                  (map.set seen stem (get m path)))))
+                (if (table.has seen stem)
+                  (fail (format "import: two modules are named {stem}: {(table.at seen stem)} and {(get m path)}"))
+                  (table.set seen stem (get m path)))))
             start
             modules)))
     true))
@@ -80,7 +81,7 @@
     (cond
       ((or (= (seq.len items) 0) (!= (node.name (seq.at items 0)) "import-macros")) form)
       ((and (= (seq.len items) 2) (!= (node.name (seq.at items 1)) ""))
-        (Group (seq.from (List (seq.at items 0) (Txt (import-path "import-macros" dir (node.name (seq.at items 1)) pos) pos seq.empty))) pos seq.empty seq.empty))
+        (Group (seq.of (seq.at items 0) (Txt (import-path "import-macros" dir (node.name (seq.at items 1)) pos) pos seq.empty)) pos seq.empty seq.empty))
       (else (fail (++ (pos-text pos) "import-macros: expected (import-macros name)"))))))
 
 ;; Whether `form` is an import, `(import ...)`.
@@ -90,15 +91,15 @@
     (and (> (seq.len items) 0) (= (node.name (seq.at items 0)) "import"))))
 
 ;; Each special form's shape, as special.cdy declares it (syntax.cdy), read once.
-(sig SHAPES (Map String (List Syntax)))
+(sig SHAPES (Table String (Seq Syntax)))
 (def SHAPES (let ((path (library-path "special.cdy"))) (declared-shapes (read-nodes path (slurp path)))))
 
 ;; import's shape.
-(sig import-shape (Fn (Unit) (List Syntax)))
-(defn import-shape (_) (map.at SHAPES "import"))
+(sig import-shape (Fn (Unit) (Seq Syntax)))
+(defn import-shape (_) (table.at SHAPES "import"))
 
 ;; The import `form`'s module and the names it lists, if any, checked against `shape`.
-(sig import-parts (Fn ((List Syntax) Node) (Tup String (Maybe (Seq Node)))))
+(sig import-parts (Fn ((Seq Syntax) Node) (Tup String (Maybe (Seq Node)))))
 (defn import-parts (shape form)
   (let ((args (seq.drop 1 (node.items form))))
     (cond
@@ -114,27 +115,27 @@
 ;; list names them (doc/hl_rqmt/stdlib.md, step 1). system.cdy is one too, but its
 ;; built-ins keep their own names, and every file imports it implicitly, only qualified
 ;; (core.cdy, with-system), so it isn't among them.
-(sig declaration-modules (Fn (Unit) (List String)))
+(sig declaration-modules (Fn (Unit) (Seq String)))
 (defn declaration-modules (_)
-  (fold
+  (seq.fold
     (fn (acc key)
-      (let ((parts (string.split key ".")))
-        (if (or (!= (len parts) 2) (= (at parts 0) "") (contains (at parts 0) acc)) acc (++ acc (List (at parts 0))))))
-    empty-list
-    (map.keys spellings)))
+      (let ((parts (seq.from (string.split key "."))))
+        (if (or (!= (seq.len parts) 2) (= (seq.at parts 0) "") (seq.contains (seq.at parts 0) acc)) acc (seq.append acc (seq.of (seq.at parts 0))))))
+    seq.empty
+    (table.keys spellings)))
 
 ;; Whether `name` (an import's) is a declaration module's.
 (sig is-declaration-name (Fn (String) Bool))
-(defn is-declaration-name (name) (contains name (declaration-modules nil)))
+(defn is-declaration-name (name) (seq.contains name (declaration-modules nil)))
 
 ;; Whether the module whose key is `key` is a declaration module, the library's.
 (sig is-declaration (Fn (String) Bool))
 (defn is-declaration (key)
-  (any (fn (name) (= key (path-resolve (library-path (++ name ".cdy"))))) (declaration-modules nil)))
+  (seq.any (fn (name) (= key (path-resolve (library-path (++ name ".cdy"))))) (declaration-modules nil)))
 
 ;; The library's files that aren't modules: the translator reads them itself.
-(sig NOT_MODULES (List String))
-(def NOT_MODULES (List "special" "prelude_macros"))
+(sig NOT_MODULES (Seq String))
+(def NOT_MODULES (seq.of "special" "prelude_macros"))
 
 ;; The path of `name.cdy`, imported at `pos` by `what` (import or import-macros): in
 ;; directory `dir`, or else in the library's (programs.import); a declaration module's is
@@ -149,7 +150,7 @@
         (fail (format "{(pos-text pos)}{what}: every file imports system, implicitly")))
       ((is-declaration-name name) (library-path file))
       ((file-exists path) path)
-      ((contains name NOT_MODULES)
+      ((seq.contains name NOT_MODULES)
         (fail (format "{(pos-text pos)}{what}: {name} is the translator's, not a module")))
       ((file-exists lib) lib)
       (else (fail (format "{(pos-text pos)}{what}: can't find {file} in {dir} or the library"))))))

@@ -8,6 +8,7 @@
 (import form)
 (import core)
 (import map ())
+(import seq ())
 (import string ())
 (import math ())
 
@@ -54,7 +55,7 @@
   (Fn ((List Top) String (List String) (Map String (Fn ((Fn (Value (List Value)) Value) (List Value)) Value))) Int))
 (defn interpret (tops top args builtins)
   (let ((cx (load-tops tops builtins)))
-    (if (has-main tops top)
+    (if (has-main (seq.from tops) top)
       (match (apply cx (global cx top "main") (List (VList (map (fn (a) (VStr a)) args))))
         ((VInt n) n)
         (else (fail "internal error: interp: main gave no Int")))
@@ -75,15 +76,15 @@
 (sig run-top (Fn (Ctx Top) Ctx))
 (defn run-top (cx t)
   (match t
-    ((TDeft module name _ fields) (define cx module name (constructor module name fields)))
+    ((TDeft module name _ fields) (define cx module name (constructor module name (seq.to-list fields))))
     ((TDeftSum module _ _ variants)
-      (fold
-        (fn (c v) (define c module (get v name) (constructor module (get v name) (get v fields))))
+      (seq.fold
+        (fn (c v) (define c module (get v name) (constructor module (get v name) (seq.to-list (get v fields)))))
         cx
         variants))
     ((TDef module name init _ _) (define cx module name (eval cx map.empty init)))
     ((TDefn module name params body ty _)
-      (define cx module name (VFn params body map.empty (global-key module name) (is-variadic ty))))
+      (define cx module name (VFn (seq.to-list params) body map.empty (global-key module name) (is-variadic ty))))
     ((TExpr expr) (do (eval cx map.empty expr) cx))
     ;; An interface, instance or where: plain Core once elaborate is (interfaces step 3).
     (else cx)))
@@ -114,22 +115,22 @@
     ((Local _ id _ _) (map.at env id))
     ((Global module name _ _) (global cx module name))
     ((Prim name _ _) (prim-value name))
-    ((Call callee args _ _) (eval-call cx env callee args))
+    ((Call callee args _ _) (eval-call cx env callee (seq.to-list args)))
     ((If test then other _ _) (if (truth (eval cx env test)) (eval cx env then) (eval cx env other)))
     ;; Each form in order, the last one's value. (Not a fold from VUnit, which mypy would
     ;; type as that variant alone, B184.)
-    ((Do body _ _) (let ((vals (map (fn (x) (eval cx env x)) body))) (at vals (- (len vals) 1))))
-    ((Lambda params body _ t) (VFn params body env "" (is-variadic t)))
+    ((Do body _ _) (let ((vals (seq.map (fn (x) (eval cx env x)) body))) (seq.at vals (- (seq.len vals) 1))))
+    ((Lambda params body _ t) (VFn (seq.to-list params) body env "" (is-variadic t)))
     ((The _ x _ _) (eval cx env x))
-    ((Tuple items _ _) (VTup (map (fn (x) (eval cx env x)) items)))
-    ((ListOf items _ _) (VList (map (fn (x) (eval cx env x)) items)))
+    ((Tuple items _ _) (VTup (seq.to-list (seq.map (fn (x) (eval cx env x)) items))))
+    ((ListOf items _ _) (VList (seq.to-list (seq.map (fn (x) (eval cx env x)) items))))
     ((Field obj field _ _) (field-of (eval cx env obj) field))
     ((Assoc obj fields _ _)
-      (fold
+      (seq.fold
         (fn (v f) (let (((Tup name x) f)) (with-field v name (eval cx env x))))
         (eval cx env obj)
         fields))
-    ((MatchE subject clauses default _ _) (eval-match cx env (eval cx env subject) clauses default))
+    ((MatchE subject clauses default _ _) (eval-match cx env (eval cx env subject) (seq.to-list clauses) (seq.to-list default)))
     ((Temp _ _) (fail "internal error: interp: a Temp, which only lower makes"))))
 
 ;; A call: `and` and `or` evaluate their arguments only as far as they must; an applied
@@ -142,7 +143,7 @@
     (else
       (let ((vals (map (fn (a) (eval cx env a)) args)))
         (match callee
-          ((Lambda params body _ _) (eval cx (bind-params env params vals false) body))
+          ((Lambda params body _ _) (eval cx (bind-params env (seq.to-list params) vals false) body))
           (else (apply cx (eval cx env callee) vals)))))))
 
 (sig is-prim (Fn (Expr String) Bool))
@@ -234,7 +235,7 @@
 ;; `acc` with each built-in `e` uses, by its key, and where.
 (sig prims-of (Fn (Expr (List (Tup String Pos))) (List (Tup String Pos))))
 (defn prims-of (e acc)
-  (let ((all (fn (es a) (fold (fn (a2 x) (prims-of x a2)) a es))))
+  (let ((all (fn (es a) (seq.fold (fn (a2 x) (prims-of x a2)) a es))))
     (match e
       ((Prim name pos _) (++ acc (List (Tup name pos))))
       ((Call callee args _ _) (all args (prims-of callee acc)))
@@ -244,9 +245,9 @@
       ((Tuple items _ _) (all items acc))
       ((ListOf items _ _) (all items acc))
       ((Field obj _ _ _) (prims-of obj acc))
-      ((Assoc obj fields _ _) (all (map (fn (f) (let (((Tup _name v) f)) v)) fields) (prims-of obj acc)))
+      ((Assoc obj fields _ _) (all (seq.map (fn (f) (let (((Tup _name v) f)) v)) fields) (prims-of obj acc)))
       ((MatchE subject clauses default _ _)
-        (all default (all (map (fn (c) (get c body)) clauses) (prims-of subject acc))))
+        (all default (all (seq.map (fn (c) (get c body)) clauses) (prims-of subject acc))))
       ((The _ x _ _) (prims-of x acc))
       (else acc))))
 
@@ -330,12 +331,12 @@
   (match p
     ((PTup items)
       (match v
-        ((VTup xs) (all-match items xs))
+        ((VTup xs) (all-match (seq.to-list items) xs))
         (else false)))
     ((PLit lit) (match lit ((Lit form _) (same-literal (literal form) v)) (else false)))
     ((PCon module name _ fields args)
       (match v
-        ((VRec m n _) (and (= m module) (= n name) (all-match args (map (fn (f) (field-of v f)) fields))))
+        ((VRec m n _) (and (= m module) (= n name) (all-match (seq.to-list args) (seq.to-list (seq.map (fn (f) (field-of v f)) fields)))))
         (else false)))
     (else true)))
 
@@ -361,8 +362,8 @@
 (defn pat-bind (env p v)
   (match p
     ((PBind loc) (map.set env (local-id loc) v))
-    ((PTup items) (match v ((VTup xs) (bind-all env items xs)) (else env)))
-    ((PCon _ _ _ fields args) (bind-all env args (map (fn (f) (field-of v f)) fields)))
+    ((PTup items) (match v ((VTup xs) (bind-all env (seq.to-list items) xs)) (else env)))
+    ((PCon _ _ _ fields args) (bind-all env (seq.to-list args) (seq.to-list (seq.map (fn (f) (field-of v f)) fields))))
     (else env)))
 
 (sig bind-all (Fn ((Map Int Value) (List Pat) (List Value)) (Map Int Value)))
@@ -377,18 +378,18 @@
     ((Call callee args _ _)
       (if (or (is-prim callee "and") (is-prim callee "or"))
         (Done (eval cx env e))
-        (let ((vals (map (fn (a) (eval cx env a)) args)))
+        (let ((vals (seq.map (fn (a) (eval cx env a)) args)))
           (match callee
-            ((Lambda params body _ _) (eval-tail cx (bind-params env params vals false) body))
-            (else (Again (eval cx env callee) vals))))))
+            ((Lambda params body _ _) (eval-tail cx (bind-params env (seq.to-list params) (seq.to-list vals) false) body))
+            (else (Again (eval cx env callee) (seq.to-list vals)))))))
     ((If test then other _ _) (if (truth (eval cx env test)) (eval-tail cx env then) (eval-tail cx env other)))
     ((Do body _ _)
-      (let ((last (- (len body) 1)))
+      (let ((last (- (seq.len body) 1)))
         (do
-          (map (fn (x) (eval cx env x)) (take last body))
-          (eval-tail cx env (at body last)))))
+          (seq.map (fn (x) (eval cx env x)) (seq.take last body))
+          (eval-tail cx env (seq.at body last)))))
     ((MatchE subject clauses default _ _)
-      (let (((Tup inner body) (choose-clause env (eval cx env subject) clauses default))) (eval-tail cx inner body)))
+      (let (((Tup inner body) (choose-clause env (eval cx env subject) (seq.to-list clauses) (seq.to-list default)))) (eval-tail cx inner body)))
     (else (Done (eval cx env e)))))
 
 ;; --- a value's host datum ---

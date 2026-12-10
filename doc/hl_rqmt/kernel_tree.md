@@ -132,6 +132,9 @@ checker, `elaborate`, `lower`, the interpreter and each backend, so moving it is
 branch's work; the epic's branch 2 moves these onto the kernel's structures, with the
 tables (`doc/hl_rqmt/byot.md`, "The branches"), before its exit test's second condition
 (no library `List` or `Map` in the kernel) is checked. (Decided 2026-12-07, in step 3.)
+*Closed by `kernel-structures` (2026-12-09, `kernel_structures.md`, steps 3 and 4):*
+Core, the shapes and the tables are the kernel's now; a library `List` is met only at
+the `string` module, the macro bridge, `main`'s arguments and the interpreter.
 
 ### What moves
 

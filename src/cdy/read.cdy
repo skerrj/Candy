@@ -14,12 +14,12 @@
 ;; The nodes in `text`, from the file `file` ("" for none), with positions and notes.
 (sig read-nodes (Fn (String String) (Seq Node)))
 (defn read-nodes (file text)
-  (read-all (Source file (line-starts text 0 (List 0)) (Pos file 1 1)) text 0 seq.empty))
+  (read-all (Source file (line-starts text 0 (seq.of 0)) (Pos file 1 1)) text 0 seq.empty))
 
 
 ;; The nodes in `text`, with no positions (NOWHERE).
 (sig read-text-nodes (Fn (String) (Seq Node)))
-(defn read-text-nodes (text) (read-all (Source "" empty-list NOWHERE) text 0 seq.empty))
+(defn read-text-nodes (text) (read-all (Source "" seq.empty NOWHERE) text 0 seq.empty))
 
 ;; The nodes in a `format` hole's text, whose first character is at `where` (NOWHERE: no
 ;; positions, as read-text-nodes).
@@ -27,62 +27,62 @@
 (defn read-hole (text where)
   (if (= (get where line) 0)
     (read-text-nodes text)
-    (read-all (Source (get where file) (line-starts text 0 (List 0)) where) text 0 seq.empty)))
+    (read-all (Source (get where file) (line-starts text 0 (seq.of 0)) where) text 0 seq.empty)))
 
 ;; What the reader knows about its text: the file it came from, where each line starts
 ;; (its offsets, in order), to give each form a Pos, and where the text starts in the file
 ;; (1:1 for a file; a format hole's position for its text). No line starts: forms are
 ;; NOWHERE (as for read-forms).
-(deft Source ((file String) (starts (List Int)) (base Pos)))
+(deft Source ((file String) (starts (Seq Int)) (base Pos)))
 
-(sig line-starts (Fn (String Int (List Int)) (List Int)))
+(sig line-starts (Fn (String Int (Seq Int)) (Seq Int)))
 (defn line-starts (text pos acc)
   (cond
     ((>= pos (string.len text)) acc)
-    ((= (char-text text pos) "\n") (line-starts text (+ pos 1) (++ acc (List (+ pos 1)))))
+    ((= (char-text text pos) "\n") (line-starts text (+ pos 1) (seq.append acc (seq.of (+ pos 1)))))
     (else (line-starts text (+ pos 1) acc))))
 
 ;; The position of offset `pos`.
 (sig pos-at (Fn (Source Int) Pos))
 (defn pos-at (src pos)
   (let ((starts (get src starts)))
-    (if (= (len starts) 0)
+    (if (= (seq.len starts) 0)
       NOWHERE
-      (let ((i (line-of starts pos 0 (len starts))))
+      (let ((i (line-of starts pos 0 (seq.len starts))))
         (Pos
           (get src file)
           (+ i (get (get src base) line))
-          (+ (- pos (at starts i)) (if (= i 0) (get (get src base) col) 1)))))))
+          (+ (- pos (seq.at starts i)) (if (= i 0) (get (get src base) col) 1)))))))
 
 ;; The index of the last line start at or before `pos`, between `lo` and `hi` (binary search).
-(sig line-of (Fn ((List Int) Int Int Int) Int))
+(sig line-of (Fn ((Seq Int) Int Int Int) Int))
 (defn line-of (starts pos lo hi)
   (if (<= (- hi lo) 1)
     lo
     (let ((mid (quot (+ lo hi) 2)))
-      (if (<= (at starts mid) pos) (line-of starts pos mid hi) (line-of starts pos lo mid)))))
+      (if (<= (seq.at starts mid) pos) (line-of starts pos mid hi) (line-of starts pos lo mid)))))
 
 ;; The nodes from `pos` to the end, after `acc`; the comments after the last are dropped.
 (sig read-all (Fn (Source String Int (Seq Node)) (Seq Node)))
 (defn read-all (src text pos acc)
-  (let (((Tup start ns) (skip-notes text pos empty-list)))
+  (let (((Tup start ns) (skip-notes text pos seq.empty)))
     (if (>= start (string.len text))
       acc
       (let (((Tup n next) (read-form src text start)))
-        (read-all src text next (seq.append acc (seq.from (List (node.with-notes n (seq.from ns))))))))))
+        (read-all src text next (seq.append acc (seq.of (node.with-notes n ns))))))))
 
 ;; --- whitespace and comments ---
 
 ;; The position of the next character that isn't whitespace or in a `;` comment, and the
 ;; comments on the way, after `acc`, each line's text without its `;`s and one space.
-(sig skip-notes (Fn (String Int (List String)) (Tup Int (List String))))
+(sig skip-notes (Fn (String Int (Seq String)) (Tup Int (Seq String))))
 (defn skip-notes (text pos acc)
   (cond
     ((>= pos (string.len text)) (Tup pos acc))
     ((string.is-space (char-text text pos)) (skip-notes text (+ pos 1) acc))
     ((= (string.at text pos) \;)
       (let ((end (line-end text pos)))
-        (skip-notes text end (++ acc (List (note-text (string.slice text pos end)))))))
+        (skip-notes text end (seq.append acc (seq.of (note-text (string.slice text pos end)))))))
     (else (Tup pos acc))))
 
 ;; A comment line's text: its leading `;`s gone, then one space if there is one.
@@ -127,13 +127,13 @@
 ;; The comments before an item are its notes; those before the `)`, the group's end-notes.
 (sig read-list (Fn (Source String Int (Seq Node) Int) (Tup Node Int)))
 (defn read-list (src text pos acc start)
-  (let (((Tup at ns) (skip-notes text pos empty-list)))
+  (let (((Tup at ns) (skip-notes text pos seq.empty)))
     (cond
       ((>= at (string.len text)) (fail (parse-error src text start "( is never closed")))
-      ((= (string.at text at) \)) (Tup (Group acc (pos-at src start) seq.empty (seq.from ns)) (+ at 1)))
+      ((= (string.at text at) \)) (Tup (Group acc (pos-at src start) seq.empty ns) (+ at 1)))
       (else
         (let (((Tup n next) (read-form src text at)))
-          (read-list src text next (seq.append acc (seq.from (List (node.with-notes n (seq.from ns))))) start))))))
+          (read-list src text next (seq.append acc (seq.of (node.with-notes n ns))) start))))))
 
 ;; A char literal: `\` and one character that isn't whitespace, then a delimiter.
 (sig read-char (Fn (Source String Int) (Tup Node Int)))
@@ -275,7 +275,7 @@
 (defn escape (src text pos)
   (let ((c (if (< (+ pos 1) (string.len text)) (char-text text (+ pos 1)) "")))
     (cond
-      ((contains c (List "\\" "/" "\"")) (Tup c (+ pos 2)))
+      ((seq.contains c (seq.of "\\" "/" "\"")) (Tup c (+ pos 2)))
       ((= c "b") (Tup "\b" (+ pos 2)))
       ((= c "f") (Tup "\f" (+ pos 2)))
       ((= c "n") (Tup "\n" (+ pos 2)))

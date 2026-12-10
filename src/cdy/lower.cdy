@@ -7,34 +7,35 @@
 
 (import form)
 (import core)
+(import seq (Seq))
 
 ;; A definition's `module` and `name` are its Top's (core.cdy).
 (deft Stmt
-  (SRecord ((module String) (name String) (tvars (List String)) (fields (List (Tup String CType)))))
-  (SSum ((module String) (name String) (tvars (List String)) (variants (List Variant))))
+  (SRecord ((module String) (name String) (tvars (Seq String)) (fields (Seq (Tup String CType)))))
+  (SSum ((module String) (name String) (tvars (Seq String)) (variants (Seq Variant))))
   ;; `subject` is evaluated once, into `temp` (a Temp). `default` is empty, or the else
   ;; clause's statements.
-  (SMatch ((temp Expr) (subject Expr) (cases (List Case)) (default (List (List Stmt)))))
+  (SMatch ((temp Expr) (subject Expr) (cases (Seq Case)) (default (Seq (Seq Stmt)))))
   (SAssign ((target Expr) (val Expr)))
   (SDefAssign ((module String) (name String) (val Expr) (t CType)))
   (SExpr ((expr Expr)))
   (SReturn ((val Expr)))
-  (SIf ((test Expr) (then (List Stmt)) (other (List Stmt))))
-  (SFunc ((module String) (name String) (params (List Expr)) (body (List Stmt)) (t CType)))
+  (SIf ((test Expr) (then (Seq Stmt)) (other (Seq Stmt))))
+  (SFunc ((module String) (name String) (params (Seq Expr)) (body (Seq Stmt)) (t CType)))
   ;; A fn whose body needs statements, as a function nested in the enclosing one (a nested
   ;; Python def), named by a Temp, with its fn's type.
-  (SLocalFunc ((target Expr) (params (List Expr)) (body (List Stmt)) (t CType)))
+  (SLocalFunc ((target Expr) (params (Seq Expr)) (body (Seq Stmt)) (t CType)))
   ;; A self tail call as a loop: `while True:`, the parameters rebound all at once, then
   ;; `continue`.
-  (SLoop ((body (List Stmt))))
-  (SRebind ((targets (List Expr)) (vals (List Expr))))
+  (SLoop ((body (Seq Stmt))))
+  (SRebind ((targets (Seq Expr)) (vals (Seq Expr))))
   (SContinue))
 
 ;; A match's case: a clause's pattern (core.cdy, Pat) and its body's statements.
-(deft Case ((pat Pat) (body (List Stmt))))
+(deft Case ((pat Pat) (body (Seq Stmt))))
 
 ;; An expression lowered in value mode: statements to run first, the value, the next Temp id.
-(deft Low ((stmts (List Stmt)) (expr Expr) (n Int)))
+(deft Low ((stmts (Seq Stmt)) (expr Expr) (n Int)))
 
 ;; Whether an expression can be evaluated later, out of order, with the same result.
 (sig is-simple (Fn (Expr) Bool))
@@ -55,30 +56,30 @@
   (match e
     ((Call callee args _ _)
       (match callee
-        ((Lambda params _ _ _) (= (len params) (len args)))
+        ((Lambda params _ _ _) (= (seq.len params) (seq.len args)))
         (else false)))
     (else false)))
 
 ;; The assignments for an applied Lambda's parameters, and its body.
-(sig bind-applied (Fn (Expr Int) (Tup (List Stmt) Expr Int)))
+(sig bind-applied (Fn (Expr Int) (Tup (Seq Stmt) Expr Int)))
 (defn bind-applied (e n)
   (match e
     ((Call callee args _ _)
       (match callee
         ((Lambda params body _ _)
           (let (((Tup stmts vals n1) (value-seq args n)))
-            (Tup (++ stmts (assigns params vals empty-list)) body n1)))
+            (Tup (seq.append stmts (assigns params vals seq.empty)) body n1)))
         (else (fail "internal error: lower: not an applied fn"))))
     (else (fail "internal error: lower: not an applied fn"))))
 
-(sig assigns (Fn ((List Expr) (List Expr) (List Stmt)) (List Stmt)))
+(sig assigns (Fn ((Seq Expr) (Seq Expr) (Seq Stmt)) (Seq Stmt)))
 (defn assigns (targets vals acc)
-  (if (= (len targets) 0)
+  (if (= (seq.len targets) 0)
     acc
     (assigns
-      (rest targets)
-      (rest vals)
-      (++ acc (List (SAssign (at targets 0) (at vals 0)))))))
+      (seq.drop 1 targets)
+      (seq.drop 1 vals)
+      (seq.append acc (seq.of (SAssign (seq.at targets 0) (seq.at vals 0)))))))
 
 ;; --- value mode ---
 
@@ -87,7 +88,7 @@
   (if (is-applied e)
     (let (((Tup stmts body n1) (bind-applied e n))
           (low (value body n1)))
-      (Low (++ stmts (get low stmts)) (get low expr) (get low n)))
+      (Low (seq.append stmts (get low stmts)) (get low expr) (get low n)))
     (match e
       ((Call callee args pos ty) (value-call callee args pos ty n))
       ((If test then other pos ty) (value-if test then other pos ty n))
@@ -104,18 +105,18 @@
         (let ((low (value obj n)))
           (Low (get low stmts) (Field (get low expr) field pos ty) (get low n))))
       ((Assoc obj fields pos ty)
-        (let (((Tup stmts vals n1) (value-seq (++ (List obj) (field-vals fields)) n)))
-          (Low stmts (Assoc (at vals 0) (refill fields (rest vals) empty-list) pos ty) n1)))
+        (let (((Tup stmts vals n1) (value-seq (seq.append (seq.of obj) (field-vals fields)) n)))
+          (Low stmts (Assoc (seq.at vals 0) (refill fields (seq.drop 1 vals) seq.empty) pos ty) n1)))
       ;; the's type is the checker's: its expression is all that is left.
       ((The _ x _ _) (value x n))
       ((MatchE _ _ _ _ ty)
         (let ((tmp (Temp n ty))
               ((Tup stmts n1) (lower-match e "value" tmp (+ n 1))))
           (Low stmts tmp n1)))
-      (else (Low empty-list e n)))))
+      (else (Low seq.empty e n)))))
 
 ;; match as an SMatch, each clause's body lowered in `mode` ("value" assigns `tmp`).
-(sig lower-match (Fn (Expr String Expr Int) (Tup (List Stmt) Int)))
+(sig lower-match (Fn (Expr String Expr Int) (Tup (Seq Stmt) Int)))
 (defn lower-match (e mode tmp n)
   (match e
     ((MatchE subject clauses default _ _)
@@ -123,21 +124,21 @@
             (temp (Temp (get low n) ANY))
             ((Tup cases n2) (lower-cases clauses mode tmp (+ (get low n) 1)))
             ((Tup default-stmts n3) (lower-default default mode tmp n2)))
-        (Tup (++ (get low stmts) (List (SMatch temp (get low expr) cases default-stmts))) n3)))
+        (Tup (seq.append (get low stmts) (seq.of (SMatch temp (get low expr) cases default-stmts))) n3)))
     (else (fail "internal error: lower: not a match"))))
 
 ;; The else clause's statements: none, or one list.
-(sig lower-default (Fn ((List Expr) String Expr Int) (Tup (List (List Stmt)) Int)))
+(sig lower-default (Fn ((Seq Expr) String Expr Int) (Tup (Seq (Seq Stmt)) Int)))
 (defn lower-default (default mode tmp n)
-  (if (= (len default) 0)
-    (Tup empty-list n)
-    (let (((Tup stmts n1) (lower-body (at default 0) mode tmp n)))
-      (Tup (List stmts) n1))))
+  (if (= (seq.len default) 0)
+    (Tup seq.empty n)
+    (let (((Tup stmts n1) (lower-body (seq.at default 0) mode tmp n)))
+      (Tup (seq.of stmts) n1))))
 
-(sig lower-cases (Fn ((List Clause) String Expr Int) (Tup (List Case) Int)))
+(sig lower-cases (Fn ((Seq Clause) String Expr Int) (Tup (Seq Case) Int)))
 (defn lower-cases (clauses mode tmp n)
   (let (((Tup n1 cases)
-          (map-acc
+          (seq.map-acc
             (fn (k clause)
               (let (((Tup body k1) (lower-body (get clause body) mode tmp k)))
                 (Tup k1 (Case (get clause pat) body))))
@@ -145,42 +146,42 @@
             clauses)))
     (Tup cases n1)))
 
-(sig lower-body (Fn (Expr String Expr Int) (Tup (List Stmt) Int)))
+(sig lower-body (Fn (Expr String Expr Int) (Tup (Seq Stmt) Int)))
 (defn lower-body (e mode tmp n)
   (cond
     ((= mode "tail") (tail e n))
     ((= mode "effect") (effect e n))
     (else
       (let ((low (value e n)))
-        (Tup (++ (get low stmts) (List (SAssign tmp (get low expr)))) (get low n))))))
+        (Tup (seq.append (get low stmts) (seq.of (SAssign tmp (get low expr)))) (get low n))))))
 
 ;; fn: a lambda if its body is one expression, otherwise a nested function (SLocalFunc: a
 ;; nested Python def; Candy has no nested def or defn).
-(sig value-fn (Fn ((List Expr) Expr Pos CType Int) Low))
+(sig value-fn (Fn ((Seq Expr) Expr Pos CType Int) Low))
 (defn value-fn (params body pos ty n)
   (let (((Tup stmts n1) (tail body n)))
-    (match (if (= (len stmts) 1) (at stmts 0) (SExpr NIL))
-      ((SReturn result) (Low empty-list (Lambda params result pos ty) n1))
+    (match (if (= (seq.len stmts) 1) (seq.at stmts 0) (SExpr NIL))
+      ((SReturn result) (Low seq.empty (Lambda params result pos ty) n1))
       (else
-        (Low (List (SLocalFunc (Temp n1 ty) params stmts ty)) (Temp n1 ty) (+ n1 1))))))
+        (Low (seq.of (SLocalFunc (Temp n1 ty) params stmts ty)) (Temp n1 ty) (+ n1 1))))))
 
-(sig field-vals (Fn ((List (Tup String Expr))) (List Expr)))
+(sig field-vals (Fn ((Seq (Tup String Expr))) (Seq Expr)))
 (defn field-vals (fields)
-  (map (fn (field) (let (((Tup _ v) field)) v)) fields))
+  (seq.map (fn (field) (let (((Tup _ v) field)) v)) fields))
 
-(sig refill (Fn ((List (Tup String Expr)) (List Expr) (List (Tup String Expr))) (List (Tup String Expr))))
+(sig refill (Fn ((Seq (Tup String Expr)) (Seq Expr) (Seq (Tup String Expr))) (Seq (Tup String Expr))))
 (defn refill (fields vals acc)
-  (if (= (len fields) 0)
+  (if (= (seq.len fields) 0)
     acc
-    (let (((Tup f _) (at fields 0)))
-      (refill (rest fields) (rest vals) (++ acc (List (Tup f (at vals 0))))))))
+    (let (((Tup f _) (seq.at fields 0)))
+      (refill (seq.drop 1 fields) (seq.drop 1 vals) (seq.append acc (seq.of (Tup f (seq.at vals 0))))))))
 
-(sig value-call (Fn (Expr (List Expr) Pos CType Int) Low))
+(sig value-call (Fn (Expr (Seq Expr) Pos CType Int) Low))
 (defn value-call (callee args pos ty n)
-  (if (contains (prim-name callee) (List "and" "or"))
+  (if (seq.contains (prim-name callee) (seq.of "and" "or"))
     (value-boolop callee args pos ty n)
-    (let (((Tup stmts items n1) (value-seq (++ (List callee) args) n)))
-      (Low stmts (Call (at items 0) (rest items) pos ty) n1))))
+    (let (((Tup stmts items n1) (value-seq (seq.append (seq.of callee) args) n)))
+      (Low stmts (Call (seq.at items 0) (seq.drop 1 items) pos ty) n1))))
 
 (sig prim-name (Fn (Expr) String))
 (defn prim-name (e)
@@ -191,71 +192,69 @@
 ;; `and`/`or` (typed `ty`): one Call, unless a later argument needs statements. They short-circuit, so
 ;; those statements can't run first: (and a b) becomes t = a; if t: t = b, and `or` tests
 ;; (not t).
-(sig value-boolop (Fn (Expr (List Expr) Pos CType Int) Low))
+(sig value-boolop (Fn (Expr (Seq Expr) Pos CType Int) Low))
 (defn value-boolop (op args pos ty n)
   (let (((Tup lows n1) (low-all args n))
-        (first (at lows 0))
-        (later (rest lows)))
+        (first (seq.at lows 0))
+        (later (seq.drop 1 lows)))
     (if (has-stmts later)
       (let ((tmp (Temp n1 ty)))
         (Low
-          (++ (get first stmts)
-             (List (SAssign tmp (get first expr)))
-             (List (guard op tmp (guarded op later tmp))))
+          (seq.append (seq.append (get first stmts) (seq.of (SAssign tmp (get first expr)))) (seq.of (guard op tmp (guarded op later tmp))))
           tmp
           (+ n1 1)))
       (Low (get first stmts) (Call op (low-exprs lows) pos ty) n1))))
 
 ;; The rest of `and`/`or`: each argument's statements, then its value into `tmp`, and the
 ;; ones after it only if that didn't decide the result.
-(sig guarded (Fn (Expr (List Low) Expr) (List Stmt)))
+(sig guarded (Fn (Expr (Seq Low) Expr) (Seq Stmt)))
 (defn guarded (op lows tmp)
-  (let ((low (at lows 0))
-        (assign (++ (get low stmts) (List (SAssign tmp (get low expr))))))
-    (if (= (len lows) 1)
+  (let ((low (seq.at lows 0))
+        (assign (seq.append (get low stmts) (seq.of (SAssign tmp (get low expr))))))
+    (if (= (seq.len lows) 1)
       assign
-      (++ assign (List (guard op tmp (guarded op (rest lows) tmp)))))))
+      (seq.append assign (seq.of (guard op tmp (guarded op (seq.drop 1 lows) tmp)))))))
 
-(sig guard (Fn (Expr Expr (List Stmt)) Stmt))
+(sig guard (Fn (Expr Expr (Seq Stmt)) Stmt))
 (defn guard (op tmp body)
-  (SIf (if (= (prim-name op) "and") tmp (Call (Prim "not" NOWHERE ANY) (List tmp) NOWHERE ANY)) body empty-list))
+  (SIf (if (= (prim-name op) "and") tmp (Call (Prim "not" NOWHERE ANY) (seq.of tmp) NOWHERE ANY)) body seq.empty))
 
-(sig low-exprs (Fn ((List Low)) (List Expr)))
+(sig low-exprs (Fn ((Seq Low)) (Seq Expr)))
 (defn low-exprs (lows)
-  (map (fn (low) (get low expr)) lows))
+  (seq.map (fn (low) (get low expr)) lows))
 
 ;; Each expression in value mode, keeping left-to-right order: an earlier value that isn't
 ;; simple goes in a Temp if a later one needs statements.
-(sig value-seq (Fn ((List Expr) Int) (Tup (List Stmt) (List Expr) Int)))
+(sig value-seq (Fn ((Seq Expr) Int) (Tup (Seq Stmt) (Seq Expr) Int)))
 (defn value-seq (exprs n)
   (let (((Tup lows n1) (low-all exprs n)))
-    (seq-build lows n1 empty-list empty-list)))
+    (seq-build lows n1 seq.empty seq.empty)))
 
-(sig low-all (Fn ((List Expr) Int) (Tup (List Low) Int)))
+(sig low-all (Fn ((Seq Expr) Int) (Tup (Seq Low) Int)))
 (defn low-all (exprs n)
-  (let (((Tup n1 lows) (map-acc (fn (k e) (let ((low (value e k))) (Tup (get low n) low))) n exprs)))
+  (let (((Tup n1 lows) (seq.map-acc (fn (k e) (let ((low (value e k))) (Tup (get low n) low))) n exprs)))
     (Tup lows n1)))
 
-(sig has-stmts (Fn ((List Low)) Bool))
+(sig has-stmts (Fn ((Seq Low)) Bool))
 (defn has-stmts (lows)
   (cond
-    ((= (len lows) 0) false)
-    ((> (len (get (at lows 0) stmts)) 0) true)
-    (else (has-stmts (rest lows)))))
+    ((= (seq.len lows) 0) false)
+    ((> (seq.len (get (seq.at lows 0) stmts)) 0) true)
+    (else (has-stmts (seq.drop 1 lows)))))
 
-(sig seq-build (Fn ((List Low) Int (List Stmt) (List Expr)) (Tup (List Stmt) (List Expr) Int)))
+(sig seq-build (Fn ((Seq Low) Int (Seq Stmt) (Seq Expr)) (Tup (Seq Stmt) (Seq Expr) Int)))
 (defn seq-build (lows n stmts out)
-  (if (= (len lows) 0)
+  (if (= (seq.len lows) 0)
     (Tup stmts out n)
-    (let ((low (at lows 0))
-          (later (rest lows)))
+    (let ((low (seq.at lows 0))
+          (later (seq.drop 1 lows)))
       (if (and (has-stmts later) (not (is-simple (get low expr))))
         (seq-build
           later
           (+ n 1)
-          (++ stmts (get low stmts) (List (SAssign (Temp n (get (get low expr) t)) (get low expr))))
-          (++ out (List (Temp n (get (get low expr) t)))))
-        (seq-build later n (++ stmts (get low stmts)) (++ out (List (get low expr))))))))
+          (seq.append (seq.append stmts (get low stmts)) (seq.of (SAssign (Temp n (get (get low expr) t)) (get low expr))))
+          (seq.append out (seq.of (Temp n (get (get low expr) t)))))
+        (seq-build later n (seq.append stmts (get low stmts)) (seq.append out (seq.of (get low expr))))))))
 
 (sig value-if (Fn (Expr Expr Expr Pos CType Int) Low))
 (defn value-if (test then other pos ty n)
@@ -263,113 +262,111 @@
         (a (value then (get t n)))
         (b (value other (get a n))))
     (cond
-      ((and (= (len (get a stmts)) 0) (= (len (get b stmts)) 0))
+      ((and (= (seq.len (get a stmts)) 0) (= (seq.len (get b stmts)) 0))
         (Low (get t stmts) (If (get t expr) (get a expr) (get b expr) pos ty) (get b n)))
       ;; The else is itself an if that assigns its Temp (as from a cond's next clause): this
       ;; if assigns the same Temp, so the else holds just that if, which emits as an elif.
       ((is-if-into (get b stmts) (get b expr))
         (let ((tmp (get b expr)))
           (Low
-            (++ (get t stmts)
-               (List
+            (seq.append (get t stmts) (seq.of
                  (SIf
                    (get t expr)
-                   (++ (get a stmts) (List (SAssign tmp (get a expr))))
+                   (seq.append (get a stmts) (seq.of (SAssign tmp (get a expr))))
                    (get b stmts))))
             tmp
             (get b n))))
       (else
         (let ((tmp (Temp (get b n) ty)))
           (Low
-            (++ (get t stmts)
-               (List
+            (seq.append (get t stmts) (seq.of
                  (SIf
                    (get t expr)
-                   (++ (get a stmts) (List (SAssign tmp (get a expr))))
-                   (++ (get b stmts) (List (SAssign tmp (get b expr)))))))
+                   (seq.append (get a stmts) (seq.of (SAssign tmp (get a expr))))
+                   (seq.append (get b stmts) (seq.of (SAssign tmp (get b expr)))))))
             tmp
             (+ (get b n) 1)))))))
 
 ;; Whether `stmts` and `e` are what value-if makes when it needs statements: one SIf, and
 ;; the Temp it assigns in every branch. (Nothing else lowers to just an SIf and a Temp: a
 ;; match makes an SMatch, and and/or an SAssign first.)
-(sig is-if-into (Fn ((List Stmt) Expr) Bool))
+(sig is-if-into (Fn ((Seq Stmt) Expr) Bool))
 (defn is-if-into (stmts e)
-  (and (= (len stmts) 1)
-       (match (at stmts 0)
+  (and (= (seq.len stmts) 1)
+       (match (seq.at stmts 0)
          ((SIf _ _ _) true)
          (else false))
        (match e
          ((Temp _ _) true)
          (else false))))
 
-(sig all-but-last (Fn ((List Expr)) (List Expr)))
-(defn all-but-last (exprs) (slice exprs 0 (- (len exprs) 1)))
+(sig all-but-last (Fn ((Seq Expr)) (Seq Expr)))
+(defn all-but-last (exprs) (seq.slice exprs 0 (- (seq.len exprs) 1)))
 
-(sig last-of (Fn ((List Expr)) Expr))
-(defn last-of (exprs) (at exprs (- (len exprs) 1)))
+(sig last-of (Fn ((Seq Expr)) Expr))
+(defn last-of (exprs) (seq.at exprs (- (seq.len exprs) 1)))
 
-(sig value-do (Fn ((List Expr) Int) Low))
+(sig value-do (Fn ((Seq Expr) Int) Low))
 (defn value-do (body n)
   (let (((Tup stmts n1) (effect-all (all-but-last body) n))
         (low (value (last-of body) n1)))
-    (Low (++ stmts (get low stmts)) (get low expr) (get low n))))
+    (Low (seq.append stmts (get low stmts)) (get low expr) (get low n))))
 
 ;; --- tail and effect modes ---
 
-(sig tail (Fn (Expr Int) (Tup (List Stmt) Int)))
+(sig tail (Fn (Expr Int) (Tup (Seq Stmt) Int)))
 (defn tail (e n)
   (if (is-applied e)
     (let (((Tup stmts body n1) (bind-applied e n))
           ((Tup more n2) (tail body n1)))
-      (Tup (++ stmts more) n2))
+      (Tup (seq.append stmts more) n2))
     (tail-plain e n)))
 
-(sig tail-plain (Fn (Expr Int) (Tup (List Stmt) Int)))
+(sig tail-plain (Fn (Expr Int) (Tup (Seq Stmt) Int)))
 (defn tail-plain (e n)
   (match e
     ((If test then other _ _)
       (let ((t (value test n))
             ((Tup a n1) (tail then (get t n)))
             ((Tup b n2) (tail other n1)))
-        (Tup (++ (get t stmts) (List (SIf (get t expr) a b))) n2)))
+        (Tup (seq.append (get t stmts) (seq.of (SIf (get t expr) a b))) n2)))
     ((Do body _ _)
       (let (((Tup stmts n1) (effect-all (all-but-last body) n))
             ((Tup last n2) (tail (last-of body) n1)))
-        (Tup (++ stmts last) n2)))
+        (Tup (seq.append stmts last) n2)))
     ((MatchE _ _ _ _ _) (lower-match e "tail" NIL n))
     (else
       (let ((low (value e n)))
-        (Tup (++ (get low stmts) (List (SReturn (get low expr)))) (get low n))))))
+        (Tup (seq.append (get low stmts) (seq.of (SReturn (get low expr)))) (get low n))))))
 
-(sig effect (Fn (Expr Int) (Tup (List Stmt) Int)))
+(sig effect (Fn (Expr Int) (Tup (Seq Stmt) Int)))
 (defn effect (e n)
   (if (is-applied e)
     (let (((Tup stmts body n1) (bind-applied e n))
           ((Tup more n2) (effect body n1)))
-      (Tup (++ stmts more) n2))
+      (Tup (seq.append stmts more) n2))
     (effect-plain e n)))
 
-(sig effect-plain (Fn (Expr Int) (Tup (List Stmt) Int)))
+(sig effect-plain (Fn (Expr Int) (Tup (Seq Stmt) Int)))
 (defn effect-plain (e n)
   (match e
     ((If test then other _ _)
       (let ((t (value test n))
             ((Tup a n1) (effect then (get t n)))
             ((Tup b n2) (effect other n1)))
-        (Tup (++ (get t stmts) (List (SIf (get t expr) a b))) n2)))
+        (Tup (seq.append (get t stmts) (seq.of (SIf (get t expr) a b))) n2)))
     ((Do body _ _) (effect-all body n))
     ((MatchE _ _ _ _ _) (lower-match e "effect" NIL n))
     (else
       (if (is-simple e)
-        (Tup empty-list n)
+        (Tup seq.empty n)
         (let ((low (value e n)))
-          (Tup (++ (get low stmts) (List (SExpr (get low expr)))) (get low n)))))))
+          (Tup (seq.append (get low stmts) (seq.of (SExpr (get low expr)))) (get low n)))))))
 
-(sig effect-all (Fn ((List Expr) Int) (Tup (List Stmt) Int)))
+(sig effect-all (Fn ((Seq Expr) Int) (Tup (Seq Stmt) Int)))
 (defn effect-all (exprs n)
-  (let (((Tup n1 parts) (map-acc (fn (k e) (let (((Tup stmts k1) (effect e k))) (Tup k1 stmts))) n exprs)))
-    (Tup (concat parts) n1)))
+  (let (((Tup n1 parts) (seq.map-acc (fn (k e) (let (((Tup stmts k1) (effect e k))) (Tup k1 stmts))) n exprs)))
+    (Tup (seq.concat parts) n1)))
 
 ;; --- top level ---
 
@@ -383,18 +380,18 @@
         (else false)))
     (else false)))
 
-(sig lower-top (Fn (Top Int) (Tup (List Stmt) Int)))
+(sig lower-top (Fn (Top Int) (Tup (Seq Stmt) Int)))
 (defn lower-top (top n)
   (match top
-    ((TDeft m name tvars fields) (Tup (List (SRecord m name tvars fields)) n))
-    ((TDeftSum m name tvars variants) (Tup (List (SSum m name tvars variants)) n))
+    ((TDeft m name tvars fields) (Tup (seq.of (SRecord m name tvars fields)) n))
+    ((TDeftSum m name tvars variants) (Tup (seq.of (SSum m name tvars variants)) n))
     ((TDef m name init t _)
       (let ((low (value init n)))
-        (Tup (++ (get low stmts) (List (SDefAssign m name (get low expr) t))) (get low n))))
+        (Tup (seq.append (get low stmts) (seq.of (SDefAssign m name (get low expr) t))) (get low n))))
     ((TDefn m name params body t _)
       (let (((Tup stmts n1) (if (returns-unit t) (effect body n) (tail body n))))
         (Tup
-          (List
+          (seq.of
             ;; A variadic defn's self call would rebind its rest parameter from a list.
             (SFunc m name params (if (is-variadic t) stmts (loop-tail-calls (global-key m name) params stmts (returns-unit t))) t))
           n1)))
@@ -402,8 +399,8 @@
     ;; An interface, instance or where: plain Core once elaborate is (interfaces step 3).
     (else (Tup NO_STMTS n))))
 
-(sig NO_STMTS (List Stmt))
-(def NO_STMTS empty-list)
+(sig NO_STMTS (Seq Stmt))
+(def NO_STMTS seq.empty)
 
 ;; --- self tail calls ---
 
@@ -411,65 +408,65 @@
 ;; global-key). A function that makes
 ;; a closure is left alone: the closure would see the loop's later values. A Unit function
 ;; can fall off the end of its body, so its loop ends with a return.
-(sig loop-tail-calls (Fn (String (List Expr) (List Stmt) Bool) (List Stmt)))
+(sig loop-tail-calls (Fn (String (Seq Expr) (Seq Stmt) Bool) (Seq Stmt)))
 (defn loop-tail-calls (name params body unit)
   (if (stmts-have-closure body)
     body
     (let ((looped (retail-all body name params)))
       (if (= looped body)
         body
-        (List (SLoop (if unit (++ looped (List (SReturn NIL))) looped)))))))
+        (seq.of (SLoop (if unit (seq.append looped (seq.of (SReturn NIL))) looped)))))))
 
-(sig retail-all (Fn ((List Stmt) String (List Expr)) (List Stmt)))
+(sig retail-all (Fn ((Seq Stmt) String (Seq Expr)) (Seq Stmt)))
 (defn retail-all (stmts name params)
-  (if (= (len stmts) 0)
+  (if (= (seq.len stmts) 0)
     stmts
-    (++ (slice stmts 0 (- (len stmts) 1)) (retail (at stmts (- (len stmts) 1)) name params))))
+    (seq.append (seq.slice stmts 0 (- (seq.len stmts) 1)) (retail (seq.at stmts (- (seq.len stmts) 1)) name params))))
 
 ;; A statement with its tail-position self calls replaced by jumps.
-(sig retail (Fn (Stmt String (List Expr)) (List Stmt)))
+(sig retail (Fn (Stmt String (Seq Expr)) (Seq Stmt)))
 (defn retail (s name params)
   (match s
-    ((SReturn val) (if (is-self-call val name params) (jump params (call-args val)) (List s)))
-    ((SExpr e) (if (is-self-call e name params) (jump params (call-args e)) (List s)))
+    ((SReturn val) (if (is-self-call val name params) (jump params (call-args val)) (seq.of s)))
+    ((SExpr e) (if (is-self-call e name params) (jump params (call-args e)) (seq.of s)))
     ((SIf test then other)
-      (List (SIf test (retail-all then name params) (retail-all other name params))))
+      (seq.of (SIf test (retail-all then name params) (retail-all other name params))))
     ((SMatch temp subject cases default)
-      (List
+      (seq.of
         (SMatch temp subject (retail-cases cases name params) (retail-lists default name params))))
-    (else (List s))))
+    (else (seq.of s))))
 
-(sig retail-cases (Fn ((List Case) String (List Expr)) (List Case)))
+(sig retail-cases (Fn ((Seq Case) String (Seq Expr)) (Seq Case)))
 (defn retail-cases (cases name params)
-  (map (fn (c) (assoc c body (retail-all (get c body) name params))) cases))
+  (seq.map (fn (c) (assoc c body (retail-all (get c body) name params))) cases))
 
-(sig retail-lists (Fn ((List (List Stmt)) String (List Expr)) (List (List Stmt))))
+(sig retail-lists (Fn ((Seq (Seq Stmt)) String (Seq Expr)) (Seq (Seq Stmt))))
 (defn retail-lists (lists name params)
-  (map (fn (stmts) (retail-all stmts name params)) lists))
+  (seq.map (fn (stmts) (retail-all stmts name params)) lists))
 
-(sig is-self-call (Fn (Expr String (List Expr)) Bool))
+(sig is-self-call (Fn (Expr String (Seq Expr)) Bool))
 (defn is-self-call (e name params)
   (match e
     ((Call callee args _ _)
       (match callee
-        ((Global m g _ _) (and (= (global-key m g) name) (= (len args) (len params))))
+        ((Global m g _ _) (and (= (global-key m g) name) (= (seq.len args) (seq.len params))))
         (else false)))
     (else false)))
 
-(sig call-args (Fn (Expr) (List Expr)))
+(sig call-args (Fn (Expr) (Seq Expr)))
 (defn call-args (e)
   (match e
     ((Call _ args _ _) args)
-    (else empty-list)))
+    (else seq.empty)))
 
 ;; Instead of calling the function again: new values for the parameters that change, then
 ;; go round.
-(sig jump (Fn ((List Expr) (List Expr)) (List Stmt)))
+(sig jump (Fn ((Seq Expr) (Seq Expr)) (Seq Stmt)))
 (defn jump (params args)
-  (let (((Tup targets vals) (changed params args empty-list empty-list)))
-    (if (= (len targets) 0)
-      (List SContinue)
-      (++ (List (SRebind targets vals)) (List SContinue)))))
+  (let (((Tup targets vals) (changed params args seq.empty seq.empty)))
+    (if (= (seq.len targets) 0)
+      (seq.of SContinue)
+      (seq.append (seq.of (SRebind targets vals)) (seq.of SContinue)))))
 
 ;; Whether `e` is the local `param` (a Local), wherever each is.
 (sig same-local (Fn (Expr Expr) Bool))
@@ -481,26 +478,26 @@
         (else false)))
     (else false)))
 
-(sig changed (Fn ((List Expr) (List Expr) (List Expr) (List Expr)) (Tup (List Expr) (List Expr))))
+(sig changed (Fn ((Seq Expr) (Seq Expr) (Seq Expr) (Seq Expr)) (Tup (Seq Expr) (Seq Expr))))
 (defn changed (params args targets vals)
   (cond
-    ((= (len params) 0) (Tup targets vals))
-    ((same-local (at params 0) (at args 0))
-      (changed (rest params) (rest args) targets vals))
+    ((= (seq.len params) 0) (Tup targets vals))
+    ((same-local (seq.at params 0) (seq.at args 0))
+      (changed (seq.drop 1 params) (seq.drop 1 args) targets vals))
     (else
       (changed
-        (rest params)
-        (rest args)
-        (++ targets (List (at params 0)))
-        (++ vals (List (at args 0)))))))
+        (seq.drop 1 params)
+        (seq.drop 1 args)
+        (seq.append targets (seq.of (seq.at params 0)))
+        (seq.append vals (seq.of (seq.at args 0)))))))
 
 ;; Whether statements make a function (a nested Python def, or a lambda in any expression).
-(sig stmts-have-closure (Fn ((List Stmt)) Bool))
+(sig stmts-have-closure (Fn ((Seq Stmt)) Bool))
 (defn stmts-have-closure (stmts)
   (cond
-    ((= (len stmts) 0) false)
-    ((stmt-has-closure (at stmts 0)) true)
-    (else (stmts-have-closure (rest stmts)))))
+    ((= (seq.len stmts) 0) false)
+    ((stmt-has-closure (seq.at stmts 0)) true)
+    (else (stmts-have-closure (seq.drop 1 stmts)))))
 
 (sig stmt-has-closure (Fn (Stmt) Bool))
 (defn stmt-has-closure (s)
@@ -518,26 +515,26 @@
     ((SRebind _ vals) (any-lambda vals))
     (else false)))
 
-(sig cases-have-closure (Fn ((List Case)) Bool))
+(sig cases-have-closure (Fn ((Seq Case)) Bool))
 (defn cases-have-closure (cases)
   (cond
-    ((= (len cases) 0) false)
-    ((stmts-have-closure (get (at cases 0) body)) true)
-    (else (cases-have-closure (rest cases)))))
+    ((= (seq.len cases) 0) false)
+    ((stmts-have-closure (get (seq.at cases 0) body)) true)
+    (else (cases-have-closure (seq.drop 1 cases)))))
 
-(sig lists-have-closure (Fn ((List (List Stmt))) Bool))
+(sig lists-have-closure (Fn ((Seq (Seq Stmt))) Bool))
 (defn lists-have-closure (lists)
   (cond
-    ((= (len lists) 0) false)
-    ((stmts-have-closure (at lists 0)) true)
-    (else (lists-have-closure (rest lists)))))
+    ((= (seq.len lists) 0) false)
+    ((stmts-have-closure (seq.at lists 0)) true)
+    (else (lists-have-closure (seq.drop 1 lists)))))
 
-(sig any-lambda (Fn ((List Expr)) Bool))
+(sig any-lambda (Fn ((Seq Expr)) Bool))
 (defn any-lambda (exprs)
   (cond
-    ((= (len exprs) 0) false)
-    ((has-lambda (at exprs 0)) true)
-    (else (any-lambda (rest exprs)))))
+    ((= (seq.len exprs) 0) false)
+    ((has-lambda (seq.at exprs 0)) true)
+    (else (any-lambda (seq.drop 1 exprs)))))
 
 (sig has-lambda (Fn (Expr) Bool))
 (defn has-lambda (e)
@@ -554,7 +551,7 @@
     ((The _ x _ _) (has-lambda x))
     (else false)))
 
-(sig lower-program (Fn ((List Top) Int) (List Stmt)))
+(sig lower-program (Fn ((Seq Top) Int) (Seq Stmt)))
 (defn lower-program (tops n)
-  (let (((Tup last parts) (map-acc (fn (k top) (let (((Tup stmts k1) (lower-top top k))) (Tup k1 stmts))) n tops)))
-    (concat parts)))
+  (let (((Tup last parts) (seq.map-acc (fn (k top) (let (((Tup stmts k1) (lower-top top k))) (Tup k1 stmts))) n tops)))
+    (seq.concat parts)))

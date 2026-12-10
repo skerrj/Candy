@@ -1,7 +1,8 @@
 # Build Your Own Translator (epic HLD)
 
 **Status: accepted (2026-12-06), its questions answered by the owner ("Questions");
-branch 1, the kernel's tree, done (2026-12-07); branch 2, the data structures, next.
+branch 1, the kernel's tree, done (2026-12-07); branch 2, the data structures, done
+(2026-12-09); branch 3, the syntax language, next.
 An epic: its steps are branches, each with an HLD of its own; this one sets their order
 and scope, triages the backlog into them, and says when the epic is done.** Written
 after tag `translator-depth`, before the Rust epic. From the owner's idea, [[B269]] (a
@@ -123,6 +124,17 @@ translator (Question 2), so a host runs no interpreter to translate.
    tree's boundary (`doc/hl_rqmt/kernel_tree.md`, "Where `Seq` stops"): Core's lists
    (a call's `Expr`s, patterns, a type's arguments), the shapes (`Syntax`) and the
    tables' lists of names, so that the exit test's second condition holds.
+   *HLD: `kernel_structures.md`* (accepted 2026-12-07, branch `kernel-structures`).
+   *Done (2026-12-09):* `table.cdy`'s `Table`, persistent (on Python a dict up to 8
+   keys, a hash array mapped trie past, `cdy_rt/kernel.py`), every table of the
+   kernel's on it; Core's and the passes' lists on `Seq`, which stays a tuple on Python
+   (a persistent vector a host's choice), and is given `=` by its module, a host type
+   that is data ([[types.host]]). The exit test's second condition is a test
+   (`test_kernel_uses_no_library`), and its third's memory half: a `cond` of 5000
+   clauses in 130 MB, linear (`test_memory_is_linear`), but 2.1 s, not 1 s: the time
+   left is mostly `cond` run on the interpreter and the reader, branches 3 and 4's.
+   The output measured, not changed. Left: [[B308]] (today's interpreter's maps),
+   [[B310]] (the reader's groups).
 3. **The syntax language and rule extensions:** a shape and a pattern on the left, a
    template on the right (Scheme's `syntax-rules`, Rust's `macro_rules!`; [[B257]]'s
    *pattern macros*), each rule compiled into the translator as a function; `cond`,
@@ -187,6 +199,10 @@ Not in its scope; noted for what BYOT makes possible (the owner, 2026-12-06):
   types, on the kernel's tree and positions.
 - **A formatter**, the kernel's tree written back as source, its comments kept.
 - **A REPL**, the interpreter loading a kernel and an extension set.
+- **The kernel's own interpreter** (the owner, 2026-12-08): the kernel will come with
+  an interpreter of its own, on the kernel's structures (`table`, `Seq`), for running
+  programs and a REPL, not for translating (exit test 5 stands). Until then today's
+  interpreter keeps the library's `List` and `Map` ([[B308]]).
 - **A translator packaged:** today one is its directory (`bin/py/`, the library beside
   it); one built from a definition needs a form someone else can build or use.
 - **Versions:** a kernel and extension sets that others depend on are the first thing

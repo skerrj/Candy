@@ -34,6 +34,7 @@ from typing import Any, cast
 
 import pytest
 
+from cdy_rt import kernel
 from cdy_rt.primitives import CandyFail
 from cdy_rt.spelling import SPELLINGS
 from self_host import (
@@ -337,7 +338,7 @@ def nested_calls(depth: int) -> str:
     ("src", "ends"),
     [
         # Each clause an if in the else of the one before: seven frames a clause in analysis.
-        # (Sizes kept small for the tests' time: the checker's maps are copied, B69.)
+        # (Sizes kept small for the tests' time.)
         (
             "(sig f (Fn (Int) Int))\n(defn f (x) (cond "
             + " ".join(f"((= x {i}) {i})" for i in range(1000))
@@ -576,7 +577,7 @@ def test_py_mangle(t1: ModuleType, name: str, py: str) -> None:
 
 def test_py_reserved_is_this_python(t1: ModuleType) -> None:
     live = {*keyword.kwlist, *dir(builtins)}
-    assert set(candy(t1, "py_emit.PY_RESERVED")) == live | {"math", "cdy_rt"}, (
+    assert set(kernel.table_keys(candy(t1, "py_emit.PY_RESERVED"))) == live | {"math", "cdy_rt"}, (
         "py_emit.cdy's PY_RESERVED is Python 3.14's; update it for this Python"
     )
 
@@ -683,7 +684,7 @@ def test_unsolved_types(
     path = tmp_path / "unsolved.cdy"
     path.write_text(UNSOLVED, encoding="utf-8")
     types = {  # a type variable's number depends on what the prelude holds: tN
-        re.sub(r"\bt\d+\b", "tN", candy(t1, "check.show")(n.t, {}))
+        re.sub(r"\bt\d+\b", "tN", candy(t1, "check.show")(n.t, kernel.TABLE_EMPTY))
         for n in typed_core(t1, path)
         if isinstance(n, candy(t1, "core.Local")) and n.name == local
     }
@@ -790,8 +791,8 @@ def test_a_declaration_module_holds_candy(t1_path: Path, tmp_path: Path) -> None
     declared.write_text(
         declared.read_text(encoding="utf-8")
         + '(sig shout (Fn (String) String))\n(defn shout (s) (++ s "!"))\n'
-        + "(import map ())\n"
-        + "(sig spelled (Fn (String) Bool))\n(defn spelled (name) (map.has spellings name))\n",
+        + "(import table ())\n"
+        + "(sig spelled (Fn (String) Bool))\n(defn spelled (name) (table.has spellings name))\n",
         encoding="utf-8",
     )
     source = '(import translator)\n(put (shout "hi") (translator.shout "a") (spelled "len"))'
@@ -828,7 +829,8 @@ def mentions_any(t1: ModuleType, ctype: Any) -> bool:
 def test_no_builtin_is_typed_any(t1: ModuleType) -> None:
     """``Any`` is the escape hatch for a program's code (checking.any, B18): no built-in
     of any declaration module, the translator's too, is typed with it."""
-    declared = dict(t1.expand__library_builtins(None))
+    library = t1.expand__library_builtins(None)  # a table, the kernel's map
+    declared = dict(zip(kernel.table_keys(library), kernel.table_values(library), strict=True))
     typed = {k: b.type_ for k, b in declared.items() if isinstance(b, t1.core__Typed)}
     assert len(typed) > 80
     in_list = t1.core__TCon("system", "List", (t1.core__ANY,))

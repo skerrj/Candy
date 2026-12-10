@@ -1,0 +1,28 @@
+;;; Table: the kernel's map (doc/hl_rqmt/kernel_structures.md; the BYOT epic,
+;;; doc/hl_rqmt/byot.md): the translator's tables, a type apart from the library's Map,
+;;; so that either can change without the other. Persistent: `set` gives a new table
+;;; sharing all but a path with the old one, which stays as it was, so keeping the old
+;;; one costs a path, not a copy. A declaration module, as seq.cdy is: its bodiless sigs
+;;; are built-ins the host gives (spelling.py's `table.` entries; on Python a hash array
+;;; mapped trie, cdy_rt/kernel.py). Only the translator and its tools import it, by
+;;; convention with no names unqualified, `(import table ())`, and write `table.set`. Its
+;;; operations are the map's, named the same. This file is read as it is, so it can't
+;;; use macros, nor import: it names `seq`'s type qualified, `seq.Seq`.
+
+(deft (Table k v))
+
+(sig empty (Table k v))
+;; The value at `key`, which must be in `t`: else a panic, as the map's `at`.
+(sig at (Fn ((Table k v) k) v))
+(sig has (Fn ((Table k v) k) Bool))
+;; `t` with `key`'s value `v`, added or replaced; `t` itself unchanged.
+(sig set (Fn ((Table k v) k v) (Table k v)))
+;; `t` with the value at `key`, which must be in it, replaced by `f` of it.
+(sig update (Fn ((Table k v) k (Fn (v) v)) (Table k v)))
+;; The keys, in the order they were first set.
+(sig keys (Fn ((Table k v)) (seq.Seq k)))
+;; The values, in their keys' order.
+(sig values (Fn ((Table k v)) (seq.Seq v)))
+;; The table of `pairs`, each (Tup key value); a later pair's key wins.
+(sig from (Fn ((seq.Seq (Tup k v))) (Table k v)))
+(sig size (Fn ((Table k v)) Int))

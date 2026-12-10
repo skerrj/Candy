@@ -255,9 +255,18 @@ HostFn)`: a host type (since `interfaces`; before, such a value was typed `Any`,
 checks nothing, [[B49]]). It has no constructor and no fields, so only the module's
 built-ins make one or take one, and a file sees it only if it imports the module
 ([[programs.import]]). Since Candy can't see what's inside, a host value isn't data:
-comparing one with `=` is an error, and so is showing one, in a list too.
+comparing one with `=` is an error, in a list or a record's field too ([[B309]]), and so
+is showing one.
 
-`translator`'s `HostFn` is the one so far. The translator finds its own directory, where
+A host type that is data, whose contents Candy reads through its module's built-ins, may
+be given `=` by its module, with a bodiless `(instance (Equatable (Seq a)))` after its
+`deft`: two of them are equal when their contents are, as two lists are (since
+`kernel-structures`; the translator's `seq.Seq`, `doc/hl_rqmt/kernel_structures.md`). A
+handle such as `HostFn` is given none.
+
+`translator`'s `HostFn` is the one handle so far (the translator's own structures,
+`seq.Seq` and `table.Table`, are host types too, but data). The translator finds its own
+directory, where
 its library is, by asking the host where one of its functions is defined: `(module-dir
 (host-fn sym-name))`. `host-fn` makes a function into a `HostFn`, a handle for the host
 to look at, not a function to call.
@@ -265,6 +274,7 @@ to look at, not a function to call.
 ```candy errors
 (import translator) (put (= (host-fn not) (host-fn not))) => =: a host's value can't be compared, got HostFn
 (import translator) (put (= (List (host-fn not)) empty-list)) => =: a host's value can't be compared, got (List HostFn)
+(import translator) (deft Box ((h HostFn))) (put (= (Box (host-fn not)) (Box (host-fn not)))) => =: a host's value can't be compared, got Box
 (import translator) (put (host-fn not)) => show: a host's value can't be shown, got HostFn
 (import translator) (sig h HostFn) (def h not) => def h: expected HostFn, got (Fn (Bool) Bool)
 (sig h HostFn) (def h 1) => HostFn is declared by translator, which this file doesn't import: (import translator)

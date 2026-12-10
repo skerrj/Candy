@@ -22,6 +22,7 @@
 (import interp_macros)
 (import translator)
 (import map ())
+(import table (Table))
 (import string ())
 (import spec_runner ())
 
@@ -31,13 +32,13 @@
 ;; read-program), the top module last, as one Python module. Each module is analysed on
 ;; its own, seeing what it imports; then their definitions are type-checked (check.cdy),
 ;; lowered and emitted together.
-(sig translate-ready (Fn ((List Ready) (Map String Builtin)) String))
+(sig translate-ready (Fn ((Seq Ready) (Table String Builtin)) String))
 (defn translate-ready (ready builtins)
   (python-of (elaborate (type-check (program-tops ready builtins) builtins)) (top-stem ready)))
 
 ;; The top module's stem, whose names have no prefix.
-(sig top-stem (Fn ((List Ready)) String))
-(defn top-stem (ready) (get (get (at ready (- (len ready) 1)) module) stem))
+(sig top-stem (Fn ((Seq Ready)) String))
+(defn top-stem (ready) (get (get (seq.at ready (- (seq.len ready) 1)) module) stem))
 
 ;; The Expander for a translation: the built-ins read once, the macro world's base analysed
 ;; once, and the prelude's macros loaded once, for every module ([[B66]], [[B62]]). Made
@@ -45,7 +46,7 @@
 ;; translation's names come from its program alone, not from the translations before it
 ;; (macros.gensym, *lasting*): once, not at each load of macro code, since a module's
 ;; loads can come between its expansions.
-(sig expander (Fn ((Map String Builtin)) Expander))
+(sig expander (Fn ((Table String Builtin)) Expander))
 (defn expander (builtins)
   (do
     (restart-fresh-names nil)
@@ -57,36 +58,36 @@
 ;; What every macro program has, made once per translation (macro-base): the imports macro
 ;; code makes implicitly, besides the prelude's (`imports`: form, translator and string;
 ;; macro-imports), and the modules it runs with, analysed: the prelude and form.
-(deft MacroBase ((imports (List Import)) (modules (List Loaded))))
+(deft MacroBase ((imports (Seq Import)) (modules (Seq Loaded))))
 
 ;; The macro world's base. The prelude and form import nothing but each other and
 ;; translator, and use no macros, so they are expanded with none (for their `format`s):
 ;; loading them needs no macros, and so no cycle with the prelude's macros
 ;; (prelude_macros.cdy).
-(sig macro-base (Fn ((Map String Builtin)) MacroBase))
+(sig macro-base (Fn ((Table String Builtin)) MacroBase))
 (defn macro-base (builtins)
   (let ((prelude-path (library-path "prelude.cdy"))
-        (prelude-forms (expand-all (read-nodes prelude-path (slurp prelude-path)) map.empty))
+        (prelude-forms (expand-all (read-nodes prelude-path (slurp prelude-path)) table.empty))
         (prelude-exports (module-exports prelude-forms "prelude"))
         (translator (declaration-exports "translator"))
         (form-path (library-path "form.cdy"))
-        (form-forms (expand-all (seq.filter (fn (f) (not (is-import f))) (read-nodes form-path (slurp form-path))) map.empty))
+        (form-forms (expand-all (seq.filter (fn (f) (not (is-import f))) (read-nodes form-path (slurp form-path))) table.empty))
         (form-exports (module-exports form-forms "form")))
     (MacroBase
       (macro-imports form-exports translator)
-      (List
+      (seq.of
         (Loaded
           (path-resolve prelude-path)
           prelude-exports
-          (analyse-module prelude-forms prelude-exports empty-list map.empty builtins map.empty false ""))
+          (analyse-module prelude-forms prelude-exports seq.empty table.empty builtins table.empty false ""))
         (Loaded
           (path-resolve form-path)
           form-exports
           (analyse-module
             form-forms
             form-exports
-            (List (Import prelude-exports NOWHERE None) (Import translator NOWHERE None))
-            map.empty builtins map.empty false ""))))))
+            (seq.of (Import prelude-exports NOWHERE None) (Import translator NOWHERE None))
+            table.empty builtins table.empty false ""))))))
 
 ;; What the library's declaration module `name` declares, its built-ins.
 (sig declaration-exports (Fn (String) Exports))
@@ -98,9 +99,9 @@
 ;; calls fresh-name); and string's built-ins, only qualified (`string.join`), as a program
 ;; imports it by convention, `(import string ())`. Of translator and string only their
 ;; built-ins: string's Candy (`string.trim`) isn't macro code's.
-(sig macro-imports (Fn (Exports Exports) (List Import)))
+(sig macro-imports (Fn (Exports Exports) (Seq Import)))
 (defn macro-imports (form translator)
-  (List
+  (seq.of
     (Import form NOWHERE None)
     (Import translator NOWHERE None)
     (Import (declaration-exports "string") NOWHERE (Some seq.empty))))
@@ -116,54 +117,53 @@
 ;; loaded on the interpreter (load-macro-tops), its macros the functions of its
 ;; defmacros.
 (sig load-macro-file
-  (Fn ((Map String Builtin) MacroBase) (Fn (String Expander (List String)) (Tup MacroFile Expander))))
+  (Fn ((Table String Builtin) MacroBase) (Fn (String Expander (Seq String)) (Tup MacroFile Expander))))
 (defn load-macro-file (builtins base)
   (fn (path ex loading)
     (let ((key (path-resolve path))
-          (base-seen (keys-seen (get base modules) map.empty))
-          (p (run-module key (read-nodes path (slurp path)) (path-dir path) empty-list true loading (Reading empty-list base-seen ex)))
+          (base-seen (keys-seen (get base modules) table.empty))
+          (p (run-module key (read-nodes path (slurp path)) (path-dir path) seq.empty true loading (Reading seq.empty base-seen ex)))
           (ready (get (get p r) done))
           (ex2 (get (get p r) ex))
-          (builtins-checked (unique-names (get p defs) builtins map.empty))
+          (builtins-checked (unique-names (get p defs) builtins table.empty))
           (forms (seq.append (get p kept) (macro-program (get p defs) builtins)))
           (files (get (get p imported) files))
-          (deps (add-loaded (concat (map (fn (f) (get f modules)) files)) empty-list))
-          (by-key (loaded-exports (++ (get base modules) deps) (exports-by-key ready)))
+          (deps (add-loaded (seq.concat (seq.map (fn (f) (get f modules)) files)) seq.empty))
+          (by-key (loaded-exports (seq.append (get base modules) deps) (exports-by-key ready)))
           (stem (path-stem path))
           (exports (module-exports forms stem))
           (macros (get p macros))
           (imports (get p imports))
           (own-imports
-            (++ (imported imports by-key) (implicit-imports base imports by-key) (file-imports files)))
+            (seq.append (seq.append (imported imports by-key) (implicit-imports base imports by-key)) (file-imports files)))
           (mine
-            (++ (map (fn (r) (macro-module r base by-key builtins)) ready)
-               (List
+            (seq.append (seq.map (fn (r) (macro-module r base by-key builtins)) ready) (seq.of
                  (Loaded
                    key
                    exports
                    (analyse-module
-                     forms exports own-imports map.empty builtins macros true stem)))))
+                     forms exports own-imports table.empty builtins macros true stem)))))
           (all (add-loaded mine deps))
-          (run (load-macro-tops builtins (++ (get base modules) all) empty-list)))
+          (run (load-macro-tops builtins (seq.append (get base modules) all) seq.empty)))
       (Tup
         (MacroFile key (macro-list (get p defs) (fn (name) (run (global-key stem name)))) all (module-uses ready))
         ex2))))
 
 ;; The program modules `ready`, a macro file's, each as its stem and path (MacroFile's
 ;; `uses`).
-(sig module-uses (Fn ((List Ready)) (List (Tup String String))))
+(sig module-uses (Fn ((Seq Ready)) (Seq (Tup String String))))
 (defn module-uses (ready)
-  (map (fn (r) (let ((m (get r module))) (Tup (get m stem) (get m path)))) ready))
+  (seq.map (fn (r) (let ((m (get r module))) (Tup (get m stem) (get m path)))) ready))
 
 ;; `start` with the keys of the modules `loaded`, as read already. (A parameter, not a
 ;; literal empty map: mypy types a fold's start by its shape, [[B184]].)
-(sig keys-seen (Fn ((List Loaded) (Map String Bool)) (Map String Bool)))
-(defn keys-seen (loaded start) (fold (fn (m l) (map.set m (get l key) true)) start loaded))
+(sig keys-seen (Fn ((Seq Loaded) (Table String Bool)) (Table String Bool)))
+(defn keys-seen (loaded start) (seq.fold (fn (m l) (table.set m (get l key) true)) start loaded))
 
 ;; The module `r`, which a macro file imports, analysed as macro code, since it runs only
 ;; while translating: it can quote, and sees what macro code imports implicitly, as the
 ;; macro file does (`base`), besides its own imports (`by-key`'s).
-(sig macro-module (Fn (Ready MacroBase (Map String Exports) (Map String Builtin)) Loaded))
+(sig macro-module (Fn (Ready MacroBase (Table String Exports) (Table String Builtin)) Loaded))
 (defn macro-module (r base by-key builtins)
   (let ((m (get r module))
         (macros (get r macros)))
@@ -173,8 +173,8 @@
       (analyse-module
         (get r forms)
         (get r exports)
-        (++ (imported (get m imports) by-key) (implicit-imports base (get m imports) by-key))
-        map.empty
+        (seq.append (imported (get m imports) by-key) (implicit-imports base (get m imports) by-key))
+        table.empty
         builtins
         macros
         true
@@ -187,74 +187,74 @@
 ;; giving the function each defn is, by its name. The file's run-time names (`run-time`)
 ;; are names macro code can't call, each with its error (core.cdy's RUN_TIME).
 (sig load-own-macros
-  (Fn ((Map String Builtin) MacroBase) (Fn ((Seq Node) (List MacroFile) (List String)) (Fn (String) (Fn ((List form.Form)) form.Form)))))
+  (Fn ((Table String Builtin) MacroBase) (Fn ((Seq Node) (Seq MacroFile) (Seq String)) (Fn (String) (Fn ((List form.Form)) form.Form)))))
 (defn load-own-macros (builtins base)
   (fn (forms files run-time)
-    (let ((deps (add-loaded (concat (map (fn (f) (get f modules)) files)) empty-list))
-          (prelude (get (at (get base modules) 0) exports))
-          (imports (++ (List (Import prelude NOWHERE None)) (get base imports) (file-imports files))))
+    (let ((deps (add-loaded (seq.concat (seq.map (fn (f) (get f modules)) files)) seq.empty))
+          (prelude (get (seq.at (get base modules) 0) exports))
+          (imports (seq.append (seq.append (seq.of (Import prelude NOWHERE None)) (get base imports)) (file-imports files))))
       (load-macro-tops
         builtins
-        (++ (get base modules) deps)
-        (analyse-module forms (module-exports forms "") imports (run-time-elsewhere run-time) builtins map.empty true "")))))
+        (seq.append (get base modules) deps)
+        (analyse-module forms (module-exports forms "") imports (run-time-elsewhere run-time) builtins table.empty true "")))))
 
 ;; The names `run-time` as defined elsewhere, by a file's run-time code (RUN_TIME).
-(sig run-time-elsewhere (Fn ((List String)) (Map String String)))
-(defn run-time-elsewhere (run-time) (fold (fn (m n) (map.set m n RUN_TIME)) NO_ELSEWHERE run-time))
+(sig run-time-elsewhere (Fn ((Seq String)) (Table String String)))
+(defn run-time-elsewhere (run-time) (seq.fold (fn (m n) (table.set m n RUN_TIME)) NO_ELSEWHERE run-time))
 
-(sig NO_ELSEWHERE (Map String String))
-(def NO_ELSEWHERE map.empty)
+(sig NO_ELSEWHERE (Table String String))
+(def NO_ELSEWHERE table.empty)
 
 ;; The macro program of the modules `loaded` and the definitions `tops`, type-checked as a
 ;; program is (check.cdy; doc/hl_rqmt/host_macros.md, "What checking macro code checks")
 ;; and loaded on the interpreter (interp_macros.cdy): the function each of its defns is, by
 ;; its key (global-key).
-(sig load-macro-tops (Fn ((Map String Builtin) (List Loaded) (List Top)) (Fn (String) (Fn ((List form.Form)) form.Form))))
+(sig load-macro-tops (Fn ((Table String Builtin) (Seq Loaded) (Seq Top)) (Fn (String) (Fn ((List form.Form)) form.Form))))
 (defn load-macro-tops (builtins loaded tops)
-  (macro-runner (elaborate (type-check (++ (concat (map (fn (l) (get l tops)) loaded)) tops) builtins))))
+  (macro-runner (seq.to-list (elaborate (type-check (seq.append (seq.concat (seq.map (fn (l) (get l tops)) loaded)) tops) builtins)))))
 
 ;; `start` with the modules `loaded` added, each once, in order.
-(sig add-loaded (Fn ((List Loaded) (List Loaded)) (List Loaded)))
+(sig add-loaded (Fn ((Seq Loaded) (Seq Loaded)) (Seq Loaded)))
 (defn add-loaded (loaded start)
-  (fold (fn (acc l) (if (any (fn (m) (= (get m key) (get l key))) acc) acc (++ acc (List l)))) start loaded))
+  (seq.fold (fn (acc l) (if (seq.any (fn (m) (= (get m key) (get l key))) acc) acc (seq.append acc (seq.of l)))) start loaded))
 
 ;; `start` with the exports of the modules `loaded`, by key.
-(sig loaded-exports (Fn ((List Loaded) (Map String Exports)) (Map String Exports)))
+(sig loaded-exports (Fn ((Seq Loaded) (Table String Exports)) (Table String Exports)))
 (defn loaded-exports (loaded start)
-  (fold (fn (m l) (map.set m (get l key) (get l exports))) start loaded))
+  (seq.fold (fn (m l) (table.set m (get l key) (get l exports))) start loaded))
 
 ;; Macro code's implicit imports (`base`'s), but those of a module its `imps` import by
 ;; name already (a macro file's `(import string)`).
-(sig implicit-imports (Fn (MacroBase (List Imp) (Map String Exports)) (List Import)))
+(sig implicit-imports (Fn (MacroBase (Seq Imp) (Table String Exports)) (Seq Import)))
 (defn implicit-imports (base imps by-key)
-  (let ((stems (map (fn (imp) (get (map.at by-key (get imp key)) stem)) imps)))
-    (filter (fn (i) (not (contains (get (get i exports) stem) stems))) (get base imports))))
+  (let ((stems (seq.map (fn (imp) (get (table.at by-key (get imp key)) stem)) imps)))
+    (seq.filter (fn (i) (not (seq.contains (get (get i exports) stem) stems))) (get base imports))))
 
 ;; An import of each of the macro files `files`, its own module (the last of its modules).
-(sig file-imports (Fn ((List MacroFile)) (List Import)))
+(sig file-imports (Fn ((Seq MacroFile)) (Seq Import)))
 (defn file-imports (files)
-  (map
-    (fn (f) (let ((modules (get f modules))) (Import (get (at modules (- (len modules) 1)) exports) NOWHERE None)))
+  (seq.map
+    (fn (f) (let ((modules (get f modules))) (Import (get (seq.at modules (- (seq.len modules) 1)) exports) NOWHERE None)))
     files))
 
 ;; The definitions of the program `ready`, analysed (see translate-ready); not yet
 ;; type-checked (check.cdy).
-(sig program-tops (Fn ((List Ready) (Map String Builtin)) (List Top)))
+(sig program-tops (Fn ((Seq Ready) (Table String Builtin)) (Seq Top)))
 (defn program-tops (ready builtins)
   (analyse-modules ready (exports-by-key ready) (elsewhere-names (exports-of ready)) builtins))
 
-(sig exports-by-key (Fn ((List Ready)) (Map String Exports)))
+(sig exports-by-key (Fn ((Seq Ready)) (Table String Exports)))
 (defn exports-by-key (ready)
-  (fold (fn (m r) (map.set m (get (get r module) key) (get r exports))) map.empty ready))
+  (seq.fold (fn (m r) (table.set m (get (get r module) key) (get r exports))) table.empty ready))
 
-(sig exports-of (Fn ((List Ready)) (List Exports)))
-(defn exports-of (ready) (map (fn (r) (get r exports)) ready))
+(sig exports-of (Fn ((Seq Ready)) (Seq Exports)))
+(defn exports-of (ready) (seq.map (fn (r) (get r exports)) ready))
 
 ;; The definitions of all the modules, in order.
-(sig analyse-modules (Fn ((List Ready) (Map String Exports) (Map String String) (Map String Builtin)) (List Top)))
+(sig analyse-modules (Fn ((Seq Ready) (Table String Exports) (Table String String) (Table String Builtin)) (Seq Top)))
 (defn analyse-modules (ready by-key elsewhere builtins)
-  (concat
-    (map
+  (seq.concat
+    (seq.map
       (fn (r)
         (let ((macros (get r macros)))
           (analyse-module
@@ -269,9 +269,9 @@
       ready)))
 
 ;; Each import, with its module's exports.
-(sig imported (Fn ((List Imp) (Map String Exports)) (List Import)))
+(sig imported (Fn ((Seq Imp) (Table String Exports)) (Seq Import)))
 (defn imported (imps by-key)
-  (map (fn (imp) (Import (map.at by-key (get imp key)) (get imp pos) (get imp only))) imps))
+  (seq.map (fn (imp) (Import (table.at by-key (get imp key)) (get imp pos) (get imp only))) imps))
 
 ;; Loads the Candy file at `path` as a macro file, on the interpreter, as import-macros
 ;; does: its top-level expressions run as it loads. For a test of macro code
@@ -279,17 +279,17 @@
 (sig load-macro-code (Fn (String) Unit))
 (defn load-macro-code (path)
   (let ((ex (expander (library-builtins nil)))
-        (_file ((get ex load-file) path ex empty-list)))
+        (_file ((get ex load-file) path ex seq.empty)))
     nil))
 
 ;; The definitions `tops` as a Python module, which first makes a panic stop the program
 ;; with its message (`stop_on_panic`; spec/60-library.md, library.errors); `top` is the
 ;; top module, whose names have no prefix ("" for macro code).
-(sig python-of (Fn ((List Top) String) String))
+(sig python-of (Fn ((Seq Top) String) String))
 (defn python-of (tops top)
   (let ((stmts (lower-program tops 0))
-        (globals (global-names tops (Env map.empty map.empty map.empty (generic-variants tops) spellings map.empty (deft-field-types tops) top)))
-        (env (bind-locals (bound-locals stmts empty-list) globals)))
+        (globals (global-names tops (Env table.empty table.empty table.empty (generic-variants tops) spellings table.empty (deft-field-types tops) top)))
+        (env (bind-locals (bound-locals stmts seq.empty) globals)))
     (++ HEADER
        (emit-imports PY_IMPORTS)
        "\ncdy_rt.primitives.stop_on_panic()\n"
@@ -324,7 +324,7 @@
 ;; translation; gives the exit status (doc/hl_rqmt/interpreter.md). The front end runs
 ;; on the deep stack, the program on the host's own: its depth is the interpreter's
 ;; (expr.tail-calls).
-(sig interpret-file (Fn (String (List String)) Int))
+(sig interpret-file (Fn (String (Seq String)) Int))
 (defn interpret-file (path args)
   (run-ready
     (deeply
@@ -336,7 +336,7 @@
 
 ;; Candy text run on the interpreter, as translate-text translates it; its imports are
 ;; found in the current directory.
-(sig interpret-text (Fn (String (List String)) Int))
+(sig interpret-text (Fn (String (Seq String)) Int))
 (defn interpret-text (text args)
   (run-ready
     (deeply
@@ -349,19 +349,19 @@
 ;; The program `ready`, the top module last, made ready to interpret: checked,
 ;; elaborated, and its top module's stem; first the interpreter's built-ins checked
 ;; against the declared ones (interp_builtins.cdy).
-(sig interpretable (Fn ((List Ready) (Map String Builtin)) (Tup (List Top) String)))
+(sig interpretable (Fn ((Seq Ready) (Table String Builtin)) (Tup (Seq Top) String)))
 (defn interpretable (ready builtins)
   (do
     (check-interp-builtins builtins)
     (let ((tops (elaborate (type-check (program-tops ready builtins) builtins)))
-          (errors (uninterpreted tops MACRO_BUILTINS)))
-      (if (> (len errors) 0)
-        (fail (at errors 0))
+          (errors (uninterpreted (seq.to-list tops) MACRO_BUILTINS)))
+      (if (> (seq.len (seq.from errors)) 0)
+        (fail (seq.at (seq.from errors) 0))
         (Tup tops (top-stem ready))))))
 
 ;; A program made ready (interpretable) run on the interpreter with `args`: its status.
-(sig run-ready (Fn ((Tup (List Top) String) (List String)) Int))
-(defn run-ready ((Tup tops stem) args) (interpret tops stem args MACRO_BUILTINS))
+(sig run-ready (Fn ((Tup (Seq Top) String) (Seq String)) Int))
+(defn run-ready ((Tup tops stem) args) (interpret (seq.to-list tops) stem (seq.to-list args) MACRO_BUILTINS))
 
 ;; --- the driver ---
 
@@ -371,8 +371,8 @@
 ;; The target's checker on the files `paths` the translator wrote, all in one run
 ;; (translator.target-check: mypy --strict on Python; [[B125]]): "" if they pass, else
 ;; its report. The driver's --check, and the tests' and self_host.py's check.
-(sig check-outputs (Fn ((List String)) String))
-(defn check-outputs (paths) (if (= (len paths) 0) "" (target-check paths)))
+(sig check-outputs (Fn ((Seq String)) String))
+(defn check-outputs (paths) (if (= (seq.len paths) 0) "" (target-check (seq.to-list paths))))
 
 ;; Translate the file `src` to `out` (its default "output/NAME.py"), then, if `check`,
 ;; check what was written: the driver's exit status.
@@ -384,7 +384,7 @@
       (spit out python)
       (put-err (format "candy: {src} -> {out}"))
       (if check
-        (let ((report (check-outputs (List out))))
+        (let ((report (check-outputs (seq.of out))))
           (if (= report "")
             0
             (do (put-err report) (put-err (format "candy: {out} fails the target's check")) 1)))
@@ -393,21 +393,22 @@
 ;; The spec's runner (spec_runner.cdy), given the translator and the interpreter, each
 ;; on a Candy text with no arguments.
 (sig SPEC_RUNNER spec_runner.Runner)
-(def SPEC_RUNNER (spec_runner.Runner translate-text (fn (text) (interpret-text text empty-list))))
+(def SPEC_RUNNER (spec_runner.Runner translate-text (fn (text) (interpret-text text seq.empty))))
 
 ;; Translate FILE.cdy into OUT.py, by default output/FILE.py (as py_cdy/main.py does).
 (sig main (Fn ((List String)) Int))
-(defn main (args)
+(defn main (argv)
+  (let ((args (seq.from argv)))
   (cond
-    ((and (> (len args) 0) (= (at args 0) "--interpret"))
-      (if (< (len args) 2) (do (put-err USAGE) 2) (interpret-file (at args 1) (drop 2 args))))
-    ((and (> (len args) 0) (= (at args 0) "--spec"))
-      (if (< (len args) 2) (do (put-err USAGE) 2) (spec_runner.run-files SPEC_RUNNER (drop 1 args))))
+    ((and (> (seq.len args) 0) (= (seq.at args 0) "--interpret"))
+      (if (< (seq.len args) 2) (do (put-err USAGE) 2) (interpret-file (seq.at args 1) (seq.drop 2 args))))
+    ((and (> (seq.len args) 0) (= (seq.at args 0) "--spec"))
+      (if (< (seq.len args) 2) (do (put-err USAGE) 2) (spec_runner.run-files SPEC_RUNNER (seq.to-list (seq.drop 1 args)))))
     (else
-      (let ((check (and (> (len args) 0) (= (at args 0) "--check")))
-            (files (if check (drop 1 args) args)))
-        (if (or (= (len files) 0) (> (len files) 2) (string.starts-with (at files 0) "--"))
+      (let ((check (and (> (seq.len args) 0) (= (seq.at args 0) "--check")))
+            (files (if check (seq.drop 1 args) args)))
+        (if (or (= (seq.len files) 0) (> (seq.len files) 2) (string.starts-with (seq.at files 0) "--"))
           (do (put-err USAGE) 2)
-          (let ((src (at files 0))
-                (out (if (= (len files) 2) (at files 1) (path-join "output" (++ (path-stem src) ".py")))))
-            (translate-to src out check)))))))
+          (let ((src (seq.at files 0))
+                (out (if (= (seq.len files) 2) (seq.at files 1) (path-join "output" (++ (path-stem src) ".py")))))
+            (translate-to src out check))))))))

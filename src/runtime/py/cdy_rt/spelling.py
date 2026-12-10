@@ -28,6 +28,7 @@ from typing import Literal, NamedTuple
 # ``PRIMITIVES_MODULE`` holds the primitives (``primitives.py``); ``SPELLING_MODULE`` is
 # this module, which the translator needs for ``spellings``.
 PRIMITIVES_MODULE = "cdy_rt.primitives"
+KERNEL_MODULE = "cdy_rt.kernel"
 SPELLING_MODULE = "cdy_rt.spelling"
 
 # How the translator renders a symbol:
@@ -64,6 +65,11 @@ def call(py: str) -> Spelling:
 def primitive(name: str) -> Spelling:
     """An entry for a call to a primitive in ``primitives.py``."""
     return call(f"{PRIMITIVES_MODULE}.{name}")
+
+
+def kernel(name: str) -> Spelling:
+    """An entry for a call to a function of the kernel's, in ``kernel.py``."""
+    return call(f"{KERNEL_MODULE}.{name}")
 
 
 def value(py: str) -> Spelling:
@@ -214,7 +220,7 @@ STRING: Spellings = {
 # reads as Candy data (each entry a pair, its text and kind; doc/hl_rqmt/symbol_table.md).
 # schmuz read its table through ``op-tab-*`` functions.
 TRANSLATOR: Spellings = {
-    "translator.spellings": value(f"{SPELLING_MODULE}.SPELLINGS"),
+    "translator.spellings": value(f"{KERNEL_MODULE}.SPELLINGS"),
 }
 
 # Macros (doc/hl_rqmt/host_macros.md): the translator calls a macro, which runs on the
@@ -239,6 +245,8 @@ MACRO: Spellings = {
 SEQ: Spellings = {
     "seq.Seq": type_("tuple[{}, ...]"),
     "seq.empty": value("()"),
+    "seq.of": kernel("seq_of"),
+    "seq.range": primitive("list_range"),
     "seq.from": call("tuple"),
     "seq.to-list": call("tuple"),
     "seq.append": operator("+", "binop", "append"),
@@ -257,6 +265,22 @@ SEQ: Spellings = {
     "seq.any": primitive("list_any"),
     "seq.all": primitive("list_all"),
     "seq.find-index": primitive("list_find_index"),
+    "seq.contains": primitive("list_contains"),
+}
+
+# The kernel's map (table.cdy, doc/hl_rqmt/kernel_structures.md): a persistent table,
+# the Python host's in kernel.py.
+TABLE: Spellings = {
+    "table.Table": type_(f"{KERNEL_MODULE}.Table[{{}}]"),
+    "table.empty": value(f"{KERNEL_MODULE}.TABLE_EMPTY"),
+    "table.at": kernel("table_at"),
+    "table.has": kernel("table_has"),
+    "table.set": kernel("table_set"),
+    "table.update": kernel("table_update"),
+    "table.keys": kernel("table_keys"),
+    "table.values": kernel("table_values"),
+    "table.from": kernel("table_from"),
+    "table.size": kernel("table_size"),
 }
 
 INFRA: Spellings = {
@@ -273,6 +297,7 @@ SPELLINGS: Spellings = MappingProxyType(
         **STRING,
         **TRANSLATOR,
         **SEQ,
+        **TABLE,
         **MACRO,
         **INFRA,
     }

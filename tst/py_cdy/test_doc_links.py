@@ -21,6 +21,7 @@ from types import ModuleType
 
 import pytest
 
+import cdy_rt.kernel
 import cdy_rt.primitives
 from backlog import NAME
 from cdy_rt.spelling import SPELLINGS
@@ -162,9 +163,11 @@ def declared_builtins() -> tuple[str, ...]:
     """The built-ins the language's declaration modules declare, as a program names them:
     ``system``'s by their own names, another module's qualified (``string.len``). The
     declaration modules are those the runtime's spellings name (``include.cdy``,
-    ``declaration-modules``); ``translator``'s and ``seq``'s aren't the language's, but the
-    translator's: their files' comments specify them."""
-    modules = sorted({key.split(".")[0] for key in SPELLINGS if "." in key} - {"translator", "seq"})
+    ``declaration-modules``); ``translator``'s, ``seq``'s and ``table``'s aren't the
+    language's, but the translator's: their files' comments specify them."""
+    modules = sorted(
+        {key.split(".")[0] for key in SPELLINGS if "." in key} - {"translator", "seq", "table"}
+    )
     lib = ROOT / "src/cdy"
     return builtin_names((lib / "system.cdy").read_text(encoding="utf-8")) + tuple(
         f"{m}.{name}"
@@ -268,12 +271,17 @@ def variants(alias: typing.TypeAliasType) -> int:
 def porting_counts(t1: ModuleType) -> dict[str, int]:
     """Each row of ``doc/porting.md``'s counts, as the files have it."""
     system, math, string, map_ = (declared(m) for m in ("system", "math", "string", "map"))
-    translator, seq = declared("translator"), declared("seq")
+    translator, seq, table = declared("translator"), declared("seq"), declared("table")
     special = (CDY / "special.cdy").read_text(encoding="utf-8")
     functions = [
         f
         for f in vars(cdy_rt.primitives).values()
         if inspect.isfunction(f) and f.__module__ == cdy_rt.primitives.__name__
+    ]
+    kernel_functions = [
+        f
+        for f in vars(cdy_rt.kernel).values()
+        if inspect.isfunction(f) and f.__module__ == cdy_rt.kernel.__name__ and f.__name__[0] != "_"
     ]
     return {
         "special forms (`special.cdy`)": len(re.findall(r"^\(special ", special, re.MULTILINE)),
@@ -287,11 +295,14 @@ def porting_counts(t1: ModuleType) -> dict[str, int]:
         "`translator` types": translator[1],
         "`seq` built-ins": seq[0],
         "`seq` types": seq[1],
+        "`table` built-ins": table[0],
+        "`table` types": table[1],
         "Core expressions": variants(t1.core__Expr),
         "Core patterns": variants(t1.core__Pat),
         "Core top-level forms": variants(t1.core__Top),
         "Python spellings (`spelling.py`)": len(SPELLINGS),
         "Python runtime functions (`primitives.py`)": len(functions),
+        "Python kernel functions (`kernel.py`)": len(kernel_functions),
         "interpreter table (`interp_builtins.cdy`)": len(t1.interp_builtins__BUILTINS),
     }
 

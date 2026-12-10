@@ -105,10 +105,17 @@ import, declares what the translator needs from the host it runs on:
 | `deeply` | the translator's passes on a deep stack, a program may nest far deeper than it may call ([[B288]]) |
 
 `seq.cdy`, a declaration module too, declares the kernel's sequence (since `kernel-tree`,
-`doc/hl_rqmt/kernel_tree.md`): a host type, `Seq`, for a node's children and the front
-end's lists of nodes, and the list's operations on it (`seq.len`, `seq.map` and the rest),
-apart from the library's `List` so either can change alone. On Python a tuple, spelled as
-the list's primitives.
+`doc/hl_rqmt/kernel_tree.md`): a host type, `Seq`, for the kernel's lists (a node's
+children, Core's, the passes'), and the list's operations on it (`seq.len`, `seq.map` and
+the rest, `seq.of` for `(List a b)`), apart from the library's `List` so either can change
+alone. It is given `=` (`(instance (Equatable (Seq a)))`, [[types.host]]), so a port's
+must compare by items. On Python a tuple, spelled as the list's primitives (`seq.of`
+`kernel.py`'s). `table.cdy` declares the kernel's map (since `kernel-structures`,
+`doc/hl_rqmt/kernel_structures.md`): a host type, `Table`, for the translator's tables,
+and the map's operations on it, persistent (`set` gives a new table sharing all but a
+path with the old one); on Python a hash array mapped trie, `cdy_rt/kernel.py`, the
+kernel's structures apart from the runtime's `primitives.py`, which generated code
+imports too; it makes `spelling.py`'s spellings a table once, for `translator.spellings`.
 
 The library is read at run time from beside the translator (`bin/py/*.cdy`), *lasting*.
 The interpreter needs nothing more: its table (`src/cdy/interp_builtins.cdy`) is Candy,
@@ -161,11 +168,14 @@ Each part's size, as the files declare it today (`test_porting_counts` checks ea
 | `map` built-ins | 7 |
 | `translator` built-ins | 10 |
 | `translator` types | 1 |
-| `seq` built-ins | 19 |
+| `seq` built-ins | 22 |
 | `seq` types | 1 |
+| `table` built-ins | 9 |
+| `table` types | 1 |
 | Core expressions | 15 |
 | Core patterns | 5 |
 | Core top-level forms | 8 |
-| Python spellings (`spelling.py`) | 126 |
+| Python spellings (`spelling.py`) | 139 |
 | Python runtime functions (`primitives.py`) | 121 |
+| Python kernel functions (`kernel.py`) | 9 |
 | interpreter table (`interp_builtins.cdy`) | 77 |

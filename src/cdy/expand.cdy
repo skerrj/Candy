@@ -31,28 +31,29 @@
 (import py_emit)
 (import translator)
 (import map ())
+(import table (Table))
 (import string ())
 
 ;; A module of the macro world, analysed: its key, what it exports, its definitions.
-(deft Loaded ((key String) (exports Exports) (tops (List Top))))
+(deft Loaded ((key String) (exports Exports) (tops (Seq Top))))
 
 ;; A macro file, loaded: its key, its macros, the modules its macro code is, each after
 ;; those it imports, itself last (not the prelude and form, which every macro program
 ;; has: cdyc.cdy, MacroBase), and the program modules it reads (`uses`, each a stem and a
 ;; path), whose names its templates write marked (core.cdy, hygienic).
-(deft MacroFile ((key String) (macros (List Macro)) (modules (List Loaded)) (uses (List (Tup String String)))))
+(deft MacroFile ((key String) (macros (Seq Macro)) (modules (Seq Loaded)) (uses (Seq (Tup String String)))))
 
 ;; What a file's macro imports bring it: their macros, the macro files (each once), and
 ;; the files loaded so far.
-(deft Imports ((macros (List Macro)) (files (List MacroFile)) (seen (Map String Bool))))
+(deft Imports ((macros (Seq Macro)) (files (Seq MacroFile)) (seen (Table String Bool))))
 
 ;; A module, read and expanded (expand-module): the module (its forms expanded), its
 ;; macros (format holes are expanded with them), and what it exports.
-(deft Ready ((module Module) (forms (Seq Node)) (macros (Map String Macro)) (exports Exports)))
+(deft Ready ((module Module) (forms (Seq Node)) (macros (Table String Macro)) (exports Exports)))
 
 ;; A program being read: its modules read so far, each after those it imports; the keys
 ;; read or being read; and the Expander, with the macro files loaded so far.
-(deft Reading ((done (List Ready)) (seen (Map String Bool)) (ex Expander)))
+(deft Reading ((done (Seq Ready)) (seen (Table String Bool)) (ex Expander)))
 
 ;; A module being read, one top-level form at a time (doc/hl_rqmt/macros_2.md, "One
 ;; loop"):
@@ -61,8 +62,8 @@
 ;; sees, theirs and its own (`macros`); its defmacros so far (`defs`), and whether one
 ;; came since `own` was loaded (`fresh`); and the program's Reading.
 (deft Pass
-  ((queue (Seq Node)) (kept (Seq Node)) (imports (List Imp)) (imported Imports) (own (List Macro))
-   (macros (Map String Macro)) (defs (Seq Node)) (fresh Bool) (r Reading)))
+  ((queue (Seq Node)) (kept (Seq Node)) (imports (Seq Imp)) (imported Imports) (own (Seq Macro))
+   (macros (Table String Macro)) (defs (Seq Node)) (fresh Bool) (r Reading)))
 
 ;; What expanding needs, made once per translation (new-expander): the built-ins
 ;; (read-builtins); how a macro file is loaded (`load-file`: its path, the Expander, and
@@ -74,55 +75,55 @@
 ;; translation's modules, by each function that may load one. cdyc.cdy makes the two
 ;; loaders (load-macro-file, load-own-macros); `load-file` hands the Expander back too.
 (deft Expander
-  ((builtins (Map String Builtin))
-   (load-file (Fn (String Expander (List String)) (Tup MacroFile Expander)))
-   (load-own (Fn ((Seq Node) (List MacroFile) (List String)) (Fn (String) (Fn ((List form.Form)) form.Form))))
+  ((builtins (Table String Builtin))
+   (load-file (Fn (String Expander (Seq String)) (Tup MacroFile Expander)))
+   (load-own (Fn ((Seq Node) (Seq MacroFile) (Seq String)) (Fn (String) (Fn ((List form.Form)) form.Form))))
    (prelude Imports)
-   (loaded (Map String MacroFile))))
+   (loaded (Table String MacroFile))))
 
 ;; The Expander for `builtins` and the loaders, the prelude's macros loaded with them.
 (sig new-expander
-  (Fn ((Map String Builtin)
-       (Fn (String Expander (List String)) (Tup MacroFile Expander))
-       (Fn ((Seq Node) (List MacroFile) (List String)) (Fn (String) (Fn ((List form.Form)) form.Form))))
+  (Fn ((Table String Builtin)
+       (Fn (String Expander (Seq String)) (Tup MacroFile Expander))
+       (Fn ((Seq Node) (Seq MacroFile) (Seq String)) (Fn (String) (Fn ((List form.Form)) form.Form))))
       Expander))
 (defn new-expander (builtins load-file load-own)
-  (let ((bare (Expander builtins load-file load-own (Imports empty-list empty-list map.empty) map.empty))
+  (let ((bare (Expander builtins load-file load-own (Imports seq.empty seq.empty table.empty) table.empty))
         (path (library-path "prelude_macros.cdy"))
-        (form (Group (seq.from (List (Sym "import-macros" NOWHERE seq.empty) (Txt path NOWHERE seq.empty))) NOWHERE seq.empty seq.empty))
-        ((Tup imports ex) (import-file form bare empty-list (get bare prelude))))
+        (form (Group (seq.of (Sym "import-macros" NOWHERE seq.empty) (Txt path NOWHERE seq.empty)) NOWHERE seq.empty seq.empty))
+        ((Tup imports ex) (import-file form bare seq.empty (get bare prelude))))
     (assoc ex prelude imports)))
 
 ;; --- reading a program: include and expand as one loop ---
 
 ;; The program whose top file is at `path`, read and expanded, each module after those it
 ;; imports, the top module last; and `ex` with the macro files it loaded.
-(sig read-program (Fn (String Expander) (Tup (List Ready) Expander)))
+(sig read-program (Fn (String Expander) (Tup (Seq Ready) Expander)))
 (defn read-program (path ex)
-  (finished (expand-module path (path-resolve path) (read-nodes path (slurp path)) (path-dir path) empty-list (Reading empty-list map.empty ex))))
+  (finished (expand-module path (path-resolve path) (read-nodes path (slurp path)) (path-dir path) seq.empty (Reading seq.empty table.empty ex))))
 
 ;; The program `text`, as read-program reads a file; its imports are found in the current
 ;; directory.
-(sig read-text (Fn (String Expander) (Tup (List Ready) Expander)))
+(sig read-text (Fn (String Expander) (Tup (Seq Ready) Expander)))
 (defn read-text (text ex)
-  (finished (expand-module "" "" (read-nodes "" text) "." empty-list (Reading empty-list map.empty ex))))
+  (finished (expand-module "" "" (read-nodes "" text) "." seq.empty (Reading seq.empty table.empty ex))))
 
 ;; The modules read, after checking that no two imported modules share a stem, which
 ;; their names' prefix comes from (the top module's names have none); and the Expander.
-(sig finished (Fn (Reading) (Tup (List Ready) Expander)))
+(sig finished (Fn (Reading) (Tup (Seq Ready) Expander)))
 (defn finished (r)
   (let ((done (get r done))
-        (checked (unique-stems (map (fn (d) (get d module)) (take (- (len done) 1) done)) map.empty)))
+        (checked (unique-stems (seq.map (fn (d) (get d module)) (seq.take (- (seq.len done) 1) done)) table.empty)))
     (Tup done (get r ex))))
 
 ;; `r` with the module at `path` (its key `key`, its `forms` read from directory `dir`)
 ;; read and expanded, after the modules it imports; `stack` holds the keys of the modules
 ;; importing it, to catch a cycle. A declaration module expands its definitions only,
 ;; and exports its declarations too (doc/hl_rqmt/stdlib.md, Question 2).
-(sig expand-module (Fn (String String (Seq Node) String (List String) Reading) Reading))
+(sig expand-module (Fn (String String (Seq Node) String (Seq String) Reading) Reading))
 (defn expand-module (path key forms dir stack r)
   (let ((declaring (is-declaration key))
-        (p (run-module key (if declaring (definitions forms) forms) dir stack false empty-list r))
+        (p (run-module key (if declaring (definitions forms) forms) dir stack false seq.empty r))
         (kept (get p kept))
         (macros (get p macros))
         (checked (no-stray-calls kept macros))
@@ -131,26 +132,26 @@
         (exports (if declaring (with-declared own forms stem) own))
         (module (Module path key stem kept (get p imports)))
         (r1 (get p r)))
-    (assoc r1 done (++ (get r1 done) (List (Ready module kept macros exports))))))
+    (assoc r1 done (seq.append (get r1 done) (seq.of (Ready module kept macros exports))))))
 
 ;; The module `key`'s `forms` read one at a time, as a program's (`macro-file` false) or a
 ;; macro file's (true: its defmacros are collected, not loaded, and its forms see only
 ;; the macros it imports); `loading` holds the macro files being loaded, to catch a
 ;; cycle. Every file but the prelude itself imports the prelude first, and starts with
 ;; the prelude's macros.
-(sig run-module (Fn (String (Seq Node) String (List String) Bool (List String) Reading) Pass))
+(sig run-module (Fn (String (Seq Node) String (Seq String) Bool (Seq String) Reading) Pass))
 (defn run-module (key forms dir stack macro-file loading r)
   (let ((ex (get r ex))
         (prelude (get ex prelude))
         (start
-          (Pass forms seq.empty empty-list prelude empty-list (macro-map (get prelude macros) map.empty)
-            seq.empty false (assoc r seen (map.set (get r seen) key true))))
-        (inside (++ stack (List key)))
-        (p (fold (fn (acc i) (let (((Tup path imp) i)) (with-import acc path imp inside))) start (prelude-module key))))
+          (Pass forms seq.empty seq.empty prelude seq.empty (macro-map (get prelude macros) table.empty)
+            seq.empty false (assoc r seen (table.set (get r seen) key true))))
+        (inside (seq.append stack (seq.of key)))
+        (p (seq.fold (fn (acc i) (let (((Tup path imp) i)) (with-import acc path imp inside))) start (prelude-module key))))
     (if macro-file (run-pass p dir inside true loading) (load-own (run-pass p dir inside false loading)))))
 
 ;; `p` with its forms read, one top-level form at a time (a loop: no closure here).
-(sig run-pass (Fn (Pass String (List String) Bool (List String)) Pass))
+(sig run-pass (Fn (Pass String (Seq String) Bool (Seq String)) Pass))
 (defn run-pass (p dir inside macro-file loading)
   (if (= (seq.len (get p queue)) 0)
     p
@@ -160,7 +161,7 @@
 ;; it is a macro, with the macros so far (a program's own loaded first, if one came
 ;; since),
 ;; and then taken by what it is (top-form).
-(sig step (Fn (Pass String (List String) Bool (List String)) Pass))
+(sig step (Fn (Pass String (Seq String) Bool (Seq String)) Pass))
 (defn step (p dir inside macro-file loading)
   (let ((form (seq.at (get p queue) 0))
         (p0 (assoc p queue (seq.drop 1 (get p queue)))))
@@ -172,7 +173,7 @@
 ;; `p` with the top-level `form`, its head not a macro, taken: a defmacro (a macro's) is
 ;; collected, a do's forms read next (programs.top-do), an import read at that point and
 ;; an import-macros loaded, each for the forms after it; any other form expanded and kept.
-(sig top-form (Fn (Pass Node String (List String) (List String)) Pass))
+(sig top-form (Fn (Pass Node String (Seq String) (Seq String)) Pass))
 (defn top-form (p form dir inside loading)
   (let ((head (head-of form)))
     (cond
@@ -186,19 +187,19 @@
 ;; hygienic) written as names (`test.Test`), and each module they name imported, with no
 ;; names unqualified, unless the module imports it already (doc/hl_rqmt/macros_2.md,
 ;; "Hygiene for module names").
-(sig kept-form (Fn (Pass Node (List String)) Pass))
+(sig kept-form (Fn (Pass Node (Seq String)) Pass))
 (defn kept-form (p form inside)
   (let ((stems (marked-stems form))
-        (p1 (fold (fn (acc stem) (with-use acc stem inside)) p stems)))
-    (assoc p1 kept (seq.append (get p1 kept) (seq.from (List (if (= (len stems) 0) form (unmarked form))))))))
+        (p1 (seq.fold (fn (acc stem) (with-use acc stem inside)) p stems)))
+    (assoc p1 kept (seq.append (get p1 kept) (seq.of (if (= (seq.len stems) 0) form (unmarked form)))))))
 
 ;; The modules `form`'s marked names name, by stem.
-(sig marked-stems (Fn (Node) (List String)))
+(sig marked-stems (Fn (Node) (Seq String)))
 (defn marked-stems (form)
   (match form
-    ((Sym name _ _) (if (is-marked name) (List (at (string.split (string.slice name 2 (string.len name)) ".") 0)) empty-list))
-    ((Group items _ _ _) (concat (seq.to-list (seq.map marked-stems items))))
-    (else empty-list)))
+    ((Sym name _ _) (if (is-marked name) (seq.of (seq.at (seq.from (string.split (string.slice name 2 (string.len name)) ".")) 0)) seq.empty))
+    ((Group items _ _ _) (seq.concat (seq.map marked-stems items)))
+    (else seq.empty)))
 
 ;; `form` with each marked name written as a name: `__test.Test` as `test.Test`.
 (sig unmarked (Fn (Node) Node))
@@ -214,15 +215,15 @@
 
 ;; `p` importing the module `stem`, which a macro file it imports reads (MacroFile's
 ;; `uses`), with no names unqualified, unless it imports it already.
-(sig with-use (Fn (Pass String (List String)) Pass))
+(sig with-use (Fn (Pass String (Seq String)) Pass))
 (defn with-use (p stem inside)
-  (let ((uses (concat (map (fn (f) (get f uses)) (get (get p imported) files))))
-        (found (filter (fn (u) (let (((Tup s _path) u)) (= s stem))) uses)))
-    (if (= (len found) 0)
+  (let ((uses (seq.concat (seq.map (fn (f) (get f uses)) (get (get p imported) files))))
+        (found (seq.filter (fn (u) (let (((Tup s _path) u)) (= s stem))) uses)))
+    (if (= (seq.len found) 0)
       (fail (format "internal error: expand: no module {stem} for a template's name"))
-      (let (((Tup _s path) (at found 0))
+      (let (((Tup _s path) (seq.at found 0))
             (key (path-resolve path)))
-        (if (any (fn (imp) (= (get imp key) key)) (get p imports))
+        (if (seq.any (fn (imp) (= (get imp key) key)) (get p imports))
           p
           (with-import p path (Imp key NOWHERE (Some seq.empty)) inside))))))
 
@@ -231,19 +232,19 @@
 (defn head-of (form) (let ((items (node.items form))) (if (= (seq.len items) 0) "" (node.name (seq.at items 0)))))
 
 ;; `form` while its head is a macro, replaced by the macro's expansion.
-(sig expand-top (Fn (Node (Map String Macro)) Node))
+(sig expand-top (Fn (Node (Table String Macro)) Node))
 (defn expand-top (form macros)
   (let ((head (head-of form)))
-    (if (map.has macros head)
-      (expand-top (expand-call (map.at macros head) (seq.drop 1 (node.items form)) (node.pos form)) macros)
+    (if (table.has macros head)
+      (expand-top (expand-call (table.at macros head) (seq.drop 1 (node.items form)) (node.pos form)) macros)
       form)))
 
 ;; `p` with the defmacro `form` collected, its body expanded with the macros the module
 ;; imports (not its own).
 (sig add-def (Fn (Pass Node) Pass))
 (defn add-def (p form)
-  (let ((d (expand-form form (macro-map (get (get p imported) macros) map.empty))))
-    (assoc (assoc p defs (seq.append (get p defs) (seq.from (List d)))) fresh true)))
+  (let ((d (expand-form form (macro-map (get (get p imported) macros) table.empty))))
+    (assoc (assoc p defs (seq.append (get p defs) (seq.of d))) fresh true)))
 
 ;; `p` with its own defmacros loaded, if one came since they last were, as one macro
 ;; program with the macro files imported so far (whose helpers they can call).
@@ -251,12 +252,12 @@
 (defn load-own (p)
   (if (get p fresh)
     (let ((own (load-own-defs (get p defs) (get (get p imported) files) (run-time-names (get p kept)) (get (get p r) ex))))
-      (assoc (assoc (assoc p own own) fresh false) macros (macro-map own (macro-map (get (get p imported) macros) map.empty))))
+      (assoc (assoc (assoc p own own) fresh false) macros (macro-map own (macro-map (get (get p imported) macros) table.empty))))
     p))
 
 ;; `p` with the import `form` read: its module read and expanded now, unless it was
 ;; already, its names visible to the whole module (analysed after it is read).
-(sig add-import (Fn (Pass Node String (List String)) Pass))
+(sig add-import (Fn (Pass Node String (Seq String)) Pass))
 (defn add-import (p form dir inside)
   (let (((Tup name only) (import-parts (import-shape nil) form))
         (pos (node.pos form))
@@ -264,30 +265,30 @@
     (with-import p path (Imp (path-resolve path) pos only) inside)))
 
 ;; `p` with the import `imp` of the module at `path`, read unless it was already.
-(sig with-import (Fn (Pass String Imp (List String)) Pass))
+(sig with-import (Fn (Pass String Imp (Seq String)) Pass))
 (defn with-import (p path imp inside)
   (let ((key (get imp key))
         (r (get p r))
         (r1
           (cond
-            ((contains key inside) (fail (format "{(pos-text (get imp pos))}import: cycle {(cycle-text inside key)}")))
-            ((map.has (get r seen) key) r)
+            ((seq.contains key inside) (fail (format "{(pos-text (get imp pos))}import: cycle {(cycle-text inside key)}")))
+            ((table.has (get r seen) key) r)
             (else (expand-module path key (read-nodes path (slurp path)) (path-dir path) inside r)))))
-    (assoc (assoc p imports (++ (get p imports) (List imp))) r r1)))
+    (assoc (assoc p imports (seq.append (get p imports) (seq.of imp))) r r1)))
 
 ;; `p` with the macro file of the (import-macros "path") `form` loaded, its macros for the
 ;; forms after it.
-(sig add-macro-file (Fn (Pass Node (List String)) Pass))
+(sig add-macro-file (Fn (Pass Node (Seq String)) Pass))
 (defn add-macro-file (p form loading)
   (let ((r (get p r))
         ((Tup imported ex1) (import-file form (get r ex) loading (get p imported))))
     (assoc (assoc (assoc p imported imported) r (assoc r ex ex1))
-      macros (macro-map (get p own) (macro-map (get imported macros) map.empty)))))
+      macros (macro-map (get p own) (macro-map (get imported macros) table.empty)))))
 
 ;; True, unless a macro of `macros` is called among `forms`, a module's, where an
 ;; expression is: a call above the defmacro or import-macros that makes it a macro, since
 ;; every call below one is expanded (Question 2).
-(sig no-stray-calls (Fn ((Seq Node) (Map String Macro)) Bool))
+(sig no-stray-calls (Fn ((Seq Node) (Table String Macro)) Bool))
 (defn no-stray-calls (forms macros)
   (let ((stray (seq.concat (seq.map (fn (f) (stray-calls f macros)) forms))))
     (if (= (seq.len stray) 0)
@@ -297,29 +298,29 @@
 
 ;; The calls of a macro in `form` where an expression is, by the shapes as expand-form
 ;; reads them.
-(sig stray-calls (Fn (Node (Map String Macro)) (Seq Node)))
+(sig stray-calls (Fn (Node (Table String Macro)) (Seq Node)))
 (defn stray-calls (form macros)
   (match form
     ((Group items _ _ _)
       (let ((head (head-of form)))
         (cond
-          ((map.has macros head) (seq.from (List form)))
-          ((map.has SHAPES head) (stray-by (map.at SHAPES head) (seq.drop 1 items) macros))
+          ((table.has macros head) (seq.of form))
+          ((table.has SHAPES head) (stray-by (table.at SHAPES head) (seq.drop 1 items) macros))
           (else (seq.concat (seq.map (fn (f) (stray-calls f macros)) items))))))
     (else seq.empty)))
 
-(sig stray-by (Fn ((List Syntax) (Seq Node) (Map String Macro)) (Seq Node)))
+(sig stray-by (Fn ((Seq Syntax) (Seq Node) (Table String Macro)) (Seq Node)))
 (defn stray-by (shape args macros)
   (cond
     ((= (seq.len args) 0) seq.empty)
-    ((= (len shape) 0) (seq.concat (seq.map (fn (a) (stray-calls a macros)) args)))
+    ((= (seq.len shape) 0) (seq.concat (seq.map (fn (a) (stray-calls a macros)) args)))
     (else
-      (match (at shape 0)
-        ((SynOpt item) (stray-by (++ (List item) (rest shape)) args macros))
+      (match (seq.at shape 0)
+        ((SynOpt item) (stray-by (seq.append (seq.of item) (seq.drop 1 shape)) args macros))
         ((SynRest item) (seq.concat (seq.map (fn (a) (stray-as item a macros)) args)))
-        (else (seq.append (stray-as (at shape 0) (seq.at args 0) macros) (stray-by (rest shape) (seq.drop 1 args) macros)))))))
+        (else (seq.append (stray-as (seq.at shape 0) (seq.at args 0) macros) (stray-by (seq.drop 1 shape) (seq.drop 1 args) macros)))))))
 
-(sig stray-as (Fn (Syntax Node (Map String Macro)) (Seq Node)))
+(sig stray-as (Fn (Syntax Node (Table String Macro)) (Seq Node)))
 (defn stray-as (c form macros)
   (match c
     ((SynExpr) (stray-calls form macros))
@@ -331,14 +332,14 @@
     (else seq.empty)))
 
 ;; `macros` added to the map `start`; two macros with one name are an error.
-(sig macro-map (Fn ((List Macro) (Map String Macro)) (Map String Macro)))
+(sig macro-map (Fn ((Seq Macro) (Table String Macro)) (Table String Macro)))
 (defn macro-map (macros start)
-  (fold
+  (seq.fold
     (fn (acc macro)
       (let ((name (get macro name)))
-        (if (map.has acc name)
+        (if (table.has acc name)
           (fail (format "{(pos-text (get macro pos))}defmacro: {name} is already a macro"))
-          (map.set acc name macro))))
+          (table.set acc name macro))))
     start
     macros))
 
@@ -346,28 +347,28 @@
 
 ;; `acc` with the macro file of `form` added, unless it was already, and `ex` with it: from
 ;; `ex` if it was loaded before in this translation, or else loaded now.
-(sig import-file (Fn (Node Expander (List String) Imports) (Tup Imports Expander)))
+(sig import-file (Fn (Node Expander (Seq String) Imports) (Tup Imports Expander)))
 (defn import-file (form ex loading acc)
   (let ((path (macro-path form))
         (key (path-resolve path)))
     (cond
-      ((map.has (get acc seen) key) (Tup acc ex))
-      ((contains key loading)
+      ((table.has (get acc seen) key) (Tup acc ex))
+      ((seq.contains key loading)
         (fail (format "{(pos-text (node.pos form))}import-macros: {path} imports itself")))
       (else
-        (let (((Tup file ex1) (if (map.has (get ex loaded) key) (Tup (map.at (get ex loaded) key) ex) (load-new path key ex loading))))
+        (let (((Tup file ex1) (if (table.has (get ex loaded) key) (Tup (table.at (get ex loaded) key) ex) (load-new path key ex loading))))
           (Tup
             (Imports
-              (++ (get acc macros) (get file macros))
-              (add-files (List file) (get acc files))
-              (map.set (get acc seen) key true))
+              (seq.append (get acc macros) (get file macros))
+              (add-files (seq.of file) (get acc files))
+              (table.set (get acc seen) key true))
             ex1))))))
 
 ;; The macro file at `path` (its key `key`) loaded, and `ex` with it kept.
-(sig load-new (Fn (String String Expander (List String)) (Tup MacroFile Expander)))
+(sig load-new (Fn (String String Expander (Seq String)) (Tup MacroFile Expander)))
 (defn load-new (path key ex loading)
-  (let (((Tup file ex1) ((get ex load-file) path ex (++ loading (List key)))))
-    (Tup file (assoc ex1 loaded (map.set (get ex1 loaded) key file)))))
+  (let (((Tup file ex1) ((get ex load-file) path ex (seq.append loading (seq.of key)))))
+    (Tup file (assoc ex1 loaded (table.set (get ex1 loaded) key file)))))
 
 ;; The path in (import-macros "path"), which include.cdy put there.
 (sig macro-path (Fn (Node) String))
@@ -377,49 +378,49 @@
     (else (fail (++ (pos-text (node.pos form)) "import-macros: expected (import-macros name)")))))
 
 ;; `start` with the macro files `files` added, except those it has already.
-(sig add-files (Fn ((List MacroFile) (List MacroFile)) (List MacroFile)))
+(sig add-files (Fn ((Seq MacroFile) (Seq MacroFile)) (Seq MacroFile)))
 (defn add-files (files start)
-  (fold (fn (acc f) (if (any (fn (g) (= (get g key) (get f key))) acc) acc (++ acc (List f)))) start files))
+  (seq.fold (fn (acc f) (if (seq.any (fn (g) (= (get g key) (get f key))) acc) acc (seq.append acc (seq.of f)))) start files))
 
 ;; --- loading macros ---
 
 ;; The names the forms `kept` define with def and defn: a file's run-time code, which its
 ;; own defmacros can't call while they expand ([[B255]]), named for the error.
-(sig run-time-names (Fn ((Seq Node)) (List String)))
+(sig run-time-names (Fn ((Seq Node)) (Seq String)))
 (defn run-time-names (kept)
-  (seq.to-list (seq.map
+  (seq.map
     (fn (form) (node.name (seq.at (node.items form) 1)))
     (seq.filter
       (fn (form)
         (let ((items (node.items form)))
-          (and (> (seq.len items) 1) (contains (node.name (seq.at items 0)) (List "def" "defn")))))
-      kept))))
+          (and (> (seq.len items) 1) (seq.contains (node.name (seq.at items 0)) (seq.of "def" "defn")))))
+      kept)))
 
 ;; The macros a file's own defmacros `defs` define, loaded with the macro files `files`
 ;; it imports, whose helpers they can call; `run-time` the file's run-time names so far.
-(sig load-own-defs (Fn ((Seq Node) (List MacroFile) (List String) Expander) (List Macro)))
+(sig load-own-defs (Fn ((Seq Node) (Seq MacroFile) (Seq String) Expander) (Seq Macro)))
 (defn load-own-defs (defs files run-time ex)
   (let ((builtins (get ex builtins))
-        (checked (unique-names defs builtins map.empty))
+        (checked (unique-names defs builtins table.empty))
         (run ((get ex load-own) (macro-program defs builtins) files run-time)))
     (macro-list defs run)))
 
 ;; The built-ins, from special.cdy, system.cdy and the declaration modules (include.cdy),
 ;; which are kept next to the translator (read-builtins).
-(sig library-builtins (Fn (Unit) (Map String Builtin)))
+(sig library-builtins (Fn (Unit) (Table String Builtin)))
 (defn library-builtins (_)
   (let ((decls (library-path "special.cdy")))
     (read-builtins
       (read-nodes decls (slurp decls))
-      (map
+      (seq.map
         (fn (file) (let ((path (library-path file))) (Tup file (read-nodes path (slurp path)))))
-        (++ (List "system.cdy") (map (fn (name) (++ name ".cdy")) (declaration-modules nil))))
+        (seq.append (seq.of "system.cdy") (seq.map (fn (name) (++ name ".cdy")) (declaration-modules nil))))
       spellings)))
 
 ;; Each (defmacro name params body) as a function from the arguments to a form:
 ;; (sig macro__name (Fn ((List Form)) Form))
 ;; (defn macro__name (args__) (let ((p1 (at args__ 0)) ...) body))
-(sig macro-program (Fn ((Seq Node) (Map String Builtin)) (Seq Node)))
+(sig macro-program (Fn ((Seq Node) (Table String Builtin)) (Seq Node)))
 (defn macro-program (defs builtins)
   (seq.concat
     (seq.map
@@ -428,17 +429,16 @@
               (pos (node.pos d))
               (fname (Sym (macro-fn (node.name (seq.at items 1))) pos seq.empty))
               (args (Sym "args__" pos seq.empty))
-              (type (Group (seq.from (List (Sym "Fn" pos seq.empty) (Group (seq.from (List (Group (seq.from (List (Sym "List" pos seq.empty) (Sym "Form" pos seq.empty))) pos seq.empty seq.empty))) pos seq.empty seq.empty) (Sym "Form" pos seq.empty))) pos seq.empty seq.empty))
-              (body (Group (seq.from (List (Sym "let" pos seq.empty) (Group (param-binds (seq.at items 2) args pos) pos seq.empty seq.empty) (seq.at items 3))) pos seq.empty seq.empty)))
-          (seq.from
-            (List
-              (Group (seq.from (List (Sym "sig" pos seq.empty) fname type)) pos seq.empty seq.empty)
-              (Group (seq.from (List (Sym "defn" pos seq.empty) fname (Group (seq.from (List args)) pos seq.empty seq.empty) body)) pos seq.empty seq.empty)))))
+              (type (Group (seq.of (Sym "Fn" pos seq.empty) (Group (seq.of (Group (seq.of (Sym "List" pos seq.empty) (Sym "Form" pos seq.empty)) pos seq.empty seq.empty)) pos seq.empty seq.empty) (Sym "Form" pos seq.empty)) pos seq.empty seq.empty))
+              (body (Group (seq.of (Sym "let" pos seq.empty) (Group (param-binds (seq.at items 2) args pos) pos seq.empty seq.empty) (seq.at items 3)) pos seq.empty seq.empty)))
+          (seq.of
+              (Group (seq.of (Sym "sig" pos seq.empty) fname type) pos seq.empty seq.empty)
+              (Group (seq.of (Sym "defn" pos seq.empty) fname (Group (seq.of args) pos seq.empty seq.empty) body) pos seq.empty seq.empty))))
       defs)))
 
 ;; The items of (defmacro name params body), checked; a special form (in `builtins`)
 ;; can't be a macro's name.
-(sig defmacro-items (Fn (Node (Map String Builtin)) (Seq Node)))
+(sig defmacro-items (Fn (Node (Table String Builtin)) (Seq Node)))
 (defn defmacro-items (form builtins)
   (let ((items (node.items form))
         (where (pos-text (node.pos form))))
@@ -468,36 +468,36 @@
 (defn param-binds (params args pos)
   (if (= (node.name params) "")
     (arg-binds (node.items params) args pos)
-    (seq.from (List (Group (seq.from (List params args)) pos seq.empty seq.empty)))))
+    (seq.of (Group (seq.of params args) pos seq.empty seq.empty))))
 
 (sig arg-binds (Fn ((Seq Node) Node Pos) (Seq Node)))
 (defn arg-binds (params args pos)
   (seq.map
-    (fn (ip) (let (((Tup i p) ip)) (Group (seq.from (List p (Group (seq.from (List (Sym "at" pos seq.empty) args (IntLit i pos seq.empty))) pos seq.empty seq.empty))) pos seq.empty seq.empty)))
-    (seq.zip (seq.from (range 0 (seq.len params))) params)))
+    (fn (ip) (let (((Tup i p) ip)) (Group (seq.of p (Group (seq.of (Sym "at" pos seq.empty) args (IntLit i pos seq.empty)) pos seq.empty seq.empty)) pos seq.empty seq.empty)))
+    (seq.zip (seq.range 0 (seq.len params)) params)))
 
 ;; The name of the function a macro is compiled into.
 (sig macro-fn (Fn (String) String))
 (defn macro-fn (name) (++ "macro__" name))
 
 ;; True, unless two of `defs` define the same macro.
-(sig unique-names (Fn ((Seq Node) (Map String Builtin) (Map String Bool)) Bool))
+(sig unique-names (Fn ((Seq Node) (Table String Builtin) (Table String Bool)) Bool))
 (defn unique-names (defs builtins start)
   (let ((_seen
           (seq.fold
             (fn (seen d)
               (let ((name (node.name (seq.at (defmacro-items d builtins) 1))))
-                (if (map.has seen name)
+                (if (table.has seen name)
                   (fail (format "{(pos-text (node.pos d))}defmacro: {name} is defined twice"))
-                  (map.set seen name true))))
+                  (table.set seen name true))))
             start
             defs)))
     true))
 
 ;; The macro each of `defs` defines, with its function from `run-of` (by its defn's name).
-(sig macro-list (Fn ((Seq Node) (Fn (String) (Fn ((List form.Form)) form.Form))) (List Macro)))
+(sig macro-list (Fn ((Seq Node) (Fn (String) (Fn ((List form.Form)) form.Form))) (Seq Macro)))
 (defn macro-list (defs run-of)
-  (seq.to-list (seq.map
+  (seq.map
     (fn (d)
       (let ((items (node.items d))
             (name (node.name (seq.at items 1)))
@@ -505,11 +505,11 @@
             (arity (if (= (node.name params) "") (seq.len (node.items params)) -1))
             (run (run-of (macro-fn name))))
         (Macro name arity run (node.pos d))))
-    defs)))
+    defs))
 
 ;; --- expanding ---
 
-(sig expand-all (Fn ((Seq Node) (Map String Macro)) (Seq Node)))
+(sig expand-all (Fn ((Seq Node) (Table String Macro)) (Seq Node)))
 (defn expand-all (forms macros) (seq.map (fn (f) (expand-form f macros)) forms))
 
 ;; `form` with its macro calls expanded: a call is replaced by its expansion, again until
@@ -517,33 +517,33 @@
 ;; (special.cdy, include.cdy's SHAPES): only its expressions, not the names it binds or
 ;; defines, its types, its patterns or its quoted forms. analyse rejects binding a
 ;; macro's name.
-(sig expand-form (Fn (Node (Map String Macro)) Node))
+(sig expand-form (Fn (Node (Table String Macro)) Node))
 (defn expand-form (form macros)
   (match form
     ((Group items pos _ _)
       (let ((head (if (= (seq.len items) 0) "" (node.name (seq.at items 0)))))
         (cond
-          ((map.has macros head)
-            (expand-form (expand-call (map.at macros head) (seq.drop 1 items) pos) macros))
+          ((table.has macros head)
+            (expand-form (expand-call (table.at macros head) (seq.drop 1 items) pos) macros))
           ((= head "format") (expand-form (format-form (seq.drop 1 items) pos) macros))
-          ((map.has SHAPES head)
-            (let ((shape (map.at SHAPES head)))
+          ((table.has SHAPES head)
+            (let ((shape (table.at SHAPES head)))
               (cond
                 ((not (fits-shape shape (seq.drop 1 items))) (fail (++ (pos-text pos) head ": expected " (shape-text head shape))))
-                ((= head "quasi") (Group (seq.from (List (seq.at items 0) (expand-unqs (seq.at items 1) macros))) pos seq.empty seq.empty))
+                ((= head "quasi") (Group (seq.of (seq.at items 0) (expand-unqs (seq.at items 1) macros)) pos seq.empty seq.empty))
                 (else (Group (seq.append (seq.take 1 items) (expand-by shape (seq.drop 1 items) macros)) pos seq.empty seq.empty)))))
           (else (Group (expand-all items macros) pos seq.empty seq.empty)))))
     (else form)))
 
 ;; A quasi's template with the expression of each `unq` and `unq-sp` in it expanded, the
 ;; rest kept as written (macros.quasi).
-(sig expand-unqs (Fn (Node (Map String Macro)) Node))
+(sig expand-unqs (Fn (Node (Table String Macro)) Node))
 (defn expand-unqs (form macros)
   (match form
     ((Group items pos _ _)
       (let ((head (if (= (seq.len items) 0) "" (node.name (seq.at items 0)))))
-        (if (and (contains head (List "unq" "unq-sp")) (= (seq.len items) 2))
-          (Group (seq.from (List (seq.at items 0) (expand-form (seq.at items 1) macros))) pos seq.empty seq.empty)
+        (if (and (seq.contains head (seq.of "unq" "unq-sp")) (= (seq.len items) 2))
+          (Group (seq.of (seq.at items 0) (expand-form (seq.at items 1) macros)) pos seq.empty seq.empty)
           (Group (seq.map (fn (f) (expand-unqs f macros)) items) pos seq.empty seq.empty))))
     (else form)))
 
@@ -560,7 +560,7 @@
         (cond
           ((= (seq.len parts) 0) (Txt "" where seq.empty))
           ((= (seq.len parts) 1) (seq.at parts 0))
-          (else (Group (seq.append (seq.from (List (Sym "system.++" pos seq.empty))) parts) pos seq.empty seq.empty)))))
+          (else (Group (seq.append (seq.of (Sym "system.++" pos seq.empty)) parts) pos seq.empty seq.empty)))))
     (else (fail (++ (pos-text pos) "format: expected one string literal")))))
 
 ;; No forms, typed (a fold's start, [[B184]]).
@@ -585,7 +585,7 @@
           (if (!= (seq.len forms) 1)
             (fail (++ (pos-text pos) "format: a {hole} must hold exactly one form"))
             (format-parts text where (+ end 1) "" pos
-              (seq.append (add-text parts acc where) (seq.from (List (Group (seq.from (List (Sym "system.text" at-hole seq.empty) (seq.at forms 0))) at-hole seq.empty seq.empty))))))))
+              (seq.append (add-text parts acc where) (seq.of (Group (seq.of (Sym "system.text" at-hole seq.empty) (seq.at forms 0)) at-hole seq.empty seq.empty)))))))
       (else (format-parts text where (+ i 1) (++ acc c) pos parts)))))
 
 ;; Where offset `i` of a string's text is in the file, the string written at `where` (its
@@ -596,11 +596,11 @@
   (if (= (get where line) 0)
     where
     (let ((before (string.slice text 0 i))
-          (lines (string.split before "\n"))
-          (last (at lines (- (len lines) 1))))
-      (if (= (len lines) 1)
+          (lines (seq.from (string.split before "\n")))
+          (last (seq.at lines (- (seq.len lines) 1))))
+      (if (= (seq.len lines) 1)
         (Pos (get where file) (get where line) (+ (get where col) 1 i))
-        (Pos (get where file) (+ (get where line) (- (len lines) 1)) (+ (string.len last) 1))))))
+        (Pos (get where file) (+ (get where line) (- (seq.len lines) 1)) (+ (string.len last) 1))))))
 
 ;; Where the hole starting at offset `i` ends (its closing brace), scanned as forms are:
 ;; a string in it is skipped, escapes and all, and so is a character (`\}`), and a brace
@@ -623,25 +623,25 @@
 
 ;; `parts` and the text `acc`, if any, as a string.
 (sig add-text (Fn ((Seq Node) String Pos) (Seq Node)))
-(defn add-text (parts acc where) (if (= acc "") parts (seq.append parts (seq.from (List (Txt acc where seq.empty))))))
+(defn add-text (parts acc where) (if (= acc "") parts (seq.append parts (seq.of (Txt acc where seq.empty)))))
 
 ;; `args`, a special form's parts, which fit its shape (expand-form checks), expanded by
 ;; it.
-(sig expand-by (Fn ((List Syntax) (Seq Node) (Map String Macro)) (Seq Node)))
+(sig expand-by (Fn ((Seq Syntax) (Seq Node) (Table String Macro)) (Seq Node)))
 (defn expand-by (shape args macros)
   (cond
     ((= (seq.len args) 0) args)
-    ((= (len shape) 0) (expand-all args macros))
+    ((= (seq.len shape) 0) (expand-all args macros))
     (else
-      (match (at shape 0)
-        ((SynOpt item) (expand-by (++ (List item) (rest shape)) args macros))
+      (match (seq.at shape 0)
+        ((SynOpt item) (expand-by (seq.append (seq.of item) (seq.drop 1 shape)) args macros))
         ((SynRest item) (seq.map (fn (a) (expand-as item a macros)) args))
-        (else (seq.append (seq.from (List (expand-as (at shape 0) (seq.at args 0) macros))) (expand-by (rest shape) (seq.drop 1 args) macros)))))))
+        (else (seq.append (seq.of (expand-as (seq.at shape 0) (seq.at args 0) macros)) (expand-by (seq.drop 1 shape) (seq.drop 1 args) macros)))))))
 
 ;; The part `form`, of the category `c`, expanded: an expression is, and a list's or a
 ;; group's items by their categories; a name, a type, a pattern or a form taken as it is
 ;; isn't. A list or a group that isn't a parenthesised list is expanded as an expression.
-(sig expand-as (Fn (Syntax Node (Map String Macro)) Node))
+(sig expand-as (Fn (Syntax Node (Table String Macro)) Node))
 (defn expand-as (c form macros)
   (match c
     ((SynExpr) (expand-form form macros))
